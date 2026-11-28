@@ -78,6 +78,31 @@ public sealed class GuideTests : IDisposable
     }
 
     [Fact]
+    public async Task Finds_programmes_by_word_start_ignoring_accents()
+    {
+        var id = await Playlist(Guide(
+            Programme("one.pt", -3, -2, "Finished cinema"), Programme("one.pt", -1, 1, "Cinéma Paradiso"),
+            Programme("one.pt", 1, 2, "O &quot;grande&quot; cinema"), Programme("two.pt", 1, 2, "Cinema on a channel nobody has")));
+        await _epg.RefreshAsync(id);
+        string[] Find(string text) => _library.SearchProgrammes(id, text, _now).Select(h => h.Airing.Title).ToArray();
+
+        Assert.Equal(["Cinéma Paradiso", "O \"grande\" cinema"], Find("CINE"));
+        Assert.Equal(["Cinéma Paradiso"], Find("para cinema"));
+        Assert.Equal(["O \"grande\" cinema"], Find("\"grande"));
+        Assert.Empty(Find("  "));
+        Assert.Empty(Find("NOT OR * ("));
+        Assert.Equal("One", _library.SearchProgrammes(id, "paradiso", _now).Single().ChannelName);
+        Assert.Equal(["Cinéma Paradiso"], _library.Schedule(id, Key(id, "One"), _now, _now.AddMinutes(30)).Select(a => a.Title));
+
+        var one = Key(id, "One");
+        _library.SetHidden(id, one, true);
+        Assert.Empty(Find("cinema"));
+        _library.SetHidden(id, one, false);
+        _library.RemovePlaylist(id);
+        Assert.Empty(Find("cinema"));
+    }
+
+    [Fact]
     public async Task Applies_the_playlist_time_shift()
     {
         var id = await Playlist(Guide(Programme("one.pt", -3, -1, "Earlier")), "tvg-shift=\"2\"");
@@ -176,7 +201,7 @@ public sealed class GuideTests : IDisposable
             db.Open();
             var command = db.CreateCommand();
             command.CommandText = """
-                DROP TABLE epg_map; DROP TABLE programme; DROP TABLE epg_channel;
+                DROP TABLE programme_search; DROP INDEX programme_by_start; DROP TABLE epg_map; DROP TABLE programme; DROP TABLE epg_channel;
                 ALTER TABLE playlist DROP COLUMN epg_user; ALTER TABLE playlist DROP COLUMN epg_hours;
                 ALTER TABLE playlist DROP COLUMN epg_etag; ALTER TABLE playlist DROP COLUMN epg_modified;
                 ALTER TABLE playlist DROP COLUMN epg_updated; PRAGMA user_version=1;

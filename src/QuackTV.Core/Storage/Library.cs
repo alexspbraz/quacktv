@@ -22,6 +22,9 @@ public sealed record Airing(DateTimeOffset Start, DateTimeOffset Stop, string Ti
 
 public sealed record GuideChannel(string Id, string Name);
 
+/// <summary>A programme found by search, with the first visible channel that carries it.</summary>
+public sealed record ProgrammeHit(long ChannelId, string Key, string ChannelName, Airing Airing);
+
 /// <summary>What the channel list shows; the stream address is fetched only when a channel is played.</summary>
 public sealed class ChannelRow(long id, string key, string name, string group, bool favourite, bool hidden, string? logo) : INotifyPropertyChanged
 {
@@ -120,8 +123,18 @@ public sealed class Library
             xmltv_id TEXT NOT NULL, manual INTEGER NOT NULL, PRIMARY KEY(playlist_id, key));
         """;
 
+    // Version 3: programme search. The index holds no text of its own and is rebuilt after each guide import.
+    private const string SearchSchema = """
+        CREATE VIRTUAL TABLE programme_search USING fts5(title, sub_title, content='programme', tokenize='unicode61 remove_diacritics 2');
+        CREATE INDEX epg_map_by_guide ON epg_map(playlist_id, xmltv_id);
+        CREATE INDEX programme_by_start ON programme(playlist_id, start);
+        INSERT INTO programme_search(programme_search) VALUES('rebuild');
+        """;
+    private const string RebuildSearch = "INSERT INTO programme_search(programme_search) VALUES('rebuild')";
+
     private const int RecentLimit = 100;
-    private const int SchemaVersion = 2;
+    private const int SearchLimit = 200;
+    private const int SchemaVersion = 3;
     private readonly string _connection;
 
     public Library(string path)
@@ -135,6 +148,7 @@ public sealed class Library
         Command(db, Schema).ExecuteNonQuery();
         // Later changes to existing tables go here as "if (version < n) ..." before the version is written.
         if (version < 2) Command(db, GuideSchema).ExecuteNonQuery();
+        if (version < 3) Command(db, SearchSchema).ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -158,7 +172,7 @@ public sealed class Library
     public void UpdatePlaylist(long id, string name, string source, int refreshHours) =>
         Execute("UPDATE playlist SET name=$p1, source=$p2, refresh_hours=$p3 WHERE id=$p0", id, name, Protect(source), refreshHours);
 
-    public void RemovePlaylist(long id) => Execute("DELETE FROM playlist WHERE id=$p0", id);
+    public void RemovePlaylist(long id) => Execute($"DELETE FROM playlist WHERE id=$p0; {RebuildSearch}", id);
 
     /// <summary>Swaps in a new channel list atomically. An empty or failing source leaves the old one in place.</summary>
     public int ReplaceChannels(long playlistId, IEnumerable<ChannelEntry> channels, Func<string?> epgUrl, CancellationToken cancel = default)
@@ -322,6 +336,7 @@ public sealed class Library
             """, playlistId).ExecuteNonQuery();
         Command(db, "UPDATE playlist SET epg_etag=$p1, epg_modified=$p2, epg_updated=$p3 WHERE id=$p0",
             playlistId, etag, modified?.ToUnixTimeSeconds(), DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteNonQuery();
+        Command(db, RebuildSearch).ExecuteNonQuery();
         transaction.Commit();
         return count;
     }
@@ -379,11 +394,31 @@ public sealed class Library
     /// <summary>What is on at the given moment, by channel key.</summary>
     public Dictionary<string, Airing> OnAir(long playlistId, DateTimeOffset at)
     {
+        // Thousands of list entries share a guide channel, so programmes are read once and handed out,
+        // not joined per entry.
+        var mapped = Query(
+            """
+            SELECT m.key, m.xmltv_id, CAST(c.shift * 3600 AS INTEGER) FROM epg_map m
+            JOIN channel c ON c.playlist_id=$p0 AND c.key=m.key
+            WHERE m.playlist_id=$p0 AND m.xmltv_id<>''
+            """,
+            r => (Key: r.GetString(0), Guide: r.GetString(1), Shift: r.GetInt64(2)), playlistId);
+
         var result = new Dictionary<string, Airing>();
-        foreach (var (key, airing) in Query(
-            $"SELECT m.key, p.start+m.shift, p.stop+m.shift, p.title {AiringSource} AND p.start+m.shift<=$p1 AND p.stop+m.shift>$p1",
-            r => (r.GetString(0), new Airing(Time(r, 1), Time(r, 2), r.GetString(3))), playlistId, at.ToUnixTimeSeconds()))
-            result[key] = airing;
+        foreach (var sameShift in mapped.GroupBy(m => m.Shift))
+        {
+            var shift = sameShift.Key;
+            var playing = new Dictionary<string, Airing>();
+            foreach (var (guide, airing) in Query(
+                "SELECT channel, start, stop, title FROM programme WHERE playlist_id=$p0 AND start<=$p1 AND stop>$p1",
+                r => (r.GetString(0), new Airing(DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1) + shift),
+                    DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2) + shift), r.GetString(3))),
+                playlistId, at.ToUnixTimeSeconds() - shift))
+                playing[guide] = airing;
+
+            foreach (var m in sameShift)
+                if (playing.TryGetValue(m.Guide, out var airing)) result[m.Key] = airing;
+        }
         return result;
     }
 
@@ -395,6 +430,61 @@ public sealed class Library
         """,
         r => new Airing(Time(r, 0), Time(r, 1), r.GetString(2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6)),
         playlistId, key, from.ToUnixTimeSeconds(), limit);
+
+    /// <summary>One channel's programmes that overlap the period, for a row of the timeline.</summary>
+    public IReadOnlyList<Airing> Schedule(long playlistId, string key, DateTimeOffset from, DateTimeOffset to) => Query(
+        $"""
+        SELECT p.start+m.shift, p.stop+m.shift, p.title, p.sub_title, p.descr, p.category, p.episode
+        {AiringSource} AND m.key=$p1 AND p.stop+m.shift>$p2 AND p.start+m.shift<$p3 ORDER BY p.start
+        """,
+        r => new Airing(Time(r, 0), Time(r, 1), r.GetString(2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6)),
+        playlistId, key, from.ToUnixTimeSeconds(), to.ToUnixTimeSeconds());
+
+    /// <summary>Titles containing words that start with each search word, soonest first; accents are ignored.</summary>
+    public IReadOnlyList<ProgrammeHit> SearchProgrammes(long playlistId, string text, DateTimeOffset notEndedBy)
+    {
+        // Every word is quoted, so nothing the user types is read as search syntax.
+        var query = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
+        if (query.Length == 0) return [];
+
+        // In three steps, each over as little as possible: the soonest matching programmes, then one visible channel
+        // for each, then that channel's details. CROSS JOIN pins the order SQLite must start from.
+        return Query(
+            """
+            WITH hits AS MATERIALIZED (
+                -- Walked in start order, so a word found everywhere stops at the limit instead of sorting everything.
+                SELECT p.* FROM programme p INDEXED BY programme_by_start
+                WHERE p.playlist_id=$p0 AND p.start>$p2-86400 AND p.stop>$p2
+                  AND p.rowid IN (SELECT rowid FROM programme_search WHERE programme_search MATCH $p1)
+                  AND EXISTS(SELECT 1 FROM epg_map m WHERE m.playlist_id=$p0 AND m.xmltv_id=p.channel)
+                ORDER BY p.start LIMIT $p3
+            ),
+            owned AS MATERIALIZED (
+                SELECT h.*, (
+                    SELECT c2.id FROM epg_map m
+                    CROSS JOIN channel c2 ON c2.playlist_id=$p0 AND c2.key=m.key
+                    WHERE m.playlist_id=$p0 AND m.xmltv_id=h.channel
+                      AND NOT EXISTS(SELECT 1 FROM hidden x WHERE x.playlist_id=$p0 AND x.key=c2.key)
+                      AND NOT EXISTS(SELECT 1 FROM hidden_group g WHERE g.playlist_id=$p0 AND g.grp=c2.grp)
+                    LIMIT 1) AS channel_id
+                FROM hits h
+            )
+            SELECT c.id, c.key, c.name, CAST(c.shift * 3600 AS INTEGER), o.start, o.stop, o.title, o.sub_title,
+                   o.descr, o.category, o.episode
+            FROM owned o CROSS JOIN channel c ON c.id=o.channel_id
+            ORDER BY o.start
+            """,
+            r =>
+            {
+                var shift = r.GetInt64(3);
+                var airing = new Airing(DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(4) + shift),
+                    DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5) + shift), r.GetString(6),
+                    Text(r, 7), Text(r, 8), Text(r, 9), Text(r, 10));
+                return new ProgrammeHit(r.GetInt64(0), r.GetString(1), r.GetString(2), airing);
+            },
+            playlistId, query, notEndedBy.ToUnixTimeSeconds(), SearchLimit);
+    }
 
     private static DateTimeOffset Time(SqliteDataReader r, int i) => DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(i));
 
