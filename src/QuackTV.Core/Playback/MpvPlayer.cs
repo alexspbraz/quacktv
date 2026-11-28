@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using static QuackTV.Core.Playback.MpvNative;
 
 namespace QuackTV.Core.Playback;
@@ -54,9 +55,22 @@ public sealed class MpvPlayer : IDisposable
         _events.Start();
     }
 
-    /// <summary>The caller validates the address with UrlPolicy first.</summary>
-    public void Load(string url) => Command("loadfile", url, "replace");
+    /// <summary>The caller validates the address with UrlPolicy first. Options apply to this file only.</summary>
+    /// <param name="headers">"Name: value" lines; values contain no commas.</param>
+    public void Load(string url, string? userAgent = null, string? referrer = null, string? headers = null)
+    {
+        var options = new List<string>();
+        Add("user-agent", userAgent);
+        Add("referrer", referrer);
+        Add("http-header-fields", headers?.Replace('\n', ','));
+        Command("loadfile", url, "replace", "-1", string.Join(',', options));
 
+        // %n%value is mpv's length-prefixed quoting (in bytes): the value cannot break out into other options.
+        void Add(string name, string? value)
+        {
+            if (!string.IsNullOrEmpty(value)) options.Add($"{name}=%{Encoding.UTF8.GetByteCount(value)}%{value}");
+        }
+    }
     public void Set(string property, string value)
     {
         lock (_gate)
