@@ -116,6 +116,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.F11) ToggleFullscreen();
         else if (e.Key == Key.Escape && _fullscreen) ToggleFullscreen();
         else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.FocusSearch();
+        else if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ShowTimeline();
         else if (typing) return;
         else if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ToggleSelectedFavourite();
         else if (e.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control) _player.Open.Execute(null);

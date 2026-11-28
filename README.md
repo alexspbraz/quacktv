@@ -2,7 +2,7 @@
 
 Lightweight Windows IPTV player (C# / .NET 10 / WPF, playback by libmpv). Plays only streams and files you provide.
 
-**Status: in development.** Playback, playlists and the programme guide (now/next) work. The timeline grid, guide search, settings and installer are not built yet.
+**Status: in development.** Playback, playlists and the programme guide work. Settings and the installer are not built yet.
 
 ## Build and run
 
@@ -28,6 +28,8 @@ Playlist content is treated as untrusted: only network stream addresses are acce
 
 Enter an XMLTV address or file (plain or `.gz`) in the playlist's settings, or leave it empty to use the one the playlist advertises. `.xz` guides are not supported. Channels are matched by `tvg-id`, then by name; right-click a channel and choose **Choose guide channel** to correct one. Yesterday to a week ahead is kept, times are shown in your local time zone, and an unchanged guide is not downloaded again.
 
+**TV guide** (button in the sidebar, or Ctrl+G) shows a timeline for the listed channels: arrows move between programmes and channels, Shift+wheel moves through time, Home returns to now, Enter plays, and Ctrl+F searches upcoming programme titles.
+
 DRM-protected channels in a playlist will not play.
 
 ## Your data
@@ -47,6 +49,7 @@ Playlist and guide addresses are encrypted for your Windows account (DPAPI). **I
 | F, F11 | Fullscreen (Esc leaves) |
 | Ctrl+O | Open file or playlist |
 | Ctrl+F | Search channels |
+| Ctrl+G | TV guide |
 | Ctrl+D | Favourite the selected channel |
 | Enter | Play the selected channel, first search result or typed address |
 

@@ -8,6 +8,12 @@ namespace QuackTV.Tests;
 /// <summary>XAML mistakes (a missing resource, a bad property) only show up when a view is built.</summary>
 public class ViewLoadTests
 {
+    private static QuackTV.App.ViewModels.TimelineViewModel Timeline()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"quacktv-view-{Guid.NewGuid():N}.db");
+        return new(new Library(path), 1, [], _ => { });
+    }
+
     [Fact]
     public void Every_view_builds_with_the_application_resources()
     {
@@ -25,6 +31,7 @@ public class ViewLoadTests
                     new PlaylistDialog(new Playlist(1, "A", @"C:\a.m3u", 6, null, null)),
                     new EpgMapDialog("A", guide),
                     new OverlayWindow(),
+                    new TimelineWindow(Timeline(), null),
                 };
                 foreach (var element in windows.Select(w => (FrameworkElement)w.Content)
                              .Concat([new LibraryPanel(), new GuidePanel(), new ControlBar()]))

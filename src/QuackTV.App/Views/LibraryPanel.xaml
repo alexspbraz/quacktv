@@ -13,13 +13,14 @@
         <DockPanel Margin="8,8,4,8">
             <ComboBox x:Name="PlaylistBox" DockPanel.Dock="Top" ItemsSource="{Binding Playlists}"
                       SelectedItem="{Binding SelectedPlaylist}" DisplayMemberPath="Name" AutomationProperties.Name="Playlist" />
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,4">
                 <Button Style="{StaticResource IconButton}" Content="&#xE710;" Click="OnAdd" ToolTip="Add playlist" AutomationProperties.Name="Add playlist" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE70F;" Click="OnEdit" ToolTip="Edit playlist" AutomationProperties.Name="Edit playlist" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Click="OnRefresh" ToolTip="Refresh playlist" AutomationProperties.Name="Refresh playlist" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemove" ToolTip="Remove playlist" AutomationProperties.Name="Remove playlist" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE787;" Click="OnUpdateGuide" ToolTip="Update programme guide" AutomationProperties.Name="Update guide" />
-            </StackPanel>
+                <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="TV guide (Ctrl+G)" AutomationProperties.Name="TV guide" />
+            </WrapPanel>
             <ListBox x:Name="FilterList" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ContextMenuOpening="OnFilterMenu" ItemContainerStyle="{StaticResource CompactItem}" AutomationProperties.Name="Channel groups">

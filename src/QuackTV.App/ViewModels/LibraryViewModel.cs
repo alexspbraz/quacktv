@@ -162,6 +162,14 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (id == _selectedPlaylist?.Id) Message = outcome;
     }
 
+    /// <summary>The timeline for the channels now listed, or null without a playlist.</summary>
+    public TimelineViewModel? CreateTimeline() => _selectedPlaylist is not { } playlist ? null
+        : new TimelineViewModel(_library, playlist.Id, Channels, row =>
+        {
+            SelectedChannel = Channels.FirstOrDefault(c => c.Id == row.Id) ?? SelectedChannel;
+            Play(row);
+        });
+
     public IReadOnlyList<GuideChannel> GuideChannels() =>
         _selectedPlaylist is { } p ? _library.GuideChannels(p.Id) : [];
 

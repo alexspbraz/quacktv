@@ -84,6 +84,23 @@ public partial class LibraryPanel : UserControl
         if (Model.SelectedPlaylist is { } playlist) await Model.UpdateGuideAsync(playlist.Id, force: true);
     }
 
+    private TimelineWindow? _timeline;
+
+    public void ShowTimeline()
+    {
+        if (_timeline is not null)
+        {
+            _timeline.Activate();
+            return;
+        }
+        if (Model.CreateTimeline() is not { } timeline) return;
+        _timeline = new TimelineWindow(timeline, Model.SelectedChannel) { Owner = Window.GetWindow(this) };
+        _timeline.Closed += (_, _) => _timeline = null;
+        _timeline.Show();
+    }
+
+    private void OnTimeline(object sender, RoutedEventArgs e) => ShowTimeline();
+
     private static MenuItem Item(string header, Action action)
     {
         // A TextBlock header: names come from the playlist and "_" must not become an access key.
