@@ -59,7 +59,23 @@ public static class XmltvReader
         if (string.IsNullOrWhiteSpace(channel) || title is null || !TryParseTime((string?)e.Attribute("start"), out var start))
             return null;
         if (!TryParseTime((string?)e.Attribute("stop"), out var stop) || stop <= start) stop = 0;
-        return new Programme(channel, start, stop, title, Text(e, "sub-title"), Text(e, "desc"), Text(e, "category"), Text(e, "episode-num"));
+        return new Programme(channel, start, stop, title, Text(e, "sub-title"), Text(e, "desc"), Text(e, "category"), Episode(e));
+    }
+
+    private static string? Episode(XElement e)
+    {
+        var numbers = e.Elements("episode-num").ToList();
+        var written = numbers.FirstOrDefault(n => (string?)n.Attribute("system") == "onscreen")?.Value.Trim();
+        if (!string.IsNullOrEmpty(written)) return written;
+
+        var parts = numbers.FirstOrDefault(n => (string?)n.Attribute("system") == "xmltv_ns")?.Value.Split('.');
+        if (parts is null) return null;
+        var text = string.Join(' ', new[] { Number(0, "S"), Number(1, "E") }.Where(p => p is not null));
+        return text.Length > 0 ? text : null;
+
+        string? Number(int index, string prefix) =>
+            index < parts.Length && int.TryParse(parts[index].Split('/')[0].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n < 100_000
+                ? $"{prefix}{n + 1}" : null;
     }
 
     private static string? Text(XElement e, string name)

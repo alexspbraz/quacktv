@@ -2,7 +2,7 @@
 
 Lightweight Windows IPTV player (C# / .NET 10 / WPF, playback by libmpv). Plays only streams and files you provide.
 
-**Status: in development.** Playback and playlists work. The programme guide (EPG), settings and installer are not built yet.
+**Status: in development.** Playback, playlists and the programme guide (now/next) work. The timeline grid, guide search, settings and installer are not built yet.
 
 ## Build and run
 
@@ -24,9 +24,15 @@ Add an M3U / M3U8 playlist from an http(s) address or a file with the **+** butt
 
 Playlist content is treated as untrusted: only network stream addresses are accepted from remote playlists, playlists can never point at network shares, and only the User-Agent, Referer, Origin and Cookie request headers are honoured.
 
+## Programme guide
+
+Enter an XMLTV address or file (plain or `.gz`) in the playlist's settings, or leave it empty to use the one the playlist advertises. `.xz` guides are not supported. Channels are matched by `tvg-id`, then by name; right-click a channel and choose **Choose guide channel** to correct one. Yesterday to a week ahead is kept, times are shown in your local time zone, and an unchanged guide is not downloaded again.
+
+DRM-protected channels in a playlist will not play.
+
 ## Your data
 
-Stored in `%LOCALAPPDATA%\QuackTV`. Put an empty `portable.txt` beside the program to keep it in `data\` there instead (`QUACKTV_DATA` overrides both). Nothing is sent anywhere except the requests for your own playlists and streams.
+Stored in `%LOCALAPPDATA%\QuackTV`. Put an empty `portable.txt` beside the program to keep it in `data\` there instead (`QUACKTV_DATA` overrides both). Nothing is sent anywhere except the requests for your own playlists, guides, streams and channel logos. Logos are loaded from whatever web server the playlist names and cached in `logos\\`.
 
 Playlist and guide addresses are encrypted for your Windows account (DPAPI). **Individual stream addresses are not**, and with many providers they contain your account password, so treat the database file as sensitive.
 

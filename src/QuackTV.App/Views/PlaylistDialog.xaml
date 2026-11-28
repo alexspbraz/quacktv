@@ -21,6 +21,23 @@
             <ComboBoxItem Tag="24" Content="Every day" />
         </ComboBox>
 
+        <Label Content="Programme _guide (XMLTV address or file)" Target="{Binding ElementName=EpgBox}" Padding="0,12,0,4" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Br_owse…" Click="OnBrowseGuide" Margin="8,0,0,0" />
+            <Grid>
+                <TextBox x:Name="EpgBox" AutomationProperties.Name="Guide address or file" />
+                <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=EpgBox}" Text="Leave empty to use the playlist's own" />
+            </Grid>
+        </DockPanel>
+
+        <Label Content="Guide _update" Target="{Binding ElementName=EpgHoursBox}" Padding="0,12,0,4" />
+        <ComboBox x:Name="EpgHoursBox" SelectedValuePath="Tag" AutomationProperties.Name="Guide update">
+            <ComboBoxItem Tag="0" Content="Only when asked" />
+            <ComboBoxItem Tag="6" Content="Every 6 hours" />
+            <ComboBoxItem Tag="12" Content="Every 12 hours" />
+            <ComboBoxItem Tag="24" Content="Every day" />
+        </ComboBox>
+
         <TextBlock x:Name="Error" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="Save" IsDefault="True" Click="OnSave" MinWidth="90" />

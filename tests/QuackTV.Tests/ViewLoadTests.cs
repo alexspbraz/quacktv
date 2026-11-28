@@ -1,0 +1,49 @@
+using System.Windows;
+using System.Windows.Controls;
+using QuackTV.App.Views;
+using QuackTV.Core.Storage;
+
+namespace QuackTV.Tests;
+
+/// <summary>XAML mistakes (a missing resource, a bad property) only show up when a view is built.</summary>
+public class ViewLoadTests
+{
+    [Fact]
+    public void Every_view_builds_with_the_application_resources()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = new QuackTV.App.App();
+                app.InitializeComponent();
+                var guide = new[] { new GuideChannel("a.pt", "Alpha"), new GuideChannel("b.pt", "Beta") };
+                var windows = new Window[]
+                {
+                    new PlaylistDialog(null),
+                    new PlaylistDialog(new Playlist(1, "A", @"C:\a.m3u", 6, null, null)),
+                    new EpgMapDialog("A", guide),
+                    new OverlayWindow(),
+                };
+                foreach (var element in windows.Select(w => (FrameworkElement)w.Content)
+                             .Concat([new LibraryPanel(), new GuidePanel(), new ControlBar()]))
+                {
+                    element.Measure(new Size(900, 600));
+                    element.Arrange(new Rect(0, 0, 900, 600));
+                }
+                var search = (TextBox)windows[2].FindName("SearchBox");
+                search.Text = "bet";
+                Assert.Single(((ListBox)windows[2].FindName("Channels")).Items);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+    }
+}

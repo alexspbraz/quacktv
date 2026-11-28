@@ -1,6 +1,9 @@
 using System.IO;
 using System.Windows;
+using QuackTV.App.Controls;
 using QuackTV.App.Views;
+using QuackTV.Core.Epg;
+using QuackTV.Core.Net;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
 
@@ -23,8 +26,11 @@ public partial class App : Application
             var data = DataDirectory();
             Directory.CreateDirectory(data);
             var library = new Library(Path.Combine(data, "quacktv.db"));
-            var playlists = new PlaylistService(library, PlaylistService.CreateHttpClient(), Path.Combine(data, "temp"));
-            MainWindow = new MainWindow(library, playlists, e.Args.FirstOrDefault());
+            var http = Downloader.CreateHttpClient();
+            var temp = Path.Combine(data, "temp");
+            Logo.Cache = new LogoCache(http, Path.Combine(data, "logos"));
+            MainWindow = new MainWindow(library, new PlaylistService(library, http, temp), new EpgService(library, http, temp),
+                e.Args.FirstOrDefault());
             MainWindow.Show();
         }
         catch (Exception ex)

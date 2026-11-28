@@ -362,12 +362,14 @@ public sealed class Library
         r => new GuideChannel(r.GetString(0), r.GetString(1).Split('\n')[0] is { Length: > 0 } name ? name : r.GetString(0)),
         playlistId);
 
-    // Joined channel rows supply the time shift, in hours, that the playlist asks for.
+    // The channel row supplies the time shift, in hours, that the playlist asks for. It is looked up per mapped
+    // channel, so one channel's programmes do not cost a pass over the whole playlist.
     private const string AiringSource = """
-        FROM epg_map m
-        JOIN (SELECT key, CAST(MAX(shift) * 3600 AS INTEGER) AS shift FROM channel WHERE playlist_id=$p0 GROUP BY key) c ON c.key=m.key
-        JOIN programme p ON p.playlist_id=m.playlist_id AND p.channel=m.xmltv_id
-        WHERE m.playlist_id=$p0
+        FROM (SELECT key, xmltv_id, IFNULL((SELECT CAST(shift * 3600 AS INTEGER) FROM channel
+                  WHERE channel.playlist_id=$p0 AND channel.key=epg_map.key LIMIT 1), 0) AS shift
+              FROM epg_map WHERE playlist_id=$p0) m
+        JOIN programme p ON p.playlist_id=$p0 AND p.channel=m.xmltv_id
+        WHERE 1
         """;
 
     /// <summary>What is on at the given moment, by channel key.</summary>
@@ -375,7 +377,7 @@ public sealed class Library
     {
         var result = new Dictionary<string, Airing>();
         foreach (var (key, airing) in Query(
-            $"SELECT m.key, p.start+c.shift, p.stop+c.shift, p.title {AiringSource} AND p.start+c.shift<=$p1 AND p.stop+c.shift>$p1",
+            $"SELECT m.key, p.start+m.shift, p.stop+m.shift, p.title {AiringSource} AND p.start+m.shift<=$p1 AND p.stop+m.shift>$p1",
             r => (r.GetString(0), new Airing(Time(r, 1), Time(r, 2), r.GetString(3))), playlistId, at.ToUnixTimeSeconds()))
             result[key] = airing;
         return result;
@@ -384,8 +386,8 @@ public sealed class Library
     /// <summary>The current and following programmes of one channel.</summary>
     public IReadOnlyList<Airing> Upcoming(long playlistId, string key, DateTimeOffset from, int limit) => Query(
         $"""
-        SELECT p.start+c.shift, p.stop+c.shift, p.title, p.sub_title, p.descr, p.category, p.episode
-        {AiringSource} AND m.key=$p1 AND p.stop+c.shift>$p2 ORDER BY p.start LIMIT $p3
+        SELECT p.start+m.shift, p.stop+m.shift, p.title, p.sub_title, p.descr, p.category, p.episode
+        {AiringSource} AND m.key=$p1 AND p.stop+m.shift>$p2 ORDER BY p.start LIMIT $p3
         """,
         r => new Airing(Time(r, 0), Time(r, 1), r.GetString(2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6)),
         playlistId, key, from.ToUnixTimeSeconds(), limit);

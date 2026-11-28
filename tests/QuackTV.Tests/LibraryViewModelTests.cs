@@ -1,6 +1,7 @@
 using System.IO;
 using Microsoft.Data.Sqlite;
 using QuackTV.App.ViewModels;
+using QuackTV.Core.Epg;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
 
@@ -16,7 +17,8 @@ public sealed class LibraryViewModelTests : IDisposable
     public LibraryViewModelTests()
     {
         _library = new Library(Path.Combine(_dir, "test.db"));
-        _model = new LibraryViewModel(_library, new PlaylistService(_library, PlaylistService.CreateHttpClient(), _dir), _played.Add);
+        var http = PlaylistService.CreateHttpClient();
+        _model = new LibraryViewModel(_library, new PlaylistService(_library, http, _dir), new EpgService(_library, http, _dir), _played.Add);
     }
 
     public void Dispose()
@@ -78,6 +80,28 @@ public sealed class LibraryViewModelTests : IDisposable
         Assert.DoesNotContain(_model.Filters, f => f.Label == "G");
         Select(FilterKind.Hidden);
         await Until(() => Shown.Length == 2);
+    }
+
+    [Fact]
+    public async Task The_guide_shows_on_rows_and_in_the_upcoming_list()
+    {
+        string At(int hours) => DateTimeOffset.UtcNow.AddHours(hours).ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture) + " +0000";
+        var guide = Path.Combine(_dir, "guide.xml");
+        File.WriteAllText(guide, $"<tv><channel id=\"g1\"><display-name>one</display-name></channel>"
+            + $"<programme channel=\"g1\" start=\"{At(-1)}\" stop=\"{At(1)}\"><title>On now</title></programme>"
+            + $"<programme channel=\"g1\" start=\"{At(1)}\" stop=\"{At(2)}\"><title>Later</title></programme></tv>");
+
+        await _model.SaveAsync(null, "tv", WriteList("tv", "one", "two"), 0, guide, 12);
+        await Until(() => _model.Channels.Count == 2 && _model.Channels[0].Now is not null);
+
+        Assert.Equal("On now", _model.Channels[0].Now!.Title);
+        Assert.Null(_model.Channels[1].Now);
+        _model.SelectedChannel = _model.Channels[0];
+        await Until(() => _model.Upcoming.Count == 2);
+        Assert.Equal("On now", _model.SelectedProgramme!.Title);
+
+        await _model.SetMappingAsync(_model.Channels[1], "g1");
+        Assert.Equal("On now", _model.Channels[1].Now!.Title);
     }
 
     [Fact]

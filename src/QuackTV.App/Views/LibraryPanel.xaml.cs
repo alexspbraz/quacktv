@@ -57,6 +57,7 @@ public partial class LibraryPanel : UserControl
         menu.Items.Add(Item(row.Hidden ? "Unhide channel" : "Hide channel", () => _ = Model.ToggleHiddenAsync(row)));
         if (row.Group.Length > 0 && Model.IsGroupHidden(row.Group))
             menu.Items.Add(Item($"Unhide group \"{row.Group}\"", () => _ = Model.SetGroupHiddenAsync(row.Group, false)));
+        menu.Items.Add(Item("Choose guide channel\u2026", () => ChooseGuideChannel(row)));
     }
 
     private void OnFilterMenu(object sender, ContextMenuEventArgs e)
@@ -71,6 +72,18 @@ public partial class LibraryPanel : UserControl
         menu.Items.Add(Item($"Hide group \"{group}\"", () => _ = Model.SetGroupHiddenAsync(group, true)));
     }
 
+    private void ChooseGuideChannel(ChannelRow row)
+    {
+        var channels = Model.GuideChannels();
+        var dialog = new EpgMapDialog(row.Name, channels) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true) _ = Model.SetMappingAsync(row, dialog.XmltvId);
+    }
+
+    private async void OnUpdateGuide(object sender, RoutedEventArgs e)
+    {
+        if (Model.SelectedPlaylist is { } playlist) await Model.UpdateGuideAsync(playlist.Id, force: true);
+    }
+
     private static MenuItem Item(string header, Action action)
     {
         // A TextBlock header: names come from the playlist and "_" must not become an access key.
@@ -82,14 +95,14 @@ public partial class LibraryPanel : UserControl
     private async void OnAdd(object sender, RoutedEventArgs e)
     {
         var dialog = new PlaylistDialog(null) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true) await Model.SaveAsync(null, dialog.PlaylistName, dialog.Source, dialog.RefreshHours);
+        if (dialog.ShowDialog() == true) await Model.SaveAsync(null, dialog.PlaylistName, dialog.Source, dialog.RefreshHours, dialog.EpgAddress, dialog.EpgHours);
     }
 
     private async void OnEdit(object sender, RoutedEventArgs e)
     {
         if (Model.SelectedPlaylist is not { } playlist) return;
         var dialog = new PlaylistDialog(playlist) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true) await Model.SaveAsync(playlist.Id, dialog.PlaylistName, dialog.Source, dialog.RefreshHours);
+        if (dialog.ShowDialog() == true) await Model.SaveAsync(playlist.Id, dialog.PlaylistName, dialog.Source, dialog.RefreshHours, dialog.EpgAddress, dialog.EpgHours);
     }
 
     private async void OnRefresh(object sender, RoutedEventArgs e)

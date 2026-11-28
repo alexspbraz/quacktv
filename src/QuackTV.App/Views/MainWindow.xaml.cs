@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using QuackTV.App.ViewModels;
+using QuackTV.Core.Epg;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
 
@@ -18,13 +19,13 @@ public partial class MainWindow : Window
     private bool _fullscreen;
     private GridLength _libraryWidth;
 
-    public MainWindow(Library library, PlaylistService playlists, string? openOnStart)
+    public MainWindow(Library library, PlaylistService playlists, EpgService epg, string? openOnStart)
     {
         InitializeComponent();
         _player = new PlayerViewModel(() => Video.WindowHandle, ToggleFullscreen);
         DataContext = _player;
-        var model = new LibraryViewModel(library, playlists, _player.Play);
-        LibraryView.DataContext = model;
+        var model = new LibraryViewModel(library, playlists, epg, _player.Play);
+        LibraryView.DataContext = GuideView.DataContext = model;
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
         PreviewKeyDown += OnKey;
         ContentRendered += async (_, _) =>
@@ -37,7 +38,7 @@ public partial class MainWindow : Window
     private void ToggleFullscreen()
     {
         _fullscreen = !_fullscreen;
-        AddressRow.Visibility = Bar.Visibility = LibraryView.Visibility = Splitter.Visibility =
+        AddressRow.Visibility = Bar.Visibility = GuideView.Visibility = LibraryView.Visibility = Splitter.Visibility =
             _fullscreen ? Visibility.Collapsed : Visibility.Visible;
         if (_fullscreen)
         {

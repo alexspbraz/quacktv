@@ -25,6 +25,7 @@
             </Grid>
         </DockPanel>
         <views:ControlBar x:Name="Bar" DockPanel.Dock="Bottom" />
+        <views:GuidePanel x:Name="GuideView" DockPanel.Dock="Bottom" Height="168" />
         <controls:VideoHost x:Name="Video" />
     </DockPanel>
     </Grid>

@@ -1,0 +1,21 @@
+<Window x:Class="QuackTV.App.Views.EpgMapDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Choose guide channel" Width="460" Height="520" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBrush}">
+    <DockPanel Margin="16" TextElement.Foreground="{DynamicResource TextBrush}">
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <Grid DockPanel.Dock="Top">
+            <TextBox x:Name="SearchBox" TextChanged="OnSearch" AutomationProperties.Name="Search guide channels" />
+            <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=SearchBox}" Text="Search guide channels" />
+        </Grid>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <Button Content="_Automatic" Click="OnAutomatic" />
+            <Button Content="_No guide" Click="OnNone" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" MinWidth="90" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Choose" IsDefault="True" Click="OnChoose" MinWidth="90" />
+        </DockPanel>
+        <ListBox x:Name="Channels" Margin="0,8,0,0" DisplayMemberPath="Name" MouseDoubleClick="OnChoose"
+                 ItemContainerStyle="{StaticResource CompactItem}" AutomationProperties.Name="Guide channels" />
+    </DockPanel>
+</Window>

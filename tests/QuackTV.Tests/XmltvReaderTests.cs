@@ -71,6 +71,20 @@ public class XmltvReaderTests
     [InlineData("20261128120000 +99")]
     public void Rejects_unreadable_times(string text) => Assert.False(XmltvReader.TryParseTime(text, out _));
 
+    // xmltv_ns counts from zero: "season . episode . part".
+    [Theory]
+    [InlineData("<episode-num system=\"xmltv_ns\">6.5.0/1</episode-num>", "S7 E6")]
+    [InlineData("<episode-num system=\"xmltv_ns\">.12.</episode-num>", "E13")]
+    [InlineData("<episode-num system=\"xmltv_ns\">1/3 . 0/10 .</episode-num>", "S2 E1")]
+    [InlineData("<episode-num system=\"xmltv_ns\">..</episode-num>", null)]
+    [InlineData("<episode-num system=\"dd_progid\">EP012345.0001</episode-num>", null)]
+    [InlineData("<episode-num system=\"xmltv_ns\">0.0.</episode-num><episode-num system=\"onscreen\">Ep. 7</episode-num>", "Ep. 7")]
+    public void Shows_episode_numbers_the_way_people_write_them(string elements, string? expected)
+    {
+        var xml = $"<tv><programme channel=\"a\" start=\"20261128120000\"><title>t</title>{elements}</programme></tv>";
+        Assert.Equal(expected, Read(Encoding.UTF8.GetBytes(xml)).OfType<Programme>().Single().Episode);
+    }
+
     [Fact]
     public void External_entities_are_never_resolved()
     {

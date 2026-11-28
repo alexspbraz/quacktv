@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
+using QuackTV.Core.Epg;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
 
@@ -14,6 +15,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private readonly Library _library;
     private readonly PlaylistService _service;
     private readonly Action<ChannelEntry> _play;
+    private readonly EpgService _epg;
+    private readonly HashSet<long> _updatingGuide = [];
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly Dictionary<long, CancellationTokenSource> _refreshing = [];
     private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly DispatcherTimer _autoRefresh = new() { Interval = TimeSpan.FromMinutes(15) };
@@ -25,10 +29,13 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private FilterItem? _selectedFilter;
     private ChannelRow? _selectedChannel;
     private string _search = "", _message = "";
+    private IReadOnlyList<Airing> _upcoming = [];
+    private Airing? _selectedProgramme;
 
-    public LibraryViewModel(Library library, PlaylistService service, Action<ChannelEntry> play)
+    public LibraryViewModel(Library library, PlaylistService service, EpgService epg, Action<ChannelEntry> play)
     {
-        (_library, _service, _play) = (library, service, play);
+        (_library, _service, _epg, _play) = (library, service, epg, play);
+        _clock.Tick += async (_, _) => await ShowGuideAsync();
         _searchDelay.Tick += async (_, _) =>
         {
             _searchDelay.Stop();
@@ -43,7 +50,18 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public IReadOnlyList<FilterItem> Filters { get => _filters; private set => Change(ref _filters, value); }
     public IReadOnlyList<ChannelRow> Channels { get => _channels; private set => Change(ref _channels, value); }
     public string Message { get => _message; private set => Change(ref _message, value); }
-    public ChannelRow? SelectedChannel { get => _selectedChannel; set => Change(ref _selectedChannel, value); }
+    /// <summary>Current and following programmes of the selected channel.</summary>
+    public IReadOnlyList<Airing> Upcoming { get => _upcoming; private set => Change(ref _upcoming, value); }
+    public Airing? SelectedProgramme { get => _selectedProgramme; set => Change(ref _selectedProgramme, value); }
+
+    public ChannelRow? SelectedChannel
+    {
+        get => _selectedChannel;
+        set
+        {
+            if (Change(ref _selectedChannel, value)) _ = ShowUpcomingAsync();
+        }
+    }
 
     // Setters react only to real choices; WPF also writes null while a list is being replaced.
     public Playlist? SelectedPlaylist
@@ -88,7 +106,71 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             : null;
         if (last is not null) SelectedChannel = Channels.FirstOrDefault(c => c.Id == last.Id);
         _autoRefresh.Start();
+        _clock.Start();
         RefreshDue();
+    }
+
+    /// <summary>Fills in what is on now. Called on a timer so progress bars move.</summary>
+    public async Task ShowGuideAsync()
+    {
+        if (_selectedPlaylist is not { } playlist) return;
+        var (rows, at) = (_channels, DateTimeOffset.UtcNow);
+        var onAir = await Task.Run(() => _library.OnAir(playlist.Id, at));
+        if (rows != _channels) return;
+        foreach (var row in rows) row.Show(onAir.GetValueOrDefault(row.Key), at);
+        await ShowUpcomingAsync();
+    }
+
+    private async Task ShowUpcomingAsync()
+    {
+        var (playlist, row) = (_selectedPlaylist, _selectedChannel);
+        var programmes = playlist is null || row is null
+            ? []
+            : await Task.Run(() => _library.Upcoming(playlist.Id, row.Key, DateTimeOffset.UtcNow, 24));
+        if (row != _selectedChannel) return;
+        var keep = _selectedProgramme?.Start;
+        if (!programmes.SequenceEqual(Upcoming)) Upcoming = programmes;
+        SelectedProgramme = Upcoming.FirstOrDefault(p => p.Start == keep) ?? Upcoming.FirstOrDefault();
+    }
+
+    public async Task UpdateGuideAsync(long id, bool force)
+    {
+        if (Playlists.FirstOrDefault(p => p.Id == id) is not { } playlist) return;
+        if (EpgService.Source(playlist) is null)
+        {
+            if (force) Message = "No guide address. Edit the playlist to add one.";
+            return;
+        }
+        if (!_updatingGuide.Add(id)) return;
+        if (force) Message = "Updating the guide\u2026";
+        string outcome;
+        try
+        {
+            var result = await _epg.RefreshAsync(id, force);
+            outcome = result.NotModified ? "The guide is up to date." : $"Guide updated: {result.Matched:N0} channels have programmes.";
+        }
+        catch (Exception ex) // the UI boundary: the stored guide stays
+        {
+            outcome = $"Guide: {ex.Message}";
+        }
+        finally
+        {
+            _updatingGuide.Remove(id);
+        }
+        ReloadPlaylists(null);
+        await ShowGuideAsync();
+        if (id == _selectedPlaylist?.Id) Message = outcome;
+    }
+
+    public IReadOnlyList<GuideChannel> GuideChannels() =>
+        _selectedPlaylist is { } p ? _library.GuideChannels(p.Id) : [];
+
+    /// <param name="xmltvId">A guide channel, "" for none, null for automatic.</param>
+    public async Task SetMappingAsync(ChannelRow row, string? xmltvId)
+    {
+        if (_selectedPlaylist is not { } playlist) return;
+        await Task.Run(() => _library.SetMapping(playlist.Id, row.Key, xmltvId));
+        await ShowGuideAsync();
     }
 
     private void ReloadPlaylists(long? select)
@@ -144,6 +226,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
                 1 => "1 channel",
                 _ => $"{rows.Count:N0} channels",
             };
+        await ShowGuideAsync();
     }
 
     public void Play(ChannelRow row)
@@ -181,7 +264,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task SaveAsync(long? id, string name, string source, int refreshHours)
+    /// <param name="epgHours">Null leaves the guide settings as they are.</param>
+    public async Task SaveAsync(long? id, string name, string source, int refreshHours, string? epgAddress = null, int? epgHours = null)
     {
         var sourceChanged = true;
         if (id is { } existing)
@@ -190,10 +274,12 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             await Task.Run(() => _library.UpdatePlaylist(existing, name, source, refreshHours));
         }
         else id = await Task.Run(() => _library.AddPlaylist(name, source, refreshHours));
+        if (epgHours is { } hours) await Task.Run(() => _library.SetGuideSettings(id.Value, epgAddress, hours));
 
         ReloadPlaylists(id);
         await ShowPlaylistAsync();
         if (sourceChanged) await RefreshAsync(id.Value);
+        else await UpdateGuideIfDueAsync(id.Value);
     }
 
     /// <summary>A playlist file the user opened: select and reload it if known, otherwise add it.</summary>
@@ -247,6 +333,15 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         ReloadPlaylists(null);
         await ShowPlaylistAsync();
         if (outcome is not null) Message = outcome;
+        await UpdateGuideIfDueAsync(id);
+    }
+
+    private Task UpdateGuideIfDueAsync(long id)
+    {
+        // Hours 0 means "only when asked". A guide that was never fetched, or whose address changed, is due.
+        var due = Playlists.FirstOrDefault(p => p.Id == id) is { EpgHours: > 0 } p &&
+            (p.EpgUpdated is null || DateTimeOffset.UtcNow - p.EpgUpdated >= TimeSpan.FromHours(p.EpgHours));
+        return due ? UpdateGuideAsync(id, force: false) : Task.CompletedTask;
     }
 
     private void RefreshDue()
@@ -254,6 +349,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         foreach (var p in Playlists)
             if (p.RefreshHours > 0 && (p.Refreshed is null || DateTimeOffset.UtcNow - p.Refreshed >= TimeSpan.FromHours(p.RefreshHours)))
                 _ = RefreshAsync(p.Id);
+            else
+                _ = UpdateGuideIfDueAsync(p.Id);
     }
 
     private bool Change<T>(ref T field, T value, [CallerMemberName] string name = "")
