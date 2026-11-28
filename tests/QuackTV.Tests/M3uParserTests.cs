@@ -76,6 +76,28 @@ public class M3uParserTests
             (channels[1].Url, channels[1].UserAgent, channels[1].Referrer, channels[1].Headers));
     }
 
+    // Both seen in a real public list.
+    [Fact]
+    public void Strips_quotes_around_option_values()
+    {
+        var c = Parse("#EXTINF:-1,A\n#EXTVLCOPT:http-user-agent=\"Mozilla/5.0 (X11)\"\n#EXTVLCOPT:http-referrer=\"http://ref/\"\nhttp://host/1").Channels[0];
+        Assert.Equal(("Mozilla/5.0 (X11)", "http://ref/"), (c.UserAgent, c.Referrer));
+    }
+
+    [Fact]
+    public void An_entry_without_an_address_leaves_nothing_behind()
+    {
+        var c = Assert.Single(Parse("""
+            #EXTINF:-1 tvg-id="old" group-title="Old",Commented out
+            #EXTVLCOPT:http-user-agent=OldAgent
+            #https://host/disabled
+            #EXTINF:-1,Next
+            http://host/next
+            """).Channels);
+
+        Assert.Equal(("Next", null, null, null), (c.Name, c.TvgId, c.Group, c.UserAgent));
+    }
+
     [Fact]
     public void Rejects_dangerous_addresses_and_counts_them()
     {

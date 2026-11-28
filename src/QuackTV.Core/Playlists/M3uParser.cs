@@ -70,6 +70,7 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
             }
             else if (StartsWith(line, "#EXTINF:", out var info))
             {
+                if (pending.HasInfo) pending = new Pending(); // the previous entry never got an address
                 ParseAttributes(info, pending);
                 pending.HasInfo = true;
             }
@@ -192,6 +193,7 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
     // The only things a playlist may influence about a request.
     private static void SetHeader(Pending pending, string name, string value)
     {
+        if (value.Length >= 2 && value[0] == '"' && value[^1] == '"') value = value[1..^1];
         if (value.Length == 0 || value.Any(char.IsControl)) return;
         switch (name.ToLowerInvariant())
         {

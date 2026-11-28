@@ -1,15 +1,57 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using QuackTV.Core.Epg;
 using QuackTV.Core.Playlists;
 
 namespace QuackTV.Core.Storage;
 
-public sealed record Playlist(long Id, string Name, string Source, int RefreshHours, DateTimeOffset? Refreshed, string? EpgUrl);
+/// <param name="EpgUrl">Guide address advertised by the playlist itself.</param>
+/// <param name="EpgOverride">Guide address the user entered; wins over <paramref name="EpgUrl"/>.</param>
+public sealed record Playlist(long Id, string Name, string Source, int RefreshHours, DateTimeOffset? Refreshed, string? EpgUrl,
+    string? EpgOverride = null, int EpgHours = 12, DateTimeOffset? EpgUpdated = null);
+
+/// <summary>A programme as shown for one channel, with the channel's time shift applied.</summary>
+public sealed record Airing(DateTimeOffset Start, DateTimeOffset Stop, string Title, string? SubTitle = null, string? Description = null,
+    string? Category = null, string? Episode = null)
+{
+    public double Progress(DateTimeOffset now) => Stop <= Start ? 0 : Math.Clamp((now - Start) / (Stop - Start), 0, 1);
+}
+
+public sealed record GuideChannel(string Id, string Name);
 
 /// <summary>What the channel list shows; the stream address is fetched only when a channel is played.</summary>
-public sealed record ChannelRow(long Id, string Key, string Name, string Group, bool Favourite, bool Hidden);
+public sealed class ChannelRow(long id, string key, string name, string group, bool favourite, bool hidden, string? logo) : INotifyPropertyChanged
+{
+    private Airing? _now;
+    private double _progress;
+
+    public long Id { get; } = id;
+    public string Key { get; } = key;
+    public string Name { get; } = name;
+    public string Group { get; } = group;
+    public bool Favourite { get; } = favourite;
+    public bool Hidden { get; } = hidden;
+    public string? Logo { get; } = logo;
+
+    /// <summary>The programme on air, filled in by the view model.</summary>
+    public Airing? Now => _now;
+    /// <summary>How far through <see cref="Now"/> we are, 0 to 1.</summary>
+    public double Progress => _progress;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void Show(Airing? now, DateTimeOffset at)
+    {
+        var progress = now?.Progress(at) ?? 0;
+        if (now == _now && progress == _progress) return;
+        (_now, _progress) = (now, progress);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Now)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Progress)));
+    }
+}
 
 public sealed record GroupInfo(string Name, int Count, bool Hidden);
 
@@ -33,7 +75,6 @@ public sealed class Library
     // Favourites, hidden flags and history are keyed by (playlist, channel key), not by row id,
     // so re-importing the channel table leaves them intact.
     private const string Schema = """
-        PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS playlist(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL,
             refresh_hours INTEGER NOT NULL, refreshed INTEGER, epg_url TEXT);
@@ -58,26 +99,54 @@ public sealed class Library
             watched INTEGER NOT NULL, PRIMARY KEY(playlist_id, key));
         """;
 
+    // Version 2: the programme guide.
+    private const string GuideSchema = """
+        ALTER TABLE playlist ADD COLUMN epg_user TEXT;
+        ALTER TABLE playlist ADD COLUMN epg_hours INTEGER NOT NULL DEFAULT 12;
+        ALTER TABLE playlist ADD COLUMN epg_etag TEXT;
+        ALTER TABLE playlist ADD COLUMN epg_modified INTEGER;
+        ALTER TABLE playlist ADD COLUMN epg_updated INTEGER;
+        CREATE TABLE epg_channel(
+            playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE, xmltv_id TEXT NOT NULL,
+            names TEXT NOT NULL, icon TEXT, PRIMARY KEY(playlist_id, xmltv_id));
+        CREATE TABLE programme(
+            playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE, channel TEXT NOT NULL,
+            start INTEGER NOT NULL, stop INTEGER NOT NULL, title TEXT NOT NULL, sub_title TEXT, descr TEXT,
+            category TEXT, episode TEXT);
+        CREATE INDEX programme_by_channel ON programme(playlist_id, channel, start);
+        -- xmltv_id '' means the user chose "no guide"; manual rows survive re-matching.
+        CREATE TABLE epg_map(
+            playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE, key TEXT NOT NULL,
+            xmltv_id TEXT NOT NULL, manual INTEGER NOT NULL, PRIMARY KEY(playlist_id, key));
+        """;
+
     private const int RecentLimit = 100;
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
     private readonly string _connection;
 
     public Library(string path)
     {
         _connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString();
         using var db = Open();
+        Command(db, "PRAGMA journal_mode=WAL").ExecuteNonQuery(); // not allowed inside a transaction
+        using var transaction = db.BeginTransaction(); // a half-applied upgrade must not stay behind
         var version = (long)Command(db, "PRAGMA user_version").ExecuteScalar()!;
         if (version > SchemaVersion) throw new InvalidOperationException("The library was created by a newer version of QuackTV.");
         Command(db, Schema).ExecuteNonQuery();
-        // Later changes to existing tables go here as "if (version is 1) ALTER TABLE ..." before the version is written.
+        // Later changes to existing tables go here as "if (version < n) ..." before the version is written.
+        if (version < 2) Command(db, GuideSchema).ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
+        transaction.Commit();
     }
 
     public IReadOnlyList<Playlist> Playlists() => Query(
-        "SELECT id, name, source, refresh_hours, refreshed, epg_url FROM playlist ORDER BY id",
+        "SELECT id, name, source, refresh_hours, refreshed, epg_url, epg_user, epg_hours, epg_updated FROM playlist ORDER BY id",
         r => new Playlist(r.GetInt64(0), r.GetString(1), Reveal(r.GetString(2)), r.GetInt32(3),
             r.IsDBNull(4) ? null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(4)),
-            r.IsDBNull(5) ? null : Reveal(r.GetString(5))));
+            r.IsDBNull(5) ? null : Reveal(r.GetString(5)),
+            r.IsDBNull(6) ? null : Reveal(r.GetString(6)),
+            r.GetInt32(7),
+            r.IsDBNull(8) ? null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(8))));
 
     public long AddPlaylist(string name, string source, int refreshHours)
     {
@@ -113,7 +182,7 @@ public sealed class Library
             if (count % 1000 == 0) cancel.ThrowIfCancellationRequested();
             object?[] values =
             [
-                playlistId, Key(c), c.Name, Normalize(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
+                playlistId, Key(c), c.Name, TextFold.Fold(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
                 c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers,
             ];
             for (var i = 0; i < p.Length; i++) p[i].Value = values[i] ?? DBNull.Value;
@@ -135,7 +204,7 @@ public sealed class Library
         // The unary + stops SQLite picking an index for whole-playlist views: scanning in id order avoids
         // 50,000 random row lookups plus a sort.
         var sql = new StringBuilder($"""
-            SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL
+            SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL, c.logo
             FROM channel c
             LEFT JOIN favourite f ON f.playlist_id=c.playlist_id AND f.key=c.key
             LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
@@ -151,12 +220,12 @@ public sealed class Library
             FilterKind.Group => " AND c.grp=$p2 AND h.key IS NULL",
             _ => "",
         });
-        var term = string.IsNullOrWhiteSpace(search) ? null : Normalize(search.Trim());
+        var term = string.IsNullOrWhiteSpace(search) ? null : TextFold.Fold(search.Trim());
         if (term is not null) sql.Append(" AND instr(c.search, $p1) > 0");
         sql.Append(filter.Kind == FilterKind.Recent ? $" ORDER BY w.watched DESC, c.id LIMIT {RecentLimit}" : " ORDER BY c.id");
 
         return Query(sql.ToString(),
-            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5)),
+            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6)),
             playlistId, term, filter.Group);
     }
 
@@ -193,23 +262,156 @@ public sealed class Library
         ON CONFLICT(playlist_id, key) DO UPDATE SET watched=excluded.watched
         """, playlistId, key);
 
+    // ---- Programme guide ----
+
+    public void SetGuideSettings(long playlistId, string? address, int hours)
+    {
+        var old = Playlists().FirstOrDefault(p => p.Id == playlistId);
+        if (old is null) return;
+        var value = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+        Execute("UPDATE playlist SET epg_user=$p1, epg_hours=$p2 WHERE id=$p0", playlistId, value is null ? null : Protect(value), hours);
+        // A different address must be downloaded, whatever the old one's validators say.
+        if (old.EpgOverride != value)
+            Execute("UPDATE playlist SET epg_etag=NULL, epg_modified=NULL, epg_updated=NULL WHERE id=$p0", playlistId);
+    }
+
+    public (string? ETag, DateTimeOffset? Modified) EpgValidators(long playlistId) => Query(
+        "SELECT epg_etag, epg_modified FROM playlist WHERE id=$p0",
+        r => (Text(r, 0), r.IsDBNull(1) ? (DateTimeOffset?)null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1))),
+        playlistId).FirstOrDefault();
+
+    public void TouchGuide(long playlistId) =>
+        Execute("UPDATE playlist SET epg_updated=$p1 WHERE id=$p0", playlistId, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    /// <summary>Swaps in a new guide atomically, keeping programmes that overlap the window.</summary>
+    /// <param name="items">What <see cref="XmltvReader"/> yields.</param>
+    public int ReplaceGuide(long playlistId, IEnumerable<object> items, DateTimeOffset from, DateTimeOffset to,
+        string? etag = null, DateTimeOffset? modified = null, CancellationToken cancel = default)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        Command(db, "DELETE FROM programme WHERE playlist_id=$p0", playlistId).ExecuteNonQuery();
+        Command(db, "DELETE FROM epg_channel WHERE playlist_id=$p0", playlistId).ExecuteNonQuery();
+
+        var channel = Prepare(db, "INSERT OR REPLACE INTO epg_channel(playlist_id, xmltv_id, names, icon) VALUES($p0,$p1,$p2,$p3)", 4);
+        var programme = Prepare(db, """
+            INSERT INTO programme(playlist_id, channel, start, stop, title, sub_title, descr, category, episode)
+            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8)
+            """, 9);
+        long lower = from.ToUnixTimeSeconds(), upper = to.ToUnixTimeSeconds();
+        var count = 0;
+        var seen = 0;
+        foreach (var item in items)
+        {
+            if (seen++ % 1000 == 0) cancel.ThrowIfCancellationRequested();
+            if (item is EpgChannel c)
+                Run(channel, playlistId, c.Id, string.Join('\n', c.Names), c.Icon);
+            else if (item is Programme p && p.Start < upper && (p.Stop == 0 ? p.Start : p.Stop) > lower)
+            {
+                Run(programme, playlistId, p.Channel, p.Start, p.Stop, p.Title, p.SubTitle, p.Description, p.Category, p.Episode);
+                count++;
+            }
+        }
+        if (count == 0) throw new InvalidDataException("The guide has no programmes for the coming days.");
+
+        // No stop time: it lasts until the next programme starts, or an hour.
+        Command(db, """
+            UPDATE programme SET stop=COALESCE((SELECT MIN(n.start) FROM programme n
+                WHERE n.playlist_id=programme.playlist_id AND n.channel=programme.channel AND n.start>programme.start), start+3600)
+            WHERE playlist_id=$p0 AND stop=0
+            """, playlistId).ExecuteNonQuery();
+        Command(db, "UPDATE playlist SET epg_etag=$p1, epg_modified=$p2, epg_updated=$p3 WHERE id=$p0",
+            playlistId, etag, modified?.ToUnixTimeSeconds(), DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteNonQuery();
+        transaction.Commit();
+        return count;
+    }
+
+    /// <summary>Recomputes automatic channel-to-guide pairs. Manual choices stay.</summary>
+    /// <returns>How many channels now have a guide.</returns>
+    public int Rematch(long playlistId)
+    {
+        var guide = Query("SELECT xmltv_id, names FROM epg_channel WHERE playlist_id=$p0",
+            r => new EpgChannel(r.GetString(0), r.GetString(1).Split('\n'), null), playlistId);
+        var channels = Query("SELECT key, tvg_id, tvg_name, name FROM channel WHERE playlist_id=$p0",
+            r => new MatchChannel(r.GetString(0), Text(r, 1), Text(r, 2), r.GetString(3)), playlistId);
+        var matches = ChannelMatcher.Match(channels, guide);
+
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        Command(db, "DELETE FROM epg_map WHERE playlist_id=$p0 AND manual=0", playlistId).ExecuteNonQuery();
+        var insert = Prepare(db, "INSERT OR IGNORE INTO epg_map(playlist_id, key, xmltv_id, manual) VALUES($p0,$p1,$p2,0)", 3);
+        foreach (var (key, id) in matches) Run(insert, playlistId, key, id);
+        var total = (long)Command(db, "SELECT COUNT(*) FROM epg_map WHERE playlist_id=$p0 AND xmltv_id<>''", playlistId).ExecuteScalar()!;
+        transaction.Commit();
+        return (int)total;
+    }
+
+    /// <param name="xmltvId">The guide channel, "" for none, or null to go back to automatic matching.</param>
+    public void SetMapping(long playlistId, string key, string? xmltvId)
+    {
+        if (xmltvId is null)
+        {
+            Execute("DELETE FROM epg_map WHERE playlist_id=$p0 AND key=$p1", playlistId, key);
+            Rematch(playlistId);
+        }
+        else Execute("INSERT OR REPLACE INTO epg_map(playlist_id, key, xmltv_id, manual) VALUES($p0,$p1,$p2,1)", playlistId, key, xmltvId);
+    }
+
+    public IReadOnlyList<GuideChannel> GuideChannels(long playlistId) => Query(
+        "SELECT xmltv_id, names FROM epg_channel WHERE playlist_id=$p0 ORDER BY names COLLATE NOCASE",
+        r => new GuideChannel(r.GetString(0), r.GetString(1).Split('\n')[0] is { Length: > 0 } name ? name : r.GetString(0)),
+        playlistId);
+
+    // Joined channel rows supply the time shift, in hours, that the playlist asks for.
+    private const string AiringSource = """
+        FROM epg_map m
+        JOIN (SELECT key, CAST(MAX(shift) * 3600 AS INTEGER) AS shift FROM channel WHERE playlist_id=$p0 GROUP BY key) c ON c.key=m.key
+        JOIN programme p ON p.playlist_id=m.playlist_id AND p.channel=m.xmltv_id
+        WHERE m.playlist_id=$p0
+        """;
+
+    /// <summary>What is on at the given moment, by channel key.</summary>
+    public Dictionary<string, Airing> OnAir(long playlistId, DateTimeOffset at)
+    {
+        var result = new Dictionary<string, Airing>();
+        foreach (var (key, airing) in Query(
+            $"SELECT m.key, p.start+c.shift, p.stop+c.shift, p.title {AiringSource} AND p.start+c.shift<=$p1 AND p.stop+c.shift>$p1",
+            r => (r.GetString(0), new Airing(Time(r, 1), Time(r, 2), r.GetString(3))), playlistId, at.ToUnixTimeSeconds()))
+            result[key] = airing;
+        return result;
+    }
+
+    /// <summary>The current and following programmes of one channel.</summary>
+    public IReadOnlyList<Airing> Upcoming(long playlistId, string key, DateTimeOffset from, int limit) => Query(
+        $"""
+        SELECT p.start+c.shift, p.stop+c.shift, p.title, p.sub_title, p.descr, p.category, p.episode
+        {AiringSource} AND m.key=$p1 AND p.stop+c.shift>$p2 ORDER BY p.start LIMIT $p3
+        """,
+        r => new Airing(Time(r, 0), Time(r, 1), r.GetString(2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6)),
+        playlistId, key, from.ToUnixTimeSeconds(), limit);
+
+    private static DateTimeOffset Time(SqliteDataReader r, int i) => DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(i));
+
+    private static SqliteCommand Prepare(SqliteConnection db, string sql, int parameters)
+    {
+        var command = db.CreateCommand();
+        command.CommandText = sql;
+        for (var i = 0; i < parameters; i++) command.Parameters.Add(new SqliteParameter { ParameterName = $"$p{i}" });
+        return command;
+    }
+
+    private static void Run(SqliteCommand command, params object?[] values)
+    {
+        for (var i = 0; i < values.Length; i++) command.Parameters[i].Value = values[i] ?? DBNull.Value;
+        command.ExecuteNonQuery();
+    }
+
     private void Flag(string table, string column, long playlistId, string value, bool on) => Execute(on
         ? $"INSERT OR IGNORE INTO {table}(playlist_id, {column}) VALUES($p0, $p1)"
         : $"DELETE FROM {table} WHERE playlist_id=$p0 AND {column}=$p1", playlistId, value);
 
     private static string Key(ChannelEntry c) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{c.TvgId}\n{c.Url}")), 0, 16);
-
-    /// <summary>Lower case without accents, so "tele" finds "Télé".</summary>
-    private static string Normalize(string text)
-    {
-        if (System.Text.Ascii.IsValid(text)) return text.ToLowerInvariant();
-        var result = new StringBuilder(text.Length);
-        foreach (var ch in text.Normalize(NormalizationForm.FormD))
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
-                result.Append(char.ToLowerInvariant(ch));
-        return result.ToString();
-    }
 
     // DPAPI, current Windows user: playlist and guide addresses often embed the account password.
     private static string Protect(string text) =>
