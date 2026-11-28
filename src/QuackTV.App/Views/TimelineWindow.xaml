@@ -43,15 +43,15 @@
 
         <Grid>
             <DockPanel>
-                <DockPanel DockPanel.Dock="Top">
-                    <Border DockPanel.Dock="Left" Width="188" />
-                    <controls:TimelineHeader Height="24" Margin="0,0,18,0" Model="{Binding}" ViewStart="{Binding ViewStart}" />
-                </DockPanel>
+                <!-- Placed over the rows' time area once the rows exist; see AlignHeader. -->
+                <Grid x:Name="HeaderArea" DockPanel.Dock="Top" Height="24">
+                    <controls:TimelineHeader x:Name="Header" HorizontalAlignment="Left" Model="{Binding}" ViewStart="{Binding ViewStart}" />
+                </Grid>
                 <ListBox x:Name="Grid_" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"
                          ItemContainerStyle="{StaticResource CompactItem}" HorizontalContentAlignment="Stretch"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                         MouseDoubleClick="OnRowDoubleClick" AutomationProperties.Name="Guide">
+                         MouseDoubleClick="OnRowDoubleClick" SizeChanged="OnGridSizeChanged" AutomationProperties.Name="Guide">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel Height="34">

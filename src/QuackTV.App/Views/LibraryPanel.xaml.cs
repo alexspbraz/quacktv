@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -86,17 +87,36 @@ public partial class LibraryPanel : UserControl
 
     private TimelineWindow? _timeline;
 
+    private IReadOnlyList<ChannelRow>? _timelineChannels;
+
     public void ShowTimeline()
     {
-        if (_timeline is not null)
+        if (_timeline is not null && _timelineChannels == Model.Channels)
         {
             _timeline.Activate();
             return;
         }
+        _timeline?.Close(); // the list has changed since it was opened
         if (Model.CreateTimeline() is not { } timeline) return;
-        _timeline = new TimelineWindow(timeline, Model.SelectedChannel) { Owner = Window.GetWindow(this) };
-        _timeline.Closed += (_, _) => _timeline = null;
-        _timeline.Show();
+
+        // The guide shows one playlist's data as it was. Switching, reloading or a new guide makes it wrong
+        // (history would be written to the wrong playlist), so it closes.
+        var opened = Model.SelectedPlaylist!;
+        var window = new TimelineWindow(timeline, Model.SelectedChannel) { Owner = Window.GetWindow(this) };
+        var model = Model;
+        void CloseWhenOutdated(object? sender, PropertyChangedEventArgs e)
+        {
+            var now = model.SelectedPlaylist;
+            if (now?.Id != opened.Id || now.Refreshed != opened.Refreshed || now.EpgUpdated != opened.EpgUpdated) window.Close();
+        }
+        model.PropertyChanged += CloseWhenOutdated;
+        window.Closed += (_, _) =>
+        {
+            model.PropertyChanged -= CloseWhenOutdated;
+            if (_timeline == window) _timeline = null;
+        };
+        (_timeline, _timelineChannels) = (window, Model.Channels);
+        window.Show();
     }
 
     private void OnTimeline(object sender, RoutedEventArgs e) => ShowTimeline();

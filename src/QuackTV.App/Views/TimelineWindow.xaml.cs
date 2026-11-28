@@ -24,8 +24,8 @@ public partial class TimelineWindow : Window
         Loaded += (_, _) =>
         {
             _model.SelectedChannel = _model.Channels.FirstOrDefault(c => c.Id == select?.Id) ?? _model.Channels.FirstOrDefault();
-            if (_model.SelectedChannel is { } row) Grid_.ScrollIntoView(row);
-            Grid_.Focus();
+            FocusRow();
+            AlignHeader();
             _clock.Start();
         };
     }
@@ -35,6 +35,42 @@ public partial class TimelineWindow : Window
         if (element is Controls.TimelineElement timeline) timeline.InvalidateVisual();
         for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(element); i++)
             Redraw(System.Windows.Media.VisualTreeHelper.GetChild(element, i));
+    }
+
+    // The row itself must hold the focus, or the arrow keys start from nowhere.
+    private void FocusRow()
+    {
+        if (_model.SelectedChannel is not { } row)
+        {
+            Grid_.Focus();
+            return;
+        }
+        Grid_.ScrollIntoView(row);
+        Grid_.UpdateLayout();
+        if (Grid_.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item) item.Focus();
+        else Grid_.Focus();
+    }
+
+    private void OnGridSizeChanged(object sender, SizeChangedEventArgs e) =>
+        Dispatcher.BeginInvoke(AlignHeader, DispatcherPriority.Loaded);
+
+    // Measured from a real row: padding and the scroll bar belong to the theme, not to constants here.
+    private void AlignHeader()
+    {
+        if (Find<Controls.TimelineRow>(Grid_) is not { ActualWidth: > 0 } row) return;
+        Header.Margin = new Thickness(row.TranslatePoint(new Point(), HeaderArea).X, 0, 0, 0);
+        Header.Width = row.ActualWidth;
+    }
+
+    private static T? Find<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is T found) return found;
+            if (Find<T>(child) is { } deeper) return deeper;
+        }
+        return null;
     }
 
     private void OnEarlier(object sender, RoutedEventArgs e) => _model.Move(TimeSpan.FromHours(-1));
@@ -54,8 +90,7 @@ public partial class TimelineWindow : Window
     {
         if ((Results.SelectedItem ?? _model.Results.FirstOrDefault()) is not ProgrammeHit hit) return;
         _model.Open(hit);
-        if (_model.SelectedChannel is { } row) Grid_.ScrollIntoView(row);
-        Grid_.Focus();
+        FocusRow();
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
@@ -68,7 +103,7 @@ public partial class TimelineWindow : Window
     private void OnKey(object sender, KeyEventArgs e)
     {
         var inSearch = e.OriginalSource == SearchBox;
-        var inGrid = e.OriginalSource is ListBoxItem { DataContext: ChannelRow };
+        var inGrid = Grid_.IsKeyboardFocusWithin;
         var inResults = e.OriginalSource is ListBoxItem { DataContext: ProgrammeHit };
 
         if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) SearchBox.Focus();
