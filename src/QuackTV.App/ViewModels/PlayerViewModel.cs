@@ -16,7 +16,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private MpvPlayer? _player;
     private bool _paused, _muted, _active;
-    private string? _lastUrl;
+    private (string Url, ChannelEntry? Channel)? _last;
+    private string _title = "";
     private double _volume = 100;
     private string _status = "Open a file or enter a stream address.", _decoder = "", _address = "";
 
@@ -26,7 +27,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         PlayPause = new RelayCommand(() =>
         {
             if (Active) _player?.Command("cycle", "pause");
-            else if (_lastUrl is not null) Play(_lastUrl); // after stop or end of stream, play it again
+            else if (_last is { } last) Play(last.Url, last.Channel); // after stop or end of stream, play it again
         });
         Stop = new RelayCommand(() =>
         {
@@ -37,11 +38,14 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         });
         Mute = new RelayCommand(() => _player?.Command("cycle", "mute"));
         Open = new RelayCommand(OpenFile);
-        PlayAddress = new RelayCommand(() => Play(Address.Trim()));
+        PlayAddress = new RelayCommand(() => OpenAddress(Address.Trim()));
         Fullscreen = new RelayCommand(toggleFullscreen);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Set by the window: a channel list is added to the library instead of being played.</summary>
+    public Action<string>? AddPlaylistFile { get; set; }
 
     public ICommand PlayPause { get; }
     public ICommand Stop { get; }
@@ -58,6 +62,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public string Status { get => _status; private set => Change(ref _status, value); }
     public string Decoder { get => _decoder; private set => Change(ref _decoder, value); }
     public string Address { get => _address; set => Change(ref _address, value); }
+    /// <summary>Name of the channel being played.</summary>
+    public string Title { get => _title; private set => Change(ref _title, value); }
 
     public double Volume
     {
@@ -69,7 +75,16 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public void Play(string url)
+    /// <summary>Something the user typed, dropped or chose: a stream, a media file or a playlist file.</summary>
+    public void OpenAddress(string address)
+    {
+        if (AddPlaylistFile is not null && PlaylistService.IsPlaylistFile(address)) AddPlaylistFile(address);
+        else Play(address);
+    }
+
+    public void Play(ChannelEntry channel) => Play(channel.Url, channel);
+
+    private void Play(string url, ChannelEntry? channel = null)
     {
         if (!UrlPolicy.IsAllowed(url))
         {
@@ -81,8 +96,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             var player = _player ?? CreatePlayer();
             Status = "Opening…";
             player.Set("pause", "no");
-            player.Load(url);
-            _lastUrl = url;
+            player.Load(url, channel?.UserAgent, channel?.Referrer, channel?.Headers);
+            _last = (url, channel);
+            Title = channel?.Name ?? "";
             Active = true;
         }
         catch (Exception ex) when (ex is DllNotFoundException or InvalidOperationException)
@@ -94,7 +110,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private void OpenFile()
     {
         var dialog = new OpenFileDialog { Title = "Open media file" };
-        if (dialog.ShowDialog() == true) Play(dialog.FileName);
+        if (dialog.ShowDialog() == true) OpenAddress(dialog.FileName);
     }
 
     // Created on first playback so an idle app holds no decoder or GPU device.

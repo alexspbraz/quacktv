@@ -3,18 +3,29 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:QuackTV.App.Controls"
         xmlns:views="clr-namespace:QuackTV.App.Views"
-        Title="QuackTV" Width="1100" Height="700" MinWidth="640" MinHeight="400"
+        Title="QuackTV" Width="1280" Height="720" MinWidth="860" MinHeight="450"
         Background="{DynamicResource WindowBrush}"
         WindowStartupLocation="CenterScreen">
-    <DockPanel>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="LibraryColumn" Width="480" MinWidth="380" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" MinWidth="360" />
+        </Grid.ColumnDefinitions>
+        <views:LibraryPanel x:Name="LibraryView" />
+        <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="{DynamicResource WindowBrush}" AutomationProperties.Name="Resize channel list" />
+    <DockPanel Grid.Column="2">
         <DockPanel x:Name="AddressRow" DockPanel.Dock="Top" Margin="10,8">
             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Command="{Binding PlayAddress}" ToolTip="Play address (Enter)" AutomationProperties.Name="Play address" />
-            <TextBox x:Name="AddressBox" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}"
-                     Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
-                     CaretBrush="{DynamicResource TextBrush}" BorderThickness="0" Padding="8,0"
-                     VerticalContentAlignment="Center" AutomationProperties.Name="Stream address" />
+            <Grid>
+                <TextBox x:Name="AddressBox" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}"
+                         VerticalContentAlignment="Center" AutomationProperties.Name="Stream address" />
+                <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=AddressBox}" Text="Play a stream address or file path" />
+            </Grid>
         </DockPanel>
         <views:ControlBar x:Name="Bar" DockPanel.Dock="Bottom" />
         <controls:VideoHost x:Name="Video" />
     </DockPanel>
+    </Grid>
 </Window>

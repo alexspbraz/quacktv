@@ -36,6 +36,9 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE740;" Command="{Binding Fullscreen}" ToolTip="Fullscreen (F)" AutomationProperties.Name="Fullscreen" />
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8E5;" Command="{Binding Open}" ToolTip="Open file (Ctrl+O)" AutomationProperties.Name="Open file" />
         <TextBlock DockPanel.Dock="Right" Text="{Binding Decoder}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="12,0" />
-        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+            <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
+            <Run Text="{Binding Status, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" />
+        </TextBlock>
     </DockPanel>
 </UserControl>

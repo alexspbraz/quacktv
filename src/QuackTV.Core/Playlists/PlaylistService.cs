@@ -25,6 +25,16 @@ public sealed class PlaylistService(Library library, HttpClient http, string tem
         source.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
         source.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>A local .m3u/.m3u8 that lists channels, as opposed to a saved HLS stream.</summary>
+    public static bool IsPlaylistFile(string path)
+    {
+        var extension = Path.GetExtension(path);
+        if (!extension.Equals(".m3u", StringComparison.OrdinalIgnoreCase) && !extension.Equals(".m3u8", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (!Path.IsPathFullyQualified(path) || !File.Exists(path)) return false;
+        return !File.ReadLines(path).Take(50).Any(l => l.StartsWith("#EXT-X-", StringComparison.Ordinal));
+    }
+
     public async Task<ImportResult> RefreshAsync(long playlistId, CancellationToken cancel = default)
     {
         var playlist = library.Playlists().FirstOrDefault(p => p.Id == playlistId)

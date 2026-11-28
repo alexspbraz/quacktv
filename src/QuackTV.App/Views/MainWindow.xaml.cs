@@ -5,6 +5,8 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using QuackTV.App.ViewModels;
+using QuackTV.Core.Playlists;
+using QuackTV.Core.Storage;
 
 namespace QuackTV.App.Views;
 
@@ -14,20 +16,40 @@ public partial class MainWindow : Window
     private OverlayWindow? _overlay;
     private WindowState _stateBeforeFullscreen;
     private bool _fullscreen;
+    private GridLength _libraryWidth;
 
-    public MainWindow(string? openOnStart)
+    public MainWindow(Library library, PlaylistService playlists, string? openOnStart)
     {
         InitializeComponent();
         _player = new PlayerViewModel(() => Video.WindowHandle, ToggleFullscreen);
         DataContext = _player;
+        var model = new LibraryViewModel(library, playlists, _player.Play);
+        LibraryView.DataContext = model;
+        _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
         PreviewKeyDown += OnKey;
-        if (openOnStart is not null) ContentRendered += (_, _) => _player.Play(openOnStart);
+        ContentRendered += async (_, _) =>
+        {
+            await model.StartAsync();
+            if (openOnStart is not null) _player.OpenAddress(openOnStart);
+        };
     }
 
     private void ToggleFullscreen()
     {
         _fullscreen = !_fullscreen;
-        AddressRow.Visibility = Bar.Visibility = _fullscreen ? Visibility.Collapsed : Visibility.Visible;
+        AddressRow.Visibility = Bar.Visibility = LibraryView.Visibility = Splitter.Visibility =
+            _fullscreen ? Visibility.Collapsed : Visibility.Visible;
+        if (_fullscreen)
+        {
+            _libraryWidth = LibraryColumn.Width;
+            LibraryColumn.MinWidth = 0;
+            LibraryColumn.Width = new GridLength(0);
+        }
+        else
+        {
+            LibraryColumn.Width = _libraryWidth;
+            LibraryColumn.MinWidth = 380;
+        }
         if (_fullscreen)
         {
             _stateBeforeFullscreen = WindowState;
@@ -73,7 +95,14 @@ public partial class MainWindow : Window
     private void OnKey(object sender, KeyEventArgs e)
     {
         var typing = e.OriginalSource is TextBox;
-        if (typing && e.Key == Key.Enter)
+        var inChannels = e.OriginalSource is ListBoxItem { DataContext: ChannelRow };
+        if (e.Key == Key.Enter && (inChannels || e.OriginalSource == LibraryView.SearchBox))
+        {
+            LibraryView.PlaySelected();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Enter && e.OriginalSource == AddressBox)
         {
             _player.PlayAddress.Execute(null);
             Keyboard.ClearFocus();
@@ -85,7 +114,9 @@ public partial class MainWindow : Window
         if (e.Key == Key.System && e.SystemKey == Key.F4 && sender != this) Close();
         else if (e.Key == Key.F11) ToggleFullscreen();
         else if (e.Key == Key.Escape && _fullscreen) ToggleFullscreen();
+        else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.FocusSearch();
         else if (typing) return;
+        else if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ToggleSelectedFavourite();
         else if (e.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control) _player.Open.Execute(null);
         else if (Keyboard.Modifiers != ModifierKeys.None) return;
         // A focused button keeps Space for itself, so keyboard-only users can still press it.

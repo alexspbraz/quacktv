@@ -19,4 +19,9 @@
     <Content Include="..\..\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\native\libmpv-2.dll')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The Mica backdrop shows through GDI black, turning the idle video area grey (and costs GPU time). -->
+    <RuntimeHostConfigurationOption Include="Switch.System.Windows.Appearance.DisableFluentThemeWindowBackdrop" Value="true" />
+  </ItemGroup>
+
 </Project>

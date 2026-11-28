@@ -1,0 +1,107 @@
+using System.IO;
+using Microsoft.Data.Sqlite;
+using QuackTV.App.ViewModels;
+using QuackTV.Core.Playlists;
+using QuackTV.Core.Storage;
+
+namespace QuackTV.Tests;
+
+public sealed class LibraryViewModelTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("quacktv-vm-").FullName;
+    private readonly Library _library;
+    private readonly LibraryViewModel _model;
+    private readonly List<ChannelEntry> _played = [];
+
+    public LibraryViewModelTests()
+    {
+        _library = new Library(Path.Combine(_dir, "test.db"));
+        _model = new LibraryViewModel(_library, new PlaylistService(_library, PlaylistService.CreateHttpClient(), _dir), _played.Add);
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(_dir, recursive: true);
+    }
+
+    private string WriteList(string name, params string[] channels)
+    {
+        var path = Path.Combine(_dir, name + ".m3u");
+        File.WriteAllText(path, string.Concat(channels.Select(c => $"#EXTINF:-1 group-title=\"G\",{c}\nhttp://host/{c}\n")));
+        return path;
+    }
+
+    private string[] Shown => _model.Channels.Select(c => c.Name).ToArray();
+
+    // Filter and playlist setters load in the background.
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(20);
+        Assert.True(condition());
+    }
+
+    private void Select(FilterKind kind) => _model.SelectedFilter = _model.Filters.First(f => f.Filter.Kind == kind);
+
+    [Fact]
+    public async Task Opening_a_playlist_file_adds_it_once_and_reloads_it_without_losing_settings()
+    {
+        var path = WriteList("tv", "one");
+        await _model.OpenPlaylistFileAsync(path);
+        var added = Assert.Single(_model.Playlists);
+        await _model.SaveAsync(added.Id, "My TV", path, 12);
+
+        WriteList("tv", "one", "two");
+        await _model.OpenPlaylistFileAsync(path);
+
+        var playlist = Assert.Single(_model.Playlists);
+        Assert.Equal(("My TV", 12), (playlist.Name, playlist.RefreshHours));
+        Assert.Equal(["one", "two"], Shown);
+    }
+
+    [Fact]
+    public async Task Favourite_hide_and_play_update_the_list()
+    {
+        await _model.OpenPlaylistFileAsync(WriteList("tv", "one", "two"));
+
+        await _model.ToggleFavouriteAsync(_model.Channels[1]);
+        await _model.ToggleHiddenAsync(_model.Channels[0]);
+        Assert.Equal(["two"], Shown);
+        Select(FilterKind.Favourites);
+        await Until(() => Shown.SequenceEqual(["two"]));
+
+        _model.Play(_model.Channels[0]);
+        Assert.Equal("http://host/two", Assert.Single(_played).Url);
+
+        await _model.SetGroupHiddenAsync("G", true);
+        Assert.Empty(Shown);
+        Assert.DoesNotContain(_model.Filters, f => f.Label == "G");
+        Select(FilterKind.Hidden);
+        await Until(() => Shown.Length == 2);
+    }
+
+    [Fact]
+    public async Task Removing_the_last_playlist_empties_everything()
+    {
+        await _model.OpenPlaylistFileAsync(WriteList("tv", "one"));
+
+        await _model.RemoveAsync(_model.Playlists[0]);
+
+        Assert.Empty(_model.Playlists);
+        Assert.Empty(_model.Channels);
+        Assert.Equal("Add a playlist to get started.", _model.Message);
+    }
+
+    [Fact]
+    public async Task A_failed_load_is_reported_and_keeps_the_channels()
+    {
+        var path = WriteList("tv", "one");
+        await _model.OpenPlaylistFileAsync(path);
+
+        File.Delete(path);
+        await _model.RefreshAsync(_model.Playlists[0].Id);
+
+        Assert.Equal(["one"], Shown);
+        Assert.Contains("not found", _model.Message);
+    }
+}
