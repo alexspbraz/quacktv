@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuackTV.App/QuackTV.App.csproj" />
+    <Project Path="src/QuackTV.Core/QuackTV.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuackTV.Tests/QuackTV.Tests.csproj" />
+  </Folder>
+</Solution>

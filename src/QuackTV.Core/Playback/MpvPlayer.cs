@@ -1,0 +1,121 @@
+using System.Runtime.InteropServices;
+using static QuackTV.Core.Playback.MpvNative;
+
+namespace QuackTV.Core.Playback;
+
+/// <summary>One libmpv handle for the app's lifetime. Events are raised on the mpv event thread; never Dispose from a handler.</summary>
+public sealed class MpvPlayer : IDisposable
+{
+    private static readonly string[] Observed =
+        { "pause", "mute", "volume", "core-idle", "paused-for-cache", "cache-buffering-state", "hwdec-current" };
+
+    // Playlist content must never run anything: no user config, no scripts, no youtube-dl hook.
+    private static readonly (string, string)[] Options =
+    {
+        ("config", "no"), ("load-scripts", "no"), ("ytdl", "no"), ("osc", "no"), ("terminal", "no"),
+        ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-cursor", "no"),
+        ("idle", "yes"), ("vo", "gpu-next"), ("gpu-api", "d3d11"), ("hwdec", "auto-safe"),
+        ("cache", "yes"), ("network-timeout", "15"),
+        ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5"),
+    };
+
+    private readonly object _gate = new();
+    private readonly Thread _events;
+    private nint _ctx;
+    private volatile bool _stopping;
+
+    public event Action<string, string?>? PropertyChanged;
+    public event Action? FileLoaded;
+    /// <summary>Playback finished: null on a normal end of stream, otherwise mpv's error text.</summary>
+    public event Action<string?>? Ended;
+
+    /// <param name="window">HWND to render into, or 0 for none.</param>
+    public MpvPlayer(nint window, IReadOnlyDictionary<string, string>? overrides = null)
+    {
+        _ctx = mpv_create();
+        if (_ctx == 0) throw new InvalidOperationException("libmpv could not be created.");
+
+        foreach (var (name, value) in Options) mpv_set_option_string(_ctx, name, value);
+        if (window != 0) mpv_set_option_string(_ctx, "wid", ((long)window).ToString());
+        if (overrides != null)
+            foreach (var (name, value) in overrides) mpv_set_option_string(_ctx, name, value);
+
+        var error = mpv_initialize(_ctx);
+        if (error < 0)
+        {
+            mpv_terminate_destroy(_ctx);
+            throw new InvalidOperationException($"libmpv failed to start: {ErrorText(error)}");
+        }
+        foreach (var name in Observed) mpv_observe_property(_ctx, 0, name, FormatString);
+
+        _events = new Thread(EventLoop) { IsBackground = true, Name = "mpv events" };
+        _events.Start();
+    }
+
+    /// <summary>The caller validates the address with UrlPolicy first.</summary>
+    public void Load(string url) => Command("loadfile", url, "replace");
+
+    public void Set(string property, string value)
+    {
+        lock (_gate)
+            if (_ctx != 0) mpv_set_property_string(_ctx, property, value);
+    }
+
+    public void Command(params string[] args)
+    {
+        var native = new nint[args.Length + 1];
+        try
+        {
+            for (var i = 0; i < args.Length; i++) native[i] = Marshal.StringToCoTaskMemUTF8(args[i]);
+            lock (_gate)
+                if (_ctx != 0) mpv_command_async(_ctx, 0, native);
+        }
+        finally
+        {
+            foreach (var p in native) Marshal.FreeCoTaskMem(p);
+        }
+    }
+
+    private void EventLoop()
+    {
+        while (!_stopping)
+        {
+            var e = Marshal.PtrToStructure<Event>(mpv_wait_event(_ctx, -1));
+            switch (e.Id)
+            {
+                case EventShutdown:
+                    return;
+                case EventFileLoaded:
+                    FileLoaded?.Invoke();
+                    break;
+                case EventEndFile:
+                    // Other reasons (stop, replaced by the next channel, redirect) are not an end of playback.
+                    var end = Marshal.PtrToStructure<EventEndFileData>(e.Data);
+                    if (end.Reason == EndFileEof) Ended?.Invoke(null);
+                    else if (end.Reason == EndFileError) Ended?.Invoke(ErrorText(end.Error));
+                    break;
+                case EventPropertyChange:
+                    var p = Marshal.PtrToStructure<EventProperty>(e.Data);
+                    var value = p.Format == FormatString ? Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(p.Data)) : null;
+                    PropertyChanged?.Invoke(Marshal.PtrToStringUTF8(p.Name)!, value);
+                    break;
+            }
+        }
+    }
+
+    private static string ErrorText(int error) => Marshal.PtrToStringUTF8(mpv_error_string(error)) ?? $"error {error}";
+
+    public void Dispose()
+    {
+        if (_ctx == 0 || _stopping) return;
+        _stopping = true;
+        mpv_wakeup(_ctx);
+        _events.Join();
+        lock (_gate)
+        {
+            mpv_terminate_destroy(_ctx);
+            _ctx = 0;
+        }
+    }
+}
+

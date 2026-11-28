@@ -1,0 +1,41 @@
+<UserControl x:Class="QuackTV.App.Views.ControlBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource PanelBrush}"
+             TextElement.Foreground="{DynamicResource TextBrush}">
+    <DockPanel Margin="10,8">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+            <Button Command="{Binding PlayPause}" ToolTip="Play / pause (Space)" AutomationProperties.Name="Play or pause">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                        <Setter Property="Content" Value="&#xE769;" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Paused}" Value="True">
+                                <Setter Property="Content" Value="&#xE768;" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <Button Style="{StaticResource IconButton}" Content="&#xE71A;" Command="{Binding Stop}" ToolTip="Stop (S)" AutomationProperties.Name="Stop" />
+            <Button Command="{Binding Mute}" ToolTip="Mute (M)" AutomationProperties.Name="Mute">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                        <Setter Property="Content" Value="&#xE767;" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Muted}" Value="True">
+                                <Setter Property="Content" Value="&#xE74F;" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <Slider Width="110" Maximum="100" VerticalAlignment="Center" Margin="4,0,12,0"
+                    Value="{Binding Volume}" AutomationProperties.Name="Volume" />
+        </StackPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE740;" Command="{Binding Fullscreen}" ToolTip="Fullscreen (F)" AutomationProperties.Name="Fullscreen" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8E5;" Command="{Binding Open}" ToolTip="Open file (Ctrl+O)" AutomationProperties.Name="Open file" />
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Decoder}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="12,0" />
+        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+</UserControl>

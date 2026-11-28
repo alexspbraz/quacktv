@@ -1,0 +1,143 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using QuackTV.Core.Playback;
+using QuackTV.Core.Playlists;
+
+namespace QuackTV.App.ViewModels;
+
+/// <summary>State and commands shared by the windowed control bar and the fullscreen overlay.</summary>
+public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
+{
+    private readonly Func<nint> _videoWindow;
+    private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
+    private MpvPlayer? _player;
+    private bool _paused, _muted;
+    private double _volume = 100;
+    private string _status = "Open a file or enter a stream address.", _decoder = "", _address = "";
+
+    public PlayerViewModel(Func<nint> videoWindow, Action toggleFullscreen)
+    {
+        _videoWindow = videoWindow;
+        PlayPause = new RelayCommand(() => _player?.Command("cycle", "pause"));
+        Stop = new RelayCommand(() =>
+        {
+            _player?.Command("stop");
+            Status = "Stopped";
+            Decoder = "";
+        });
+        Mute = new RelayCommand(() => _player?.Command("cycle", "mute"));
+        Open = new RelayCommand(OpenFile);
+        PlayAddress = new RelayCommand(() => Play(Address.Trim()));
+        Fullscreen = new RelayCommand(toggleFullscreen);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public ICommand PlayPause { get; }
+    public ICommand Stop { get; }
+    public ICommand Mute { get; }
+    public ICommand Open { get; }
+    public ICommand PlayAddress { get; }
+    public ICommand Fullscreen { get; }
+
+    public bool Paused { get => _paused; private set => Change(ref _paused, value); }
+    public bool Muted { get => _muted; private set => Change(ref _muted, value); }
+    public string Status { get => _status; private set => Change(ref _status, value); }
+    public string Decoder { get => _decoder; private set => Change(ref _decoder, value); }
+    public string Address { get => _address; set => Change(ref _address, value); }
+
+    public double Volume
+    {
+        get => _volume;
+        set
+        {
+            if (!Change(ref _volume, Math.Clamp(value, 0, 100))) return;
+            _player?.Set("volume", _volume.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    public void Play(string url)
+    {
+        if (!UrlPolicy.IsAllowed(url))
+        {
+            Status = "That address is not a supported stream or file.";
+            return;
+        }
+        try
+        {
+            var player = _player ?? CreatePlayer();
+            Status = "Opening…";
+            player.Set("pause", "no");
+            player.Load(url);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or InvalidOperationException)
+        {
+            Status = $"Playback engine unavailable: {ex.Message}";
+        }
+    }
+
+    private void OpenFile()
+    {
+        var dialog = new OpenFileDialog { Title = "Open media file" };
+        if (dialog.ShowDialog() == true) Play(dialog.FileName);
+    }
+
+    // Created on first playback so an idle app holds no decoder or GPU device.
+    private MpvPlayer CreatePlayer()
+    {
+        var player = new MpvPlayer(_videoWindow());
+        player.PropertyChanged += (name, value) => _ui.BeginInvoke(() => OnPlayerProperty(name, value));
+        player.FileLoaded += () => _ui.BeginInvoke(() => Status = "Playing");
+        player.Ended += error => _ui.BeginInvoke(() =>
+        {
+            Status = error is null ? "Stream ended" : $"Can't play this stream: {error}";
+            Decoder = "";
+        });
+        player.Set("volume", _volume.ToString(CultureInfo.InvariantCulture));
+        return _player = player;
+    }
+
+    private void OnPlayerProperty(string name, string? value)
+    {
+        switch (name)
+        {
+            case "pause":
+                Paused = value == "yes";
+                if (Paused && Status == "Playing") Status = "Paused";
+                else if (!Paused && Status == "Paused") Status = "Playing";
+                break;
+            case "mute": Muted = value == "yes"; break;
+            case "volume" when double.TryParse(value, CultureInfo.InvariantCulture, out var v):
+                Change(ref _volume, v, nameof(Volume));
+                break;
+            case "paused-for-cache":
+                if (value == "yes") Status = "Buffering…";
+                else if (Status.StartsWith("Buffering")) Status = "Playing";
+                break;
+            case "cache-buffering-state" when Status.StartsWith("Buffering") && value is not null:
+                Status = $"Buffering… {value}%";
+                break;
+            case "hwdec-current":
+                Decoder = value switch { null or "" => "", "no" => "Software decoding", _ => $"Hardware: {value}" };
+                break;
+        }
+    }
+
+    private bool Change<T>(ref T field, T value, [CallerMemberName] string name = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        return true;
+    }
+
+    public void Dispose()
+    {
+        _player?.Dispose();
+        _player = null;
+    }
+}
