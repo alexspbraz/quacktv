@@ -341,7 +341,11 @@ public sealed class Library
         Command(db, "DELETE FROM epg_map WHERE playlist_id=$p0 AND manual=0", playlistId).ExecuteNonQuery();
         var insert = Prepare(db, "INSERT OR IGNORE INTO epg_map(playlist_id, key, xmltv_id, manual) VALUES($p0,$p1,$p2,0)", 3);
         foreach (var (key, id) in matches) Run(insert, playlistId, key, id);
-        var total = (long)Command(db, "SELECT COUNT(*) FROM epg_map WHERE playlist_id=$p0 AND xmltv_id<>''", playlistId).ExecuteScalar()!;
+        // Counts list entries, as the user sees them: the same channel can appear in several groups.
+        var total = (long)Command(db, """
+            SELECT COUNT(*) FROM channel c JOIN epg_map m ON m.playlist_id=c.playlist_id AND m.key=c.key
+            WHERE c.playlist_id=$p0 AND m.xmltv_id<>''
+            """, playlistId).ExecuteScalar()!;
         transaction.Commit();
         return (int)total;
     }
