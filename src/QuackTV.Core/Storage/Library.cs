@@ -59,13 +59,18 @@ public sealed class Library
         """;
 
     private const int RecentLimit = 100;
+    private const int SchemaVersion = 1;
     private readonly string _connection;
 
     public Library(string path)
     {
         _connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString();
         using var db = Open();
+        var version = (long)Command(db, "PRAGMA user_version").ExecuteScalar()!;
+        if (version > SchemaVersion) throw new InvalidOperationException("The library was created by a newer version of QuackTV.");
         Command(db, Schema).ExecuteNonQuery();
+        // Later changes to existing tables go here as "if (version is 1) ALTER TABLE ..." before the version is written.
+        Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
     }
 
     public IReadOnlyList<Playlist> Playlists() => Query(

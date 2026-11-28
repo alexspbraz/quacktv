@@ -121,6 +121,21 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public void Refuses_a_database_from_a_newer_version()
+    {
+        var path = Path.Combine(_dir, "newer.db");
+        using (var db = new SqliteConnection($"Data Source={path}"))
+        {
+            db.Open();
+            var command = db.CreateCommand();
+            command.CommandText = "PRAGMA user_version=99";
+            command.ExecuteNonQuery();
+        }
+
+        Assert.Throws<InvalidOperationException>(() => new Library(path));
+    }
+
+    [Fact]
     public void Addresses_with_credentials_are_not_stored_readably()
     {
         _library.AddPlaylist("A", "http://host/get.php?username=alice&password=hunter2secret", 12);
