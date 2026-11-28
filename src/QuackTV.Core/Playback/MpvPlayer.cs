@@ -16,6 +16,8 @@ public sealed class MpvPlayer : IDisposable
         ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-cursor", "no"),
         ("idle", "yes"), ("vo", "gpu-next"), ("gpu-api", "d3d11"), ("hwdec", "auto-safe"),
         ("cache", "yes"), ("network-timeout", "15"),
+        // Live TV needs read-ahead but no rewind (no timeshift), so keep both buffers bounded.
+        ("demuxer-max-bytes", "48MiB"), ("demuxer-max-back-bytes", "4MiB"),
         ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5"),
     };
 

@@ -8,10 +8,10 @@
             <Button Command="{Binding PlayPause}" ToolTip="Play / pause (Space)" AutomationProperties.Name="Play or pause">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
-                        <Setter Property="Content" Value="&#xE769;" />
+                        <Setter Property="Content" Value="&#xE768;" />
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Paused}" Value="True">
-                                <Setter Property="Content" Value="&#xE768;" />
+                            <DataTrigger Binding="{Binding ShowPause, Mode=OneWay}" Value="True">
+                                <Setter Property="Content" Value="&#xE769;" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>

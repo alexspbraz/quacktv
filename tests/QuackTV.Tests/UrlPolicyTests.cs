@@ -28,9 +28,34 @@ public class UrlPolicyTests
     public void Rejects_everything_else(string url) => Assert.False(UrlPolicy.IsAllowed(url));
 
     [Theory]
-    [InlineData(@"C:\secret.txt")]
-    [InlineData(@"\attacker\share\a.ts")]
+    [InlineData(@"\\nas\share\a.ts")]
+    [InlineData("file://nas/share/a.ts")]
+    public void Typed_addresses_may_use_network_shares(string url) => Assert.True(UrlPolicy.IsAllowed(url, UrlSource.Typed));
+
+    // A downloaded .m3u opened from disk is still untrusted: a share path would send Windows credentials out.
+    [Theory]
+    [InlineData(@"\\attacker\share\a.ts")]
+    [InlineData("//attacker/share/a.ts")]
+    [InlineData(@"\\?\UNC\attacker\share\a.ts")]
     [InlineData("file://attacker/share/a.ts")]
-    public void Remote_sources_cannot_reach_local_or_unc_paths(string url) =>
-        Assert.False(UrlPolicy.IsAllowed(url, allowLocal: false));
+    [InlineData("file:////attacker/share/a.ts")]
+    [InlineData("file:///%5C%5Cattacker/share/a.ts")]
+    public void Playlists_never_reach_network_shares(string url)
+    {
+        Assert.False(UrlPolicy.IsAllowed(url, UrlSource.LocalPlaylist));
+        Assert.False(UrlPolicy.IsAllowed(url, UrlSource.RemotePlaylist));
+    }
+
+    [Theory]
+    [InlineData(@"C:\videos\a.mkv")]
+    [InlineData("file:///C:/videos/a.mkv")]
+    public void Only_local_playlists_may_point_at_drive_paths(string url)
+    {
+        Assert.True(UrlPolicy.IsAllowed(url, UrlSource.LocalPlaylist));
+        Assert.False(UrlPolicy.IsAllowed(url, UrlSource.RemotePlaylist));
+    }
+
+    [Fact]
+    public void Remote_playlists_may_use_network_streams() =>
+        Assert.True(UrlPolicy.IsAllowed("http://host/1.ts", UrlSource.RemotePlaylist));
 }

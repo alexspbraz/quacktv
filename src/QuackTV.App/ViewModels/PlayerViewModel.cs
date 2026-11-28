@@ -15,18 +15,24 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private readonly Func<nint> _videoWindow;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private MpvPlayer? _player;
-    private bool _paused, _muted;
+    private bool _paused, _muted, _active;
+    private string? _lastUrl;
     private double _volume = 100;
     private string _status = "Open a file or enter a stream address.", _decoder = "", _address = "";
 
     public PlayerViewModel(Func<nint> videoWindow, Action toggleFullscreen)
     {
         _videoWindow = videoWindow;
-        PlayPause = new RelayCommand(() => _player?.Command("cycle", "pause"));
+        PlayPause = new RelayCommand(() =>
+        {
+            if (Active) _player?.Command("cycle", "pause");
+            else if (_lastUrl is not null) Play(_lastUrl); // after stop or end of stream, play it again
+        });
         Stop = new RelayCommand(() =>
         {
             _player?.Command("stop");
             Status = "Stopped";
+            Active = false;
             Decoder = "";
         });
         Mute = new RelayCommand(() => _player?.Command("cycle", "mute"));
@@ -44,7 +50,10 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public ICommand PlayAddress { get; }
     public ICommand Fullscreen { get; }
 
-    public bool Paused { get => _paused; private set => Change(ref _paused, value); }
+    public bool Paused { get => _paused; private set { if (Change(ref _paused, value)) Notify(nameof(ShowPause)); } }
+    private bool Active { get => _active; set { if (Change(ref _active, value)) Notify(nameof(ShowPause)); } }
+    /// <summary>The play/pause button shows "pause" only while something is actually running.</summary>
+    public bool ShowPause => Active && !Paused;
     public bool Muted { get => _muted; private set => Change(ref _muted, value); }
     public string Status { get => _status; private set => Change(ref _status, value); }
     public string Decoder { get => _decoder; private set => Change(ref _decoder, value); }
@@ -73,6 +82,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             Status = "Opening…";
             player.Set("pause", "no");
             player.Load(url);
+            _lastUrl = url;
+            Active = true;
         }
         catch (Exception ex) when (ex is DllNotFoundException or InvalidOperationException)
         {
@@ -94,6 +105,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         player.FileLoaded += () => _ui.BeginInvoke(() => Status = "Playing");
         player.Ended += error => _ui.BeginInvoke(() =>
         {
+            Active = false;
             Status = error is null ? "Stream ended" : $"Can't play this stream: {error}";
             Decoder = "";
         });
@@ -131,9 +143,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
         field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        Notify(name);
         return true;
     }
+
+    private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     public void Dispose()
     {

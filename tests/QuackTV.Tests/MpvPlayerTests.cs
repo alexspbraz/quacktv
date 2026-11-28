@@ -60,7 +60,7 @@ public class MpvPlayerTests
     // Without this the test would resume (and dispose the player) on the mpv event thread, which deadlocks.
     private static TaskCompletionSource<T> NewSignal<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private static void WriteSilence(string path, int seconds)
+    internal static void WriteSilence(string path, int seconds)
     {
         const int rate = 8000;
         using var w = new BinaryWriter(File.Create(path));
