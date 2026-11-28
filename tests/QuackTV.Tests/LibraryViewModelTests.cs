@@ -129,7 +129,10 @@ public sealed class LibraryViewModelTests : IDisposable
         Assert.Equal("seven", Last()); // no channel numbered 1: the first in the list
         _model.TypeDigit(9);
         Assert.Equal("98", _model.TypeDigit(8));
+        string? announced = null;
+        _model.Announce = text => announced = text;
         _model.PlayNumber();
+        Assert.Equal("No channel 98.", announced);
         Assert.Equal("No channel 98.", _model.Message);
     }
 

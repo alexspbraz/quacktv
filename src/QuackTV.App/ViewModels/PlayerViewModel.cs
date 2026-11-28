@@ -121,13 +121,16 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Only for recordings: a live stream played faster runs out of data, and slower falls out of its window.</summary>
+    public bool CanChangeSpeed => _last is not { } last || !ReconnectPolicy.Applies(last.Url, failed: false);
+
     /// <summary>Playback speed; goes back to normal for the next channel.</summary>
     public double Speed
     {
         get => _speed;
         set
         {
-            if (Change(ref _speed, Math.Clamp(value, 0.25, 4))) _player?.Set("speed", Text(_speed));
+            if (Change(ref _speed, CanChangeSpeed ? Math.Clamp(value, 0.25, 4) : 1)) _player?.Set("speed", Text(_speed));
         }
     }
 
@@ -162,7 +165,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
         _reconnect.Reset();
+        _last = (url, channel);
         Speed = 1;
+        _player?.Set("speed", "1"); // a live channel cannot take over the speed of the film before it
         Title = channel?.Name ?? "";
         Load(url, channel);
     }

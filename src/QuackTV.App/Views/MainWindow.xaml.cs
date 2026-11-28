@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         DataContext = _player;
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
         LibraryView.DataContext = GuideView.DataContext = model;
+        model.Announce = _player.Announce;
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
         PreviewKeyDown += OnKey;
         // Over the video, which cannot raise WPF events itself.

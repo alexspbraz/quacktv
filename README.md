@@ -40,7 +40,7 @@ Playlist and guide addresses are encrypted for your Windows account (DPAPI). **I
 
 ## Playback
 
-The gear button has audio track, subtitles (including loading a file), picture shape, speed and network buffer. A live stream that errors, ends or stays silent for 15 seconds is reconnected up to five times. Volume, mute, buffer choice and window position are remembered in `settings.json`.
+The gear button has audio track, subtitles (including loading a file), picture shape, speed (films and local files only; not live channels) and network buffer. A live stream that errors, ends or stays silent for 15 seconds is reconnected up to five times. Volume, mute, buffer choice and window position are remembered in `settings.json`.
 
 ## Keys
 

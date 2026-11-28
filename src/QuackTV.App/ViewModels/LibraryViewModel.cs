@@ -278,6 +278,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         return _number;
     }
 
+    /// <summary>Set by the window to show a message on the control bar.</summary>
+    public Action<string>? Announce { get; set; }
+
     /// <summary>The playlist's own number if one matches, otherwise the position in the list.</summary>
     public void PlayNumber()
     {
@@ -288,7 +291,11 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         var row = Channels.FirstOrDefault(c => c.Number == typed)
             ?? (int.TryParse(typed, out var position) && position >= 1 && position <= Channels.Count ? Channels[position - 1] : null);
         if (row is not null) Play(row);
-        else Message = $"No channel {typed}.";
+        else
+        {
+            Message = $"No channel {typed}.";
+            Announce?.Invoke(Message); // replaces "Channel 98…" on the control bar
+        }
     }
 
     public Task ToggleFavouriteAsync(ChannelRow row) =>

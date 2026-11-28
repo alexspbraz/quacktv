@@ -58,6 +58,7 @@ public partial class ControlBar : UserControl
             Choice(picture, label, player.Aspect == aspect, () => player.Aspect = aspect);
 
         var speed = Section(menu, "Speed");
+        speed.IsEnabled = player.CanChangeSpeed;
         foreach (var value in new[] { 0.5, 0.75, 1, 1.25, 1.5, 2 })
             Choice(speed, $"{value}×", player.Speed == value, () => player.Speed = value);
 
