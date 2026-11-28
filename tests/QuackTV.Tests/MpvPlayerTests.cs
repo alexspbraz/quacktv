@@ -16,20 +16,19 @@ public class MpvPlayerTests
         {
             var loaded = NewSignal<bool>();
             var ended = NewSignal<string?>();
-            var volume = NewSignal<string>();
+            var tracks = NewSignal<string>();
             using var player = new MpvPlayer(0, Headless);
             player.FileLoaded += () => loaded.TrySetResult(true);
             player.Ended += error => ended.TrySetResult(error);
             player.PropertyChanged += (name, value) =>
             {
-                if (name == "volume" && value?.StartsWith("42") == true) volume.TrySetResult(value);
+                if (name == "track-list" && value?.Contains("\"audio\"") == true) tracks.TrySetResult(value);
             };
 
-            player.Set("volume", "42");
             player.Load(wav);
 
             await loaded.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await volume.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Single(MediaTrack.Parse(await tracks.Task.WaitAsync(TimeSpan.FromSeconds(10))));
             Assert.Null(await ended.Task.WaitAsync(TimeSpan.FromSeconds(10)));
         }
         finally { File.Delete(wav); }

@@ -39,6 +39,10 @@ public class ViewLoadTests
                     element.Measure(new Size(900, 600));
                     element.Arrange(new Rect(0, 0, 900, 600));
                 }
+                var player = new QuackTV.App.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { });
+                var menu = ControlBar.BuildOptions(player);
+                Assert.Equal(["Audio track", "Subtitles", "Picture", "Speed", "Network buffer"],
+                    menu.Items.OfType<MenuItem>().Select(i => (string)i.Header));
                 var search = (TextBox)windows[2].FindName("SearchBox");
                 search.Text = "bet";
                 Assert.Single(((ListBox)windows[2].FindName("Channels")).Items);

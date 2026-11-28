@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -14,7 +15,7 @@ public partial class OverlayWindow : Window
         InitializeComponent();
         _hide.Tick += (_, _) =>
         {
-            if (Bar.IsMouseOver) return;
+            if (Bar.IsMouseOver || Bar.MenuOpen) return;
             _hide.Stop();
             Bar.Visibility = Visibility.Collapsed;
             Cursor = Cursors.None;
@@ -32,6 +33,12 @@ public partial class OverlayWindow : Window
             ShowControls();
         };
     }
+
+    // Buffering, reconnecting and the channel name must be seen even with the controls hidden.
+    public void Follow(INotifyPropertyChanged player) => player.PropertyChanged += (_, e) =>
+    {
+        if (IsVisible && e.PropertyName is "Status" or "Title") ShowControls();
+    };
 
     public void ShowControls()
     {

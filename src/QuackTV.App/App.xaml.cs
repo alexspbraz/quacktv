@@ -30,7 +30,7 @@ public partial class App : Application
             var temp = Path.Combine(data, "temp");
             Logo.Cache = new LogoCache(http, Path.Combine(data, "logos"));
             MainWindow = new MainWindow(library, new PlaylistService(library, http, temp), new EpgService(library, http, temp),
-                e.Args.FirstOrDefault());
+                Path.Combine(data, "settings.json"), e.Args.FirstOrDefault());
             MainWindow.Show();
         }
         catch (Exception ex)

@@ -38,7 +38,13 @@ Stored in `%LOCALAPPDATA%\QuackTV`. Put an empty `portable.txt` beside the progr
 
 Playlist and guide addresses are encrypted for your Windows account (DPAPI). **Individual stream addresses are not**, and with many providers they contain your account password, so treat the database file as sensitive.
 
+## Playback
+
+The gear button has audio track, subtitles (including loading a file), picture shape, speed and network buffer. A live stream that errors, ends or stays silent for 15 seconds is reconnected up to five times. Volume, mute, buffer choice and window position are remembered in `settings.json`.
+
 ## Keys
+
+Main window, when not typing in a box:
 
 | Key | Action |
 |---|---|
@@ -46,11 +52,29 @@ Playlist and guide addresses are encrypted for your Windows account (DPAPI). **I
 | S | Stop |
 | M | Mute |
 | + / - | Volume |
-| F, F11 | Fullscreen (Esc leaves) |
+| Up / Down | Previous / next channel (inside a list they move the selection) |
+| Page Up / Page Down | Previous / next channel |
+| 0-9 | Go to a channel number: the playlist's number, else the position in the list |
+| F, F11 | Fullscreen |
+| Ctrl+M | Mini player |
+| Ctrl+T | Keep the window on top (on/off) |
+| Esc | Leave fullscreen or the mini player |
 | Ctrl+O | Open file or playlist |
 | Ctrl+F | Search channels |
 | Ctrl+G | TV guide |
 | Ctrl+D | Favourite the selected channel |
 | Enter | Play the selected channel, first search result or typed address |
 
-Fullscreen only: double-click leaves, mouse wheel changes volume.
+Mouse on the video: double-click for fullscreen, wheel for volume.
+
+TV guide window:
+
+| Key | Action |
+|---|---|
+| Left / Right | Previous / next programme |
+| Up / Down | Previous / next channel |
+| Shift+wheel | Move through time |
+| Home | Back to now |
+| Enter | Play the channel, or open the search result |
+| Ctrl+F | Search programmes |
+| Esc | Clear the search, or close |

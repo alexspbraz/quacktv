@@ -26,7 +26,8 @@ public sealed record GuideChannel(string Id, string Name);
 public sealed record ProgrammeHit(long ChannelId, string Key, string ChannelName, Airing Airing);
 
 /// <summary>What the channel list shows; the stream address is fetched only when a channel is played.</summary>
-public sealed class ChannelRow(long id, string key, string name, string group, bool favourite, bool hidden, string? logo) : INotifyPropertyChanged
+public sealed class ChannelRow(long id, string key, string name, string group, bool favourite, bool hidden, string? logo,
+    string? number = null) : INotifyPropertyChanged
 {
     private Airing? _now;
     private double _progress;
@@ -38,6 +39,8 @@ public sealed class ChannelRow(long id, string key, string name, string group, b
     public bool Favourite { get; } = favourite;
     public bool Hidden { get; } = hidden;
     public string? Logo { get; } = logo;
+    /// <summary>The playlist's channel number (tvg-chno).</summary>
+    public string? Number { get; } = number;
 
     /// <summary>The programme on air, filled in by the view model.</summary>
     public Airing? Now => _now;
@@ -218,7 +221,7 @@ public sealed class Library
         // The unary + stops SQLite picking an index for whole-playlist views: scanning in id order avoids
         // 50,000 random row lookups plus a sort.
         var sql = new StringBuilder($"""
-            SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL, c.logo
+            SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL, c.logo, c.chno
             FROM channel c
             LEFT JOIN favourite f ON f.playlist_id=c.playlist_id AND f.key=c.key
             LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
@@ -239,7 +242,7 @@ public sealed class Library
         sql.Append(filter.Kind == FilterKind.Recent ? $" ORDER BY w.watched DESC, c.id LIMIT {RecentLimit}" : " ORDER BY c.id");
 
         return Query(sql.ToString(),
-            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6)),
+            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6), Text(r, 7)),
             playlistId, term, filter.Group);
     }
 

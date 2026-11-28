@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -7,6 +8,7 @@ using System.Windows.Threading;
 using QuackTV.App.ViewModels;
 using QuackTV.Core.Epg;
 using QuackTV.Core.Playlists;
+using QuackTV.Core.Settings;
 using QuackTV.Core.Storage;
 
 namespace QuackTV.App.Views;
@@ -16,18 +18,36 @@ public partial class MainWindow : Window
     private readonly PlayerViewModel _player;
     private OverlayWindow? _overlay;
     private WindowState _stateBeforeFullscreen;
-    private bool _fullscreen;
+    private bool _fullscreen, _mini;
     private GridLength _libraryWidth;
+    private Rect _beforeMini;
+    private WindowState _stateBeforeMini;
+    private readonly AppSettings _settings;
+    private readonly string _settingsFile;
+    private readonly LibraryViewModel _library;
 
-    public MainWindow(Library library, PlaylistService playlists, EpgService epg, string? openOnStart)
+    public MainWindow(Library library, PlaylistService playlists, EpgService epg, string settingsFile, string? openOnStart)
     {
         InitializeComponent();
-        _player = new PlayerViewModel(() => Video.WindowHandle, ToggleFullscreen);
+        (_settingsFile, _settings) = (settingsFile, AppSettings.Load(settingsFile));
+        _player = new PlayerViewModel(() => Video.WindowHandle, _settings, ToggleFullscreen, ToggleMiniPlayer);
+        RestoreWindow();
         DataContext = _player;
-        var model = new LibraryViewModel(library, playlists, epg, _player.Play);
+        var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
         LibraryView.DataContext = GuideView.DataContext = model;
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
         PreviewKeyDown += OnKey;
+        // Over the video, which cannot raise WPF events itself.
+        PreviewMouseDoubleClick += (_, e) =>
+        {
+            if (e.ChangedButton == MouseButton.Left && OverVideo(e)) ToggleFullscreen();
+        };
+        PreviewMouseWheel += (_, e) =>
+        {
+            if (!OverVideo(e)) return;
+            _player.Volume += Math.Sign(e.Delta) * 5;
+            e.Handled = true;
+        };
         ContentRendered += async (_, _) =>
         {
             await model.StartAsync();
@@ -35,8 +55,83 @@ public partial class MainWindow : Window
         };
     }
 
+    private bool OverVideo(MouseEventArgs e)
+    {
+        var p = e.GetPosition(Video);
+        return p.X >= 0 && p.Y >= 0 && p.X < Video.ActualWidth && p.Y < Video.ActualHeight;
+    }
+
+    /// <summary>A small window with just the video and controls, kept above other windows.</summary>
+    private void ToggleMiniPlayer()
+    {
+        if (_fullscreen) ToggleFullscreen();
+        _mini = !_mini;
+        var visibility = _mini ? Visibility.Collapsed : Visibility.Visible;
+        AddressRow.Visibility = GuideView.Visibility = LibraryView.Visibility = Splitter.Visibility = visibility;
+        Bar.Compact = _mini;
+        if (_mini)
+        {
+            _stateBeforeMini = WindowState;
+            WindowState = WindowState.Normal;
+            _beforeMini = new Rect(Left, Top, Width, Height);
+            _libraryWidth = LibraryColumn.Width;
+            LibraryColumn.MinWidth = 0;
+            LibraryColumn.Width = new GridLength(0);
+            (MinWidth, MinHeight) = (420, 280);
+            (Width, Height) = (480, 332);
+            var screen = SystemParameters.WorkArea;
+            (Left, Top) = (screen.Right - Width - 16, screen.Bottom - Height - 16);
+            Topmost = true;
+        }
+        else
+        {
+            LibraryColumn.Width = _libraryWidth;
+            LibraryColumn.MinWidth = 380;
+            (MinWidth, MinHeight) = (860, 450);
+            (Left, Top, Width, Height) = (_beforeMini.Left, _beforeMini.Top, _beforeMini.Width, _beforeMini.Height);
+            WindowState = _stateBeforeMini;
+            Topmost = _settings.AlwaysOnTop;
+        }
+    }
+
+    private void RestoreWindow()
+    {
+        Topmost = _settings.AlwaysOnTop;
+        if (_settings.LibraryWidth is { } library) LibraryColumn.Width = new GridLength(Math.Clamp(library, 380, 1200));
+        if (_settings is not { WindowLeft: { } left, WindowTop: { } top, WindowWidth: { } width, WindowHeight: { } height }) return;
+
+        // A monitor may have gone since: only restore a window whose title bar would be reachable.
+        var screens = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        if (!screens.IntersectsWith(new Rect(left + 40, top, Math.Max(1, width - 80), 30))) return;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        (Left, Top, Width, Height) = (left, top, width, height);
+        if (_settings.Maximized) WindowState = WindowState.Maximized;
+    }
+
+    private void SaveSettings()
+    {
+        if (_fullscreen) ToggleFullscreen();
+        if (_mini) ToggleMiniPlayer(); // remember the full-size window
+        var bounds = RestoreBounds;
+        if (!bounds.IsEmpty)
+            (_settings.WindowLeft, _settings.WindowTop, _settings.WindowWidth, _settings.WindowHeight) =
+                (bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+        _settings.Maximized = WindowState == WindowState.Maximized;
+        _settings.LibraryWidth = LibraryColumn.ActualWidth;
+        try
+        {
+            _settings.Save(_settingsFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // not worth blocking exit over
+        }
+    }
+
     private void ToggleFullscreen()
     {
+        if (_mini) ToggleMiniPlayer();
         _fullscreen = !_fullscreen;
         AddressRow.Visibility = Bar.Visibility = GuideView.Visibility = LibraryView.Visibility = Splitter.Visibility =
             _fullscreen ? Visibility.Collapsed : Visibility.Visible;
@@ -77,6 +172,7 @@ public partial class MainWindow : Window
         if (_overlay is null)
         {
             _overlay = new OverlayWindow { Owner = this, DataContext = _player };
+            _overlay.Follow(_player);
             _overlay.PreviewKeyDown += OnKey;
             _overlay.Closed += (_, _) => _overlay = null;
             _overlay.MouseWheel += (_, e) => _player.Volume += Math.Sign(e.Delta) * 5;
@@ -118,6 +214,8 @@ public partial class MainWindow : Window
         else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.FocusSearch();
         else if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ShowTimeline();
         else if (typing) return;
+        else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.Control) ToggleMiniPlayer();
+        else if (e.Key == Key.T && Keyboard.Modifiers == ModifierKeys.Control) Topmost = _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
         else if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ToggleSelectedFavourite();
         else if (e.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control) _player.Open.Execute(null);
         else if (Keyboard.Modifiers != ModifierKeys.None) return;
@@ -126,6 +224,14 @@ public partial class MainWindow : Window
         else if (e.Key == Key.S) _player.Stop.Execute(null);
         else if (e.Key == Key.M) _player.Mute.Execute(null);
         else if (e.Key == Key.F) ToggleFullscreen();
+        else if (e.Key == Key.Escape && _mini) ToggleMiniPlayer();
+        // Inside a list the arrows move the selection; anywhere else they change channel.
+        else if (e.Key is Key.Up or Key.Down && e.OriginalSource is not (ListBoxItem or ListBox or Slider or ComboBox or ComboBoxItem))
+            _library.Zap(e.Key == Key.Down ? 1 : -1);
+        else if (e.Key is Key.PageUp or Key.PageDown && e.OriginalSource is not (ListBoxItem or ListBox))
+            _library.Zap(e.Key == Key.PageDown ? 1 : -1);
+        else if (e.Key is >= Key.D0 and <= Key.D9) _player.Announce($"Channel {_library.TypeDigit(e.Key - Key.D0)}\u2026");
+        else if (e.Key is >= Key.NumPad0 and <= Key.NumPad9) _player.Announce($"Channel {_library.TypeDigit(e.Key - Key.NumPad0)}\u2026");
         else if (e.Key is Key.Add or Key.OemPlus) _player.Volume += 5;
         else if (e.Key is Key.Subtract or Key.OemMinus) _player.Volume -= 5;
         else return;
@@ -136,6 +242,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        SaveSettings();
         _player.Dispose(); // before WPF destroys the video window mpv is drawing into
         base.OnClosing(e);
     }

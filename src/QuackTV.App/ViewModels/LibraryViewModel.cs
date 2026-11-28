@@ -18,6 +18,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private readonly EpgService _epg;
     private readonly HashSet<long> _updatingGuide = [];
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly DispatcherTimer _numberDelay = new() { Interval = TimeSpan.FromSeconds(1.5) };
+    private string _number = "";
+    private long? _playing;
     private readonly Dictionary<long, CancellationTokenSource> _refreshing = [];
     private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly DispatcherTimer _autoRefresh = new() { Interval = TimeSpan.FromMinutes(15) };
@@ -36,6 +39,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     {
         (_library, _service, _epg, _play) = (library, service, epg, play);
         _clock.Tick += async (_, _) => await ShowGuideAsync();
+        _numberDelay.Tick += (_, _) => PlayNumber();
         _searchDelay.Tick += async (_, _) =>
         {
             _searchDelay.Stop();
@@ -164,11 +168,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
     /// <summary>The timeline for the channels now listed, or null without a playlist.</summary>
     public TimelineViewModel? CreateTimeline() => _selectedPlaylist is not { } playlist ? null
-        : new TimelineViewModel(_library, playlist.Id, Channels, row =>
-        {
-            SelectedChannel = Channels.FirstOrDefault(c => c.Id == row.Id) ?? SelectedChannel;
-            Play(row);
-        });
+        : new TimelineViewModel(_library, playlist.Id, Channels, Play);
 
     public IReadOnlyList<GuideChannel> GuideChannels() =>
         _selectedPlaylist is { } p ? _library.GuideChannels(p.Id) : [];
@@ -237,13 +237,58 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         await ShowGuideAsync();
     }
 
+    /// <summary>Completes when what has been watched so far is written.</summary>
+    public Task HistorySaved { get; private set; } = Task.CompletedTask;
+
     public void Play(ChannelRow row)
     {
         var playlist = _selectedPlaylist;
         var channel = _library.Get(row.Id);
         if (playlist is null || channel is null) return;
+        _playing = row.Id;
+        SelectedChannel = Channels.FirstOrDefault(c => c.Id == row.Id) ?? SelectedChannel;
         _play(channel);
-        _ = Task.Run(() => _library.AddHistory(playlist.Id, row.Key));
+        // One after another, so quick channel changes are recorded in the order they happened.
+        HistorySaved = HistorySaved.ContinueWith(_ => _library.AddHistory(playlist.Id, row.Key), TaskScheduler.Default);
+    }
+
+    /// <summary>The channel after (+1) or before (-1) the one playing, in the listed order, wrapping round.</summary>
+    public void Zap(int direction)
+    {
+        if (Channels.Count == 0) return;
+        var current = IndexOf(_playing) ?? IndexOf(SelectedChannel?.Id);
+        var next = current is { } i ? (i + direction + Channels.Count) % Channels.Count : 0;
+        Play(Channels[next]);
+    }
+
+    private int? IndexOf(long? id)
+    {
+        for (var i = 0; i < Channels.Count; i++)
+            if (Channels[i].Id == id) return i;
+        return null;
+    }
+
+    /// <summary>A digit of a channel number; the channel is chosen shortly after the last one.</summary>
+    /// <returns>The number typed so far.</returns>
+    public string TypeDigit(int digit)
+    {
+        _number = _number.Length >= 6 ? $"{digit}" : _number + digit;
+        _numberDelay.Stop();
+        _numberDelay.Start();
+        return _number;
+    }
+
+    /// <summary>The playlist's own number if one matches, otherwise the position in the list.</summary>
+    public void PlayNumber()
+    {
+        _numberDelay.Stop();
+        var typed = _number;
+        _number = "";
+        if (typed.Length == 0) return;
+        var row = Channels.FirstOrDefault(c => c.Number == typed)
+            ?? (int.TryParse(typed, out var position) && position >= 1 && position <= Channels.Count ? Channels[position - 1] : null);
+        if (row is not null) Play(row);
+        else Message = $"No channel {typed}.";
     }
 
     public Task ToggleFavouriteAsync(ChannelRow row) =>

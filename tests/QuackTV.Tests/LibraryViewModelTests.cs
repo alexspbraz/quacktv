@@ -23,6 +23,7 @@ public sealed class LibraryViewModelTests : IDisposable
 
     public void Dispose()
     {
+        _model.HistorySaved.Wait(TimeSpan.FromSeconds(10));
         SqliteConnection.ClearAllPools();
         Directory.Delete(_dir, recursive: true);
     }
@@ -102,6 +103,34 @@ public sealed class LibraryViewModelTests : IDisposable
 
         await _model.SetMappingAsync(_model.Channels[1], "g1");
         Assert.Equal("On now", _model.Channels[1].Now!.Title);
+    }
+
+    [Fact]
+    public async Task Zapping_wraps_round_and_numbers_prefer_the_playlists_own()
+    {
+        var path = Path.Combine(_dir, "numbers.m3u");
+        File.WriteAllText(path, "#EXTINF:-1 tvg-chno=\"7\",seven\nhttp://host/7\n#EXTINF:-1,plain\nhttp://host/p\n#EXTINF:-1 tvg-chno=\"2\",two\nhttp://host/2\n");
+        await _model.OpenPlaylistFileAsync(path);
+        string Last() => _played[^1].Name;
+
+        _model.Zap(1);
+        Assert.Equal("seven", Last());
+        _model.Zap(-1);
+        Assert.Equal("two", Last());
+        _model.Zap(1);
+        Assert.Equal("seven", Last());
+        Assert.Equal("seven", _model.SelectedChannel!.Name);
+
+        _model.TypeDigit(2);
+        _model.PlayNumber();
+        Assert.Equal("two", Last()); // its tvg-chno, although "plain" is second in the list
+        _model.TypeDigit(1);
+        _model.PlayNumber();
+        Assert.Equal("seven", Last()); // no channel numbered 1: the first in the list
+        _model.TypeDigit(9);
+        Assert.Equal("98", _model.TypeDigit(8));
+        _model.PlayNumber();
+        Assert.Equal("No channel 98.", _model.Message);
     }
 
     [Fact]

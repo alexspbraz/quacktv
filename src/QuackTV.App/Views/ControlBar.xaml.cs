@@ -1,8 +1,85 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using QuackTV.App.ViewModels;
 
 namespace QuackTV.App.Views;
 
 public partial class ControlBar : UserControl
 {
     public ControlBar() => InitializeComponent();
+
+    /// <summary>True while the options menu is showing, so the overlay does not hide under it.</summary>
+    public bool MenuOpen { get; private set; }
+
+    /// <summary>For the mini player: leaves room for the buttons.</summary>
+    public bool Compact
+    {
+        set
+        {
+            DecoderText.Visibility = OpenButton.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            VolumeSlider.Width = value ? 60 : 110;
+        }
+    }
+
+    private void OnOptions(object sender, RoutedEventArgs e)
+    {
+        var menu = BuildOptions((PlayerViewModel)DataContext);
+        menu.PlacementTarget = (UIElement)sender;
+        menu.Placement = PlacementMode.Top;
+        menu.Closed += (_, _) => MenuOpen = false;
+        MenuOpen = true;
+        menu.IsOpen = true;
+    }
+
+    public static ContextMenu BuildOptions(PlayerViewModel player)
+    {
+        var menu = new ContextMenu();
+        var tracks = player.Tracks;
+
+        var audio = Section(menu, "Audio track");
+        foreach (var t in tracks.Where(t => t.Type == "audio"))
+            Choice(audio, t.Label, t.Selected, () => player.SelectTrack("audio", t.Id));
+        audio.IsEnabled = audio.Items.Count > 0;
+
+        var subtitles = Section(menu, "Subtitles");
+        Choice(subtitles, "Off", !tracks.Any(t => t.Type == "sub" && t.Selected), () => player.SelectTrack("sub", null));
+        foreach (var t in tracks.Where(t => t.Type == "sub"))
+            Choice(subtitles, t.Label, t.Selected, () => player.SelectTrack("sub", t.Id));
+        subtitles.Items.Add(new Separator());
+        Choice(subtitles, "Load from file…", false, player.LoadSubtitle);
+
+        var picture = Section(menu, "Picture");
+        foreach (var (label, aspect) in new[]
+                 {
+                     ("Original shape", Aspect.Auto), ("16:9", Aspect.Wide16By9), ("4:3", Aspect.Standard4By3),
+                     ("21:9", Aspect.Cinema21By9), ("Stretch to window", Aspect.Stretch), ("Zoom to fill", Aspect.Fill),
+                 })
+            Choice(picture, label, player.Aspect == aspect, () => player.Aspect = aspect);
+
+        var speed = Section(menu, "Speed");
+        foreach (var value in new[] { 0.5, 0.75, 1, 1.25, 1.5, 2 })
+            Choice(speed, $"{value}×", player.Speed == value, () => player.Speed = value);
+
+        var buffer = Section(menu, "Network buffer");
+        foreach (var seconds in new[] { 0, 2, 5, 10 })
+            Choice(buffer, seconds == 0 ? "Automatic" : $"{seconds} seconds", player.BufferSeconds == seconds, () => player.BufferSeconds = seconds);
+
+        return menu;
+    }
+
+    private static MenuItem Section(ContextMenu menu, string header)
+    {
+        var item = new MenuItem { Header = header };
+        menu.Items.Add(item);
+        return item;
+    }
+
+    private static void Choice(MenuItem parent, string label, bool chosen, Action action)
+    {
+        // A TextBlock header: track names come from the stream and "_" must not become an access key.
+        var item = new MenuItem { Header = new TextBlock { Text = label }, IsChecked = chosen };
+        item.Click += (_, _) => action();
+        parent.Items.Add(item);
+    }
 }

@@ -8,7 +8,7 @@ namespace QuackTV.Core.Playback;
 public sealed class MpvPlayer : IDisposable
 {
     private static readonly string[] Observed =
-        { "pause", "mute", "volume", "core-idle", "paused-for-cache", "cache-buffering-state", "hwdec-current" };
+        { "pause", "core-idle", "paused-for-cache", "cache-buffering-state", "hwdec-current", "track-list" };
 
     // Playlist content must never run anything: no user config, no scripts, no youtube-dl hook.
     private static readonly (string, string)[] Options =

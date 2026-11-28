@@ -7,13 +7,14 @@ namespace QuackTV.App.Controls;
 public sealed class VideoHost : HwndHost
 {
     private const int WmPaint = 0xF, WmEraseBackground = 0x14, BlackBrush = 4;
-    private const int WsChild = 0x40000000, WsVisible = 0x10000000, WsClipChildren = 0x02000000;
+    // Disabled, so mouse messages over the video (mpv's window included) go to the WPF window underneath.
+    private const int WsChild = 0x40000000, WsVisible = 0x10000000, WsClipChildren = 0x02000000, WsDisabled = 0x08000000;
 
     public nint WindowHandle { get; private set; }
 
     protected override HandleRef BuildWindowCore(HandleRef parent)
     {
-        WindowHandle = CreateWindowEx(0, "static", "", WsChild | WsVisible | WsClipChildren,
+        WindowHandle = CreateWindowEx(0, "static", "", WsChild | WsVisible | WsClipChildren | WsDisabled,
             0, 0, 0, 0, parent.Handle, 0, 0, 0);
         return new HandleRef(this, WindowHandle);
     }
