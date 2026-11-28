@@ -121,6 +121,8 @@ public partial class LibraryPanel : UserControl
 
     private void OnTimeline(object sender, RoutedEventArgs e) => ShowTimeline();
 
+    private void OnSettings(object sender, RoutedEventArgs e) => ((MainWindow)Window.GetWindow(this)!).ShowSettings();
+
     private static MenuItem Item(string header, Action action)
     {
         // A TextBlock header: names come from the playlist and "_" must not become an access key.

@@ -23,13 +23,13 @@ public partial class MainWindow : Window
     private Rect _beforeMini;
     private WindowState _stateBeforeMini;
     private readonly AppSettings _settings;
-    private readonly string _settingsFile;
+    private readonly AppPaths _paths;
     private readonly LibraryViewModel _library;
 
-    public MainWindow(Library library, PlaylistService playlists, EpgService epg, string settingsFile, string? openOnStart)
+    public MainWindow(Library library, PlaylistService playlists, EpgService epg, AppSettings settings, AppPaths paths, string? openOnStart)
     {
         InitializeComponent();
-        (_settingsFile, _settings) = (settingsFile, AppSettings.Load(settingsFile));
+        (_settings, _paths) = (settings, paths);
         _player = new PlayerViewModel(() => Video.WindowHandle, _settings, ToggleFullscreen, ToggleMiniPlayer);
         RestoreWindow();
         DataContext = _player;
@@ -53,7 +53,26 @@ public partial class MainWindow : Window
         {
             await model.StartAsync();
             if (openOnStart is not null) _player.OpenAddress(openOnStart);
+            else if (_settings.PlayLastOnStart) model.PlayLastWatched();
+            if (_settings.StartFullscreen) ToggleFullscreen();
         };
+    }
+
+    public void ShowSettings()
+    {
+        var window = new SettingsWindow(_settings, _paths, _player, _library) { Owner = this };
+        if (window.ShowDialog() != true) return;
+        Controls.Logo.Cache = _settings.ShowLogos ? _paths.Logos : null;
+        Topmost = _settings.AlwaysOnTop;
+        _player.ApplySettings();
+        try
+        {
+            _settings.Save(_paths.SettingsFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Could not save the settings: {ex.Message}", "QuackTV");
+        }
     }
 
     private bool OverVideo(MouseEventArgs e)
@@ -122,7 +141,7 @@ public partial class MainWindow : Window
         _settings.LibraryWidth = LibraryColumn.ActualWidth;
         try
         {
-            _settings.Save(_settingsFile);
+            _settings.Save(_paths.SettingsFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -215,6 +234,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.FocusSearch();
         else if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ShowTimeline();
         else if (typing) return;
+        else if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) ShowSettings();
         else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.Control) ToggleMiniPlayer();
         else if (e.Key == Key.T && Keyboard.Modifiers == ModifierKeys.Control) Topmost = _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
         else if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ToggleSelectedFavourite();

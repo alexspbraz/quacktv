@@ -14,6 +14,12 @@ public class ViewLoadTests
         return new(new Library(path), 1, [], _ => { });
     }
 
+    private static QuackTV.App.AppPaths Paths()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "quacktv-view");
+        return new(dir, new QuackTV.Core.Net.LogoCache(new System.Net.Http.HttpClient(), Path.Combine(dir, "logos")));
+    }
+
     [Fact]
     public void Every_view_builds_with_the_application_resources()
     {
@@ -31,6 +37,8 @@ public class ViewLoadTests
                     new PlaylistDialog(new Playlist(1, "A", @"C:\a.m3u", 6, null, null)),
                     new EpgMapDialog("A", guide),
                     new OverlayWindow(),
+                    new SettingsWindow(new QuackTV.Core.Settings.AppSettings(), Paths(),
+                        new QuackTV.App.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { }), null),
                     new TimelineWindow(Timeline(), null),
                 };
                 foreach (var element in windows.Select(w => (FrameworkElement)w.Content)

@@ -6,49 +6,4 @@
     <SolidColorBrush x:Key="TextBrush" Color="#F2F3F5" />
     <SolidColorBrush x:Key="MutedTextBrush" Color="#A0A5B1" />
     <SolidColorBrush x:Key="AccentBrush" Color="#FFC83D" />
-
-    <Style x:Key="IconButton" TargetType="Button">
-        <Setter Property="Width" Value="40" />
-        <Setter Property="Height" Value="36" />
-        <Setter Property="Margin" Value="2,0" />
-        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-        <Setter Property="FontSize" Value="16" />
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Back" Background="Transparent" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-    <!-- Hint shown inside an empty text box; put it on top of the box and set Tag to that box. -->
-    <Style x:Key="Placeholder" TargetType="TextBlock">
-        <Setter Property="IsHitTestVisible" Value="False" />
-        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="12,0" />
-        <Setter Property="Visibility" Value="Collapsed" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding Tag.Text.Length, RelativeSource={RelativeSource Self}}" Value="0">
-                <Setter Property="Visibility" Value="Visible" />
-            </DataTrigger>
-        </Style.Triggers>
-    </Style>
-    <!-- Fluent list rows are sized for touch; channel and group lists need to be dense. -->
-    <Style x:Key="CompactItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-        <Setter Property="Padding" Value="8,3" />
-        <Setter Property="MinHeight" Value="30" />
-        <Setter Property="Margin" Value="0" />
-    </Style>
 </ResourceDictionary>

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 using QuackTV.Core.Epg;
+using QuackTV.Core.Logging;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
 
@@ -101,6 +102,20 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Plays the channel watched last, if the playlist remembers one.</summary>
+    public void PlayLastWatched()
+    {
+        if (_selectedPlaylist is { } p && _library.Channels(p.Id, ChannelFilter.Recent, null).FirstOrDefault() is { } last)
+            Play(Channels.FirstOrDefault(c => c.Id == last.Id) ?? last);
+    }
+
+    public async Task ForgetHistoryAsync()
+    {
+        await HistorySaved;
+        await Task.Run(_library.ClearHistory);
+        await LoadChannelsAsync();
+    }
+
     public async Task StartAsync()
     {
         ReloadPlaylists(null);
@@ -151,11 +166,13 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         try
         {
             var result = await _epg.RefreshAsync(id, force);
+            Log.Info($"guide {id}: {(result.NotModified ? "not modified" : $"{result.Programmes} programmes, {result.Matched} matched")}");
             outcome = result.NotModified ? "The guide is up to date." : $"Guide updated: {result.Matched:N0} channels have programmes.";
         }
         catch (Exception ex) // the UI boundary: the stored guide stays
         {
             outcome = $"Guide: {ex.Message}";
+            Log.Warn($"guide {id} failed: {ex.Message}");
         }
         finally
         {
@@ -375,6 +392,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         try
         {
             var result = await _service.RefreshAsync(id, cancel.Token);
+            Log.Info($"playlist {id}: {result.Channels} channels, {result.Rejected} rejected");
             if (result.Rejected > 0) outcome = $"{result.Channels:N0} channels, {result.Rejected:N0} unsafe addresses skipped";
         }
         catch (OperationCanceledException)
@@ -384,6 +402,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         catch (Exception ex) // the UI boundary: whatever went wrong is shown, and the old channels stay
         {
             outcome = $"{playlist.Name}: {ex.Message}";
+            Log.Warn($"playlist {id} failed: {ex.Message}");
         }
         finally
         {

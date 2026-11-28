@@ -2,7 +2,7 @@
 
 Lightweight Windows IPTV player (C# / .NET 10 / WPF, playback by libmpv). Plays only streams and files you provide.
 
-**Status: in development.** Playback, playlists and the programme guide work. Settings and the installer are not built yet.
+**Status: in development.** Playback, playlists and the programme guide work. The release build and installer are not done yet.
 
 ## Build and run
 
@@ -42,6 +42,14 @@ Playlist and guide addresses are encrypted for your Windows account (DPAPI). **I
 
 The gear button has audio track, subtitles (including loading a file), picture shape, speed (films and local files only; not live channels) and network buffer. A live stream that errors, ends or stays silent for 15 seconds is reconnected up to five times. Volume, mute, buffer choice and window position are remembered in `settings.json`.
 
+## Settings
+
+The gear in the sidebar (Ctrl+,): hardware decoding, graphics card, audio output, network buffer, preferred audio and subtitle languages, dark or light theme (applied at the next start), logos, start-up behaviour, and data and log folders. Changing a playback setting restarts the player and resumes the channel.
+
+## Logs
+
+One file a day in `logs\` inside the data folder, kept for a week. Account passwords can sit anywhere in an IPTV address, so logs keep only the scheme, host and file type of every address. **Copy diagnostics** in Settings puts version, graphics and decoder facts on the clipboard.
+
 ## Keys
 
 Main window, when not typing in a box:
@@ -62,6 +70,7 @@ Main window, when not typing in a box:
 | Ctrl+O | Open file or playlist |
 | Ctrl+F | Search channels |
 | Ctrl+G | TV guide |
+| Ctrl+, | Settings |
 | Ctrl+D | Favourite the selected channel |
 | Enter | Play the selected channel, first search result or typed address |
 

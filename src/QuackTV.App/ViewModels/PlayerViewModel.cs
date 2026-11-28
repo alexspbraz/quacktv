@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using QuackTV.Core.Logging;
 using QuackTV.Core.Playback;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Settings;
@@ -31,6 +32,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private (string Url, ChannelEntry? Channel)? _last;
     private string? _trackJson;
     private Aspect _aspect;
+    private Dictionary<string, string> _engineOptions = [];
 
     public PlayerViewModel(Func<nint> videoWindow, AppSettings settings, Action toggleFullscreen, Action toggleMiniPlayer)
     {
@@ -166,6 +168,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         }
         _reconnect.Reset();
         _last = (url, channel);
+        Log.Info($"play {channel?.Name} {url}");
         Speed = 1;
         _player?.Set("speed", "1"); // a live channel cannot take over the speed of the film before it
         Title = channel?.Name ?? "";
@@ -190,6 +193,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         {
             Active = false;
             Status = $"Playback engine unavailable: {ex.Message}";
+            Log.Error($"engine: {ex}");
         }
     }
 
@@ -208,6 +212,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         _stall.Stop();
         if (!Active) return;
+        Log.Warn($"stream dropped: {error ?? "ended"}");
         if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {
             _player?.Command("stop");
@@ -222,6 +227,27 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Decoder = "";
     }
 
+    /// <summary>After the settings window: restarts the engine if its options changed, resuming what was on.</summary>
+    public void ApplySettings()
+    {
+        ApplyBuffer();
+        if (_player is null) return;
+        var wanted = _settings.EngineOptions();
+        if (wanted.Count == _engineOptions.Count && !wanted.Except(_engineOptions).Any()) return;
+
+        var resume = Active ? _last : null;
+        StopPlayback();
+        _player.Dispose();
+        _player = null;
+        if (resume is { } last) Play(last.Url, last.Channel);
+    }
+
+    /// <summary>Facts for a problem report; no addresses.</summary>
+    public string Diagnostics() => _player is null
+        ? "player: not started"
+        : $"player: {_player.Get("mpv-version")}, hwdec {_player.Get("hwdec-current") ?? "-"}, video {_player.Get("video-codec") ?? "-"}, "
+          + $"audio {_player.Get("audio-codec") ?? "-"}, dropped frames {_player.Get("frame-drop-count") ?? "-"}";
+
     private void OpenFile()
     {
         var dialog = new OpenFileDialog { Title = "Open media or playlist file" };
@@ -231,7 +257,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     // Created on first playback so an idle app holds no decoder or GPU device.
     private MpvPlayer CreatePlayer()
     {
-        var player = new MpvPlayer(_videoWindow());
+        _engineOptions = _settings.EngineOptions();
+        var player = new MpvPlayer(_videoWindow(), _engineOptions);
+        player.Message += (level, text) => Log.Target?.Write(level, text); // redacted by the log
         player.PropertyChanged += (name, value) => _ui.BeginInvoke(() => OnPlayerProperty(name, value));
         player.FileLoaded += () => _ui.BeginInvoke(() =>
         {
@@ -265,6 +293,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         var seconds = Math.Clamp(_settings.BufferSeconds, 0, 60);
         _player?.Set("cache-pause-initial", seconds > 0 ? "yes" : "no");
         _player?.Set("cache-pause-wait", Text(seconds > 0 ? seconds : 1));
+        // A chosen buffer must fit: 10 s of a 4K stream is far more than the default cache.
+        _player?.Set("demuxer-max-bytes", seconds > 2 ? "96MiB" : "32MiB");
     }
 
     private void OnPlayerProperty(string name, string? value)

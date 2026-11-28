@@ -20,6 +20,7 @@
                 <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemove" ToolTip="Remove playlist" AutomationProperties.Name="Remove playlist" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE787;" Click="OnUpdateGuide" ToolTip="Update programme guide" AutomationProperties.Name="Update guide" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="TV guide (Ctrl+G)" AutomationProperties.Name="TV guide" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE115;" Click="OnSettings" ToolTip="Settings (Ctrl+,)" AutomationProperties.Name="Settings" />
             </WrapPanel>
             <ListBox x:Name="FilterList" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"

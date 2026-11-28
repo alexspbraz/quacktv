@@ -8,7 +8,7 @@ internal static class MpvNative
     private const string Lib = "libmpv-2";
 
     public const int FormatString = 1;
-    public const int EventShutdown = 1, EventEndFile = 7, EventFileLoaded = 8, EventPropertyChange = 22;
+    public const int EventLogMessage = 2, EventShutdown = 1, EventEndFile = 7, EventFileLoaded = 8, EventPropertyChange = 22;
     public const int EndFileEof = 0, EndFileError = 4;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -20,6 +20,12 @@ internal static class MpvNative
     [StructLayout(LayoutKind.Sequential)]
     public struct EventEndFileData { public int Reason; public int Error; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct EventLog { public nint Prefix; public nint Level; public nint Text; public int LogLevel; }
+
+    [DllImport(Lib)] public static extern int mpv_request_log_messages(nint ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string minLevel);
+    [DllImport(Lib)] public static extern nint mpv_get_property_string(nint ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(Lib)] public static extern void mpv_free(nint data);
     [DllImport(Lib)] public static extern nint mpv_create();
     [DllImport(Lib)] public static extern int mpv_initialize(nint ctx);
     [DllImport(Lib)] public static extern void mpv_terminate_destroy(nint ctx);

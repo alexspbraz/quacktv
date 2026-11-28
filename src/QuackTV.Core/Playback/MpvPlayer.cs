@@ -18,7 +18,7 @@ public sealed class MpvPlayer : IDisposable
         ("idle", "yes"), ("vo", "gpu-next"), ("gpu-api", "d3d11"), ("hwdec", "auto-safe"),
         ("cache", "yes"), ("network-timeout", "15"),
         // Live TV needs read-ahead but no rewind (no timeshift), so keep both buffers bounded.
-        ("demuxer-max-bytes", "48MiB"), ("demuxer-max-back-bytes", "4MiB"),
+        ("demuxer-max-bytes", "32MiB"), ("demuxer-max-back-bytes", "2MiB"),
         ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5"),
     };
 
@@ -29,6 +29,8 @@ public sealed class MpvPlayer : IDisposable
 
     public event Action<string, string?>? PropertyChanged;
     public event Action? FileLoaded;
+    /// <summary>Warnings and errors from mpv. The text can contain addresses: only write it through the redactor.</summary>
+    public event Action<string, string>? Message;
     /// <summary>Playback finished: null on a normal end of stream, otherwise mpv's error text.</summary>
     public event Action<string?>? Ended;
 
@@ -50,6 +52,7 @@ public sealed class MpvPlayer : IDisposable
             throw new InvalidOperationException($"libmpv failed to start: {ErrorText(error)}");
         }
         foreach (var name in Observed) mpv_observe_property(_ctx, 0, name, FormatString);
+        mpv_request_log_messages(_ctx, "warn");
 
         _events = new Thread(EventLoop) { IsBackground = true, Name = "mpv events" };
         _events.Start();
@@ -77,6 +80,18 @@ public sealed class MpvPlayer : IDisposable
             if (_ctx != 0) mpv_set_property_string(_ctx, property, value);
     }
 
+    public string? Get(string property)
+    {
+        lock (_gate)
+        {
+            if (_ctx == 0) return null;
+            var value = mpv_get_property_string(_ctx, property);
+            if (value == 0) return null;
+            try { return Marshal.PtrToStringUTF8(value); }
+            finally { mpv_free(value); }
+        }
+    }
+
     public void Command(params string[] args)
     {
         var native = new nint[args.Length + 1];
@@ -101,6 +116,11 @@ public sealed class MpvPlayer : IDisposable
             {
                 case EventShutdown:
                     return;
+                case EventLogMessage:
+                    var log = Marshal.PtrToStructure<EventLog>(e.Data);
+                    Message?.Invoke(Marshal.PtrToStringUTF8(log.Level) ?? "",
+                        $"{Marshal.PtrToStringUTF8(log.Prefix)}: {Marshal.PtrToStringUTF8(log.Text)?.TrimEnd()}");
+                    break;
                 case EventFileLoaded:
                     FileLoaded?.Invoke();
                     break;

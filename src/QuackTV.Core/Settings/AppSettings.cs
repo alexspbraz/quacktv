@@ -11,6 +11,34 @@ public sealed class AppSettings
     /// <summary>Seconds of stream to collect before showing it; 0 lets the player decide.</summary>
     public int BufferSeconds { get; set; }
     public bool AlwaysOnTop { get; set; }
+
+    /// <summary>"Dark", "Light" or "System"; applied at start.</summary>
+    public string Theme { get; set; } = "Dark";
+    /// <summary>mpv's hwdec value.</summary>
+    public string Hwdec { get; set; } = "auto-safe";
+    /// <summary>Graphics card by name; empty lets Windows choose.</summary>
+    public string Adapter { get; set; } = "";
+    /// <summary>mpv audio device name; empty for the Windows default.</summary>
+    public string AudioDevice { get; set; } = "";
+    /// <summary>Preferred languages such as "por,pt"; empty for the stream's own choice.</summary>
+    public string AudioLanguage { get; set; } = "";
+    public string SubtitleLanguage { get; set; } = "";
+    public bool SubtitlesOff { get; set; }
+    public bool ShowLogos { get; set; } = true;
+    public bool PlayLastOnStart { get; set; }
+    public bool StartFullscreen { get; set; }
+
+    /// <summary>The player options these settings ask for; a change means the engine has to be restarted.</summary>
+    public Dictionary<string, string> EngineOptions()
+    {
+        var options = new Dictionary<string, string> { ["hwdec"] = Hwdec };
+        if (Adapter.Length > 0) options["d3d11-adapter"] = Adapter;
+        if (AudioDevice.Length > 0) options["audio-device"] = AudioDevice;
+        if (AudioLanguage.Length > 0) options["alang"] = AudioLanguage;
+        if (SubtitleLanguage.Length > 0) options["slang"] = SubtitleLanguage;
+        if (SubtitlesOff) options["sid"] = "no";
+        return options;
+    }
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
     public double? WindowWidth { get; set; }

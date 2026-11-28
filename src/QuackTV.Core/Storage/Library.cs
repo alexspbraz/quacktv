@@ -505,6 +505,8 @@ public sealed class Library
         command.ExecuteNonQuery();
     }
 
+    public void ClearHistory() => Execute("DELETE FROM history");
+
     private void Flag(string table, string column, long playlistId, string value, bool on) => Execute(on
         ? $"INSERT OR IGNORE INTO {table}(playlist_id, {column}) VALUES($p0, $p1)"
         : $"DELETE FROM {table} WHERE playlist_id=$p0 AND {column}=$p1", playlistId, value);
