@@ -62,13 +62,15 @@ Get the latest files from **[Releases](https://github.com/alexspbraz/quacktv/rel
 2. For a TV guide, paste its XMLTV address into **Programme guide**. Leave it empty to use the one your playlist advertises.
 3. Double-click a channel. That's it.
 
-Right-click a channel to favourite or hide it, or to correct its guide match. Press **Ctrl+G** for the TV guide.
+Right-click a channel to favourite, hide or move it, or to correct its guide match. Press **Ctrl+G** for the TV guide.
+
+**Categories:** switch between **Live TV**, **VOD** and **All** above the category list. **Edit categories** shows or hides several at once, renames them (two with the same name merge) and moves them between Live TV and VOD. Your changes survive playlist refreshes. VOD is detected from the playlist's marks and addresses, so move anything it gets wrong.
 
 ## What's inside
 
 | | |
 |---|---|
-| **Playlists** | several at once, groups, search, favourites, recently watched, hide channels or whole groups, automatic refresh |
+| **Playlists** | several at once, Live TV and VOD apart, editable categories, search, favourites, recently watched, hide what you don't want, automatic refresh |
 | **Guide** | automatic channel matching, manual correction, timeline, search, local time zone, automatic updates |
 | **Playback** | audio tracks, subtitles (also from a file), picture shape, hardware decoding, automatic reconnect, network buffer |
 | **Window** | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
@@ -117,7 +119,7 @@ TV guide window:
 ## Good to know
 
 - QuackTV **comes with no channels or content**. Use playlists and streams you have the right to watch.
-- DRM-protected streams do not play.
+- DRM-protected channels do not play. They are marked with a lock.
 - Guides compressed as `.xz` are not supported; use `.gz` or plain XML.
 - A live stream that errors or goes silent for 15 seconds is reconnected up to five times.
 - Speed control works for films and local files, not live channels.

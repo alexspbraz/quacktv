@@ -9,7 +9,47 @@ namespace QuackTV.App.Views;
 
 public partial class LibraryPanel : UserControl
 {
-    public LibraryPanel() => InitializeComponent();
+    public LibraryPanel()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is not LibraryViewModel model) return;
+            model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(LibraryViewModel.Section)) ShowSection(model.Section);
+            };
+            ShowSection(model.Section);
+        };
+    }
+
+    private void ShowSection(Section section) =>
+        (section switch { Section.Live => LiveTab, Section.Vod => VodTab, _ => AllTab }).IsChecked = true;
+
+    private void OnSection(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is LibraryViewModel model)
+            model.Section = sender == LiveTab ? Section.Live : sender == VodTab ? Section.Vod : Section.All;
+    }
+
+    private void OnEditCategories(object sender, RoutedEventArgs e)
+    {
+        if (Model.SelectedPlaylist is not null)
+            new CategoryDialog(Model) { Owner = Window.GetWindow(this) }.ShowDialog();
+    }
+
+    private void Rename(string group)
+    {
+        var prompt = new NamePrompt("Rename category", $"New name for \"{group}\"", group, []) { Owner = Window.GetWindow(this) };
+        if (prompt.ShowDialog() == true) _ = Model.RenameGroupAsync(group, prompt.Value);
+    }
+
+    private void MoveToCategory(ChannelRow row)
+    {
+        var prompt = new NamePrompt("Move to category", $"Category for \"{row.Name}\" (choose one or type a new name)", row.Group,
+            Model.AllGroups().Select(g => g.Name)) { Owner = Window.GetWindow(this) };
+        if (prompt.ShowDialog() == true) _ = Model.MoveChannelAsync(row, prompt.Value);
+    }
 
     private LibraryViewModel Model => (LibraryViewModel)DataContext;
 
@@ -59,6 +99,10 @@ public partial class LibraryPanel : UserControl
         if (row.Group.Length > 0 && Model.IsGroupHidden(row.Group))
             menu.Items.Add(Item($"Unhide group \"{row.Group}\"", () => _ = Model.SetGroupHiddenAsync(row.Group, false)));
         menu.Items.Add(Item("Choose guide channel\u2026", () => ChooseGuideChannel(row)));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Move to category\u2026", () => MoveToCategory(row)));
+        menu.Items.Add(Item(row.Vod ? "Mark as Live TV" : "Mark as VOD", () => _ = Model.SetChannelVodAsync(row, !row.Vod)));
+        menu.Items.Add(Item("Undo changes to this channel", () => _ = Model.ResetChannelAsync(row)));
     }
 
     private void OnFilterMenu(object sender, ContextMenuEventArgs e)
@@ -70,7 +114,10 @@ public partial class LibraryPanel : UserControl
             e.Handled = true;
             return;
         }
-        menu.Items.Add(Item($"Hide group \"{group}\"", () => _ = Model.SetGroupHiddenAsync(group, true)));
+        menu.Items.Add(Item($"Hide category \"{group}\"", () => _ = Model.SetGroupHiddenAsync(group, true)));
+        menu.Items.Add(Item("Rename\u2026", () => Rename(group)));
+        if (Model.Section != Section.Vod) menu.Items.Add(Item("Move to VOD", () => _ = Model.SetGroupsVodAsync([group], true)));
+        if (Model.Section != Section.Live) menu.Items.Add(Item("Move to Live TV", () => _ = Model.SetGroupsVodAsync([group], false)));
     }
 
     private void ChooseGuideChannel(ChannelRow row)

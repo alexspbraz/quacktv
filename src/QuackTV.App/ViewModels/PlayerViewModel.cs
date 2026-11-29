@@ -124,7 +124,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Only for recordings: a live stream played faster runs out of data, and slower falls out of its window.</summary>
-    public bool CanChangeSpeed => _last is not { } last || !ReconnectPolicy.Applies(last.Url, failed: false);
+    public bool CanChangeSpeed => _last is not { } last || !ReconnectPolicy.Applies(last.Url, failed: false, last.Channel?.IsVod == true);
 
     /// <summary>Playback speed; goes back to normal for the next channel.</summary>
     public double Speed
@@ -154,7 +154,19 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         else Play(address);
     }
 
-    public void Play(ChannelEntry channel) => Play(channel.Url, channel);
+    public void Play(ChannelEntry channel)
+    {
+        if (!channel.IsProtected)
+        {
+            Play(channel.Url, channel);
+            return;
+        }
+        // Loading it would show a black picture that claims to be playing.
+        StopPlayback();
+        _last = null;
+        Title = channel.Name;
+        Status = "is DRM-protected: can't play.";
+    }
 
     /// <summary>Shows a short message, such as the channel number being typed.</summary>
     public void Announce(string message) => Status = message;
@@ -213,7 +225,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _stall.Stop();
         if (!Active) return;
         Log.Warn($"stream dropped: {error ?? "ended"}");
-        if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
+        if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.IsVod == true) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {
             _player?.Command("stop");
             Status = $"Reconnecting in {delay.TotalSeconds:0} s (attempt {_reconnect.Attempt} of {ReconnectPolicy.MaxAttempts})";

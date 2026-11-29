@@ -22,6 +22,12 @@
                 <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="TV guide (Ctrl+G)" AutomationProperties.Name="TV guide" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE115;" Click="OnSettings" ToolTip="Settings (Ctrl+,)" AutomationProperties.Name="Settings" />
             </WrapPanel>
+            <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,6">
+                <RadioButton x:Name="LiveTab" Content="Live TV" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="Live TV" />
+                <RadioButton x:Name="VodTab" Content="VOD" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="VOD" />
+                <RadioButton x:Name="AllTab" Content="All" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="Everything" />
+            </UniformGrid>
+            <Button DockPanel.Dock="Bottom" Content="Edit categories…" Click="OnEditCategories" HorizontalAlignment="Stretch" Margin="0,6,0,0" ToolTip="Show, hide, rename or move categories" />
             <ListBox x:Name="FilterList" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ContextMenuOpening="OnFilterMenu" ItemContainerStyle="{StaticResource CompactItem}" AutomationProperties.Name="Channel groups">
@@ -55,6 +61,19 @@
                     <DataTemplate>
                         <DockPanel Height="40">
                             <Image DockPanel.Dock="Left" Width="36" Height="28" Margin="0,0,8,0" Stretch="Uniform" controls:Logo.Url="{Binding Logo}" />
+                            <TextBlock DockPanel.Dock="Right" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="Protected (DRM): cannot be played">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Protected}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             <TextBlock DockPanel.Dock="Right" Text="&#xE735;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                        Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="6,0,0,0">
                                 <TextBlock.Style>

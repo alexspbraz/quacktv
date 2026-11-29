@@ -12,13 +12,14 @@ public sealed class ReconnectPolicy
     public int Attempt { get; private set; }
 
     /// <param name="failed">True for an error, false for a normal end of stream.</param>
-    public static bool Applies(string url, bool failed)
+    /// <param name="vod">Known to be a recording, whatever its address looks like.</param>
+    public static bool Applies(string url, bool failed, bool vod = false)
     {
         var sep = url.IndexOf("://", StringComparison.Ordinal);
         if (sep < 0 || url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return false;
         // A live channel has no real end. A film does: do not start it over when it finishes.
         var path = url.Split('?', '#')[0];
-        return failed || !Recordings.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+        return failed || !vod && !Recordings.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>For a channel the user picked.</summary>

@@ -18,6 +18,10 @@ public sealed record ChannelEntry(string Name, string Url)
     public string? Referrer { get; init; }
     /// <summary>"Name: value" lines.</summary>
     public string? Headers { get; init; }
+    /// <summary>A film, episode or other recording rather than a live channel.</summary>
+    public bool IsVod { get; init; }
+    /// <summary>The playlist marks it as DRM-protected, which is not supported.</summary>
+    public bool IsProtected { get; init; }
 }
 
 /// <summary>Streaming M3U / extended M3U reader. Everything in the file is untrusted text.</summary>
@@ -36,6 +40,8 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
         public readonly SortedDictionary<string, string> Headers = new(StringComparer.Ordinal);
         public string Title = "";
         public bool HasInfo;
+        public bool Protected;
+        public double Duration;
         public string? Group, UserAgent, Referrer;
     }
 
@@ -77,6 +83,10 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
             else if (StartsWith(line, "#EXTGRP:", out var group)) pending.Group = group.Trim();
             else if (StartsWith(line, "#EXTVLCOPT:", out var option)) ParseVlcOption(option, pending);
             else if (StartsWith(line, "#EXTHTTP:", out var json)) ParseHttpJson(json, pending);
+            // Only the fact is noted; licence addresses and keys are not read or kept.
+            else if (StartsWith(line, "#KODIPROP:", out var property) &&
+                     (property.Contains(".license_", StringComparison.OrdinalIgnoreCase) || property.Contains(".drm", StringComparison.OrdinalIgnoreCase)))
+                pending.Protected = true;
         }
     }
 
@@ -121,6 +131,8 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
             UserAgent = pending.UserAgent,
             Referrer = pending.Referrer,
             Headers = pending.Headers.Count == 0 ? null : string.Join('\n', pending.Headers.Select(h => $"{h.Key}: {h.Value}")),
+            IsVod = IsRecording(url, pending),
+            IsProtected = pending.Protected,
         };
     }
 
@@ -129,6 +141,7 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
     {
         var i = 0;
         while (i < s.Length && s[i] != ',' && !char.IsWhiteSpace(s[i])) i++; // duration
+        into.Duration = double.TryParse(s.AsSpan(0, i), CultureInfo.InvariantCulture, out var seconds) ? seconds : 0;
 
         while (i < s.Length)
         {
@@ -164,6 +177,21 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
                 into.Attributes[key] = s[start..i];
             }
         }
+    }
+
+    private static readonly string[] VideoFiles = [".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".mpg", ".mpeg", ".m4v"];
+
+    // Only signs that mean "recording". A group called "Movies" may well hold live film channels.
+    private static bool IsRecording(string url, Pending pending)
+    {
+        var a = pending.Attributes;
+        if (string.Equals(Value(a, "radio"), "true", StringComparison.OrdinalIgnoreCase)) return false;
+        var type = Value(a, "tvg-type") ?? Value(a, "type");
+        if (type?.ToLowerInvariant() is "movie" or "movies" or "series" or "vod") return true;
+        if (string.Equals(Value(a, "media"), "true", StringComparison.OrdinalIgnoreCase) || pending.Duration > 0) return true;
+        var path = url.Split('?', '#')[0];
+        return path.Contains("/movie/", StringComparison.OrdinalIgnoreCase) || path.Contains("/series/", StringComparison.OrdinalIgnoreCase)
+            || VideoFiles.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
     }
 
     private static void ParseVlcOption(string option, Pending pending)

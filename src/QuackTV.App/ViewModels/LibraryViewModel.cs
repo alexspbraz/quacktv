@@ -33,6 +33,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private FilterItem? _selectedFilter;
     private ChannelRow? _selectedChannel;
     private string _search = "", _message = "";
+    private Section _section = Section.All;
+    private long? _sectionChosenFor;
     private IReadOnlyList<Airing> _upcoming = [];
     private Airing? _selectedProgramme;
 
@@ -58,6 +60,16 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     /// <summary>Current and following programmes of the selected channel.</summary>
     public IReadOnlyList<Airing> Upcoming { get => _upcoming; private set => Change(ref _upcoming, value); }
     public Airing? SelectedProgramme { get => _selectedProgramme; set => Change(ref _selectedProgramme, value); }
+
+    /// <summary>Live TV, recordings or both. Filters the groups and the channel list.</summary>
+    public Section Section
+    {
+        get => _section;
+        set
+        {
+            if (Change(ref _section, value)) _ = ShowPlaylistAsync();
+        }
+    }
 
     public ChannelRow? SelectedChannel
     {
@@ -216,8 +228,20 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private async Task LoadFiltersAsync()
     {
         var playlist = _selectedPlaylist;
-        var groups = playlist is null ? [] : await Task.Run(() => _library.Groups(playlist.Id));
-        if (playlist?.Id != _selectedPlaylist?.Id) return;
+        // A playlist with both opens on Live TV; this happens once, then the user's choice stands.
+        if (playlist is not null && _sectionChosenFor != playlist.Id)
+        {
+            var all = await Task.Run(() => (Live: _library.Groups(playlist.Id, Section.Live).Count, Vod: _library.Groups(playlist.Id, Section.Vod).Count));
+            if (all.Live + all.Vod > 0)
+            {
+                _sectionChosenFor = playlist.Id;
+                _section = all is { Live: > 0, Vod: > 0 } ? Section.Live : Section.All;
+                Notify(nameof(Section));
+            }
+        }
+        var section = _section;
+        var groups = playlist is null ? [] : await Task.Run(() => _library.Groups(playlist.Id, section));
+        if (playlist?.Id != _selectedPlaylist?.Id || section != _section) return;
 
         var items = new List<FilterItem>
         {
@@ -237,8 +261,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private async Task LoadChannelsAsync()
     {
         var version = ++_version;
-        var (playlist, filter, search) = (_selectedPlaylist, _selectedFilter?.Filter ?? ChannelFilter.All, _search);
-        var rows = playlist is null ? [] : await Task.Run(() => _library.Channels(playlist.Id, filter, search));
+        var (playlist, filter, search, section) = (_selectedPlaylist, _selectedFilter?.Filter ?? ChannelFilter.All, _search, _section);
+        var rows = playlist is null ? [] : await Task.Run(() => _library.Channels(playlist.Id, filter, search, section));
         if (version != _version) return; // a newer search or filter has overtaken this one
 
         var selected = _selectedChannel?.Id;
@@ -327,6 +351,36 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public bool IsGroupHidden(string group) =>
         _selectedPlaylist is { } p && _library.Groups(p.Id).Any(g => g.Name == group && g.Hidden);
 
+    /// <summary>Every category of the playlist, whichever section it is in.</summary>
+    public IReadOnlyList<GroupInfo> AllGroups() => _selectedPlaylist is { } p ? _library.Groups(p.Id) : [];
+
+    public Task SetGroupsHiddenAsync(IReadOnlyList<string> groups, bool hidden) =>
+        WriteAsync(id => _library.SetGroupsHidden(id, groups, hidden));
+
+    public async Task RenameGroupAsync(string group, string newName)
+    {
+        var selected = _selectedFilter?.Filter;
+        if (selected is { Kind: FilterKind.Group } && selected.Group == group) // stay on it under its new name
+            _selectedFilter = new FilterItem(newName.Trim(), ChannelFilter.InGroup(newName.Trim()));
+        await WriteAsync(id => _library.RenameGroup(id, group, newName));
+    }
+
+    public Task SetGroupsVodAsync(IReadOnlyList<string> groups, bool vod) =>
+        WriteAsync(id =>
+        {
+            foreach (var group in groups) _library.SetGroupVod(id, group, vod);
+        });
+
+    public Task MoveChannelAsync(ChannelRow row, string group) =>
+        WriteAsync(id => _library.MoveChannel(id, row.Key, group));
+
+    public Task SetChannelVodAsync(ChannelRow row, bool vod) =>
+        WriteAsync(id => _library.SetChannelVod(id, row.Key, vod));
+
+    public Task ResetChannelAsync(ChannelRow row) => WriteAsync(id => _library.ResetChannel(id, row.Key));
+
+    public Task ResetCategoriesAsync() => WriteAsync(_library.ResetCategories);
+
     private async Task WriteAsync(Action<long> write)
     {
         if (_selectedPlaylist is not { } playlist) return;
@@ -378,6 +432,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         await Task.Run(() => _library.RemovePlaylist(playlist.Id));
         _selectedPlaylist = null;
         _selectedFilter = null;
+        _sectionChosenFor = null;
         ReloadPlaylists(null);
         await ShowPlaylistAsync();
     }

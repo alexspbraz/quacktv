@@ -149,6 +149,30 @@ public sealed class LibraryViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Live_tv_and_vod_are_browsed_apart_and_categories_can_be_edited()
+    {
+        var path = Path.Combine(_dir, "mixed.m3u");
+        File.WriteAllText(path, "#EXTINF:-1 group-title=\"TV\",news\nhttp://host/news\n#EXTINF:-1 group-title=\"Films\",film\nhttp://host/movie/a\n");
+        await _model.OpenPlaylistFileAsync(path);
+        await Until(() => Shown.SequenceEqual(["news"]));
+        Assert.Equal(Section.Live, _model.Section);
+        Assert.DoesNotContain(_model.Filters, f => f.Label == "Films");
+
+        _model.Section = Section.Vod;
+        await Until(() => Shown.SequenceEqual(["film"]));
+
+        await _model.RenameGroupAsync("Films", "Cinema");
+        Assert.Contains(_model.Filters, f => f.Label == "Cinema");
+        await _model.SetGroupsVodAsync(["Cinema"], false);
+        Assert.Empty(Shown);
+        _model.Section = Section.All;
+        await Until(() => Shown.Length == 2);
+        await _model.SetGroupsHiddenAsync(["TV", "Cinema"], true);
+        Assert.Empty(Shown);
+        Assert.Equal(2, _model.AllGroups().Count(g => g.Hidden));
+    }
+
+    [Fact]
     public async Task Removing_the_last_playlist_empties_everything()
     {
         await _model.OpenPlaylistFileAsync(WriteList("tv", "one"));

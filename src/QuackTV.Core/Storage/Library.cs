@@ -27,7 +27,7 @@ public sealed record ProgrammeHit(long ChannelId, string Key, string ChannelName
 
 /// <summary>What the channel list shows; the stream address is fetched only when a channel is played.</summary>
 public sealed class ChannelRow(long id, string key, string name, string group, bool favourite, bool hidden, string? logo,
-    string? number = null) : INotifyPropertyChanged
+    string? number = null, bool vod = false, bool isProtected = false) : INotifyPropertyChanged
 {
     private Airing? _now;
     private double _progress;
@@ -38,6 +38,8 @@ public sealed class ChannelRow(long id, string key, string name, string group, b
     public string Group { get; } = group;
     public bool Favourite { get; } = favourite;
     public bool Hidden { get; } = hidden;
+    public bool Vod { get; } = vod;
+    public bool Protected { get; } = isProtected;
     public string? Logo { get; } = logo;
     /// <summary>The playlist's channel number (tvg-chno).</summary>
     public string? Number { get; } = number;
@@ -59,7 +61,11 @@ public sealed class ChannelRow(long id, string key, string name, string group, b
     }
 }
 
-public sealed record GroupInfo(string Name, int Count, bool Hidden);
+/// <param name="Vod">True when everything in the group is a recording.</param>
+public sealed record GroupInfo(string Name, int Count, bool Hidden, bool Vod = false);
+
+/// <summary>Live channels and recordings are browsed apart.</summary>
+public enum Section { All, Live, Vod }
 
 public enum FilterKind { All, Favourites, Recent, Hidden, Group }
 
@@ -135,9 +141,25 @@ public sealed class Library
         """;
     private const string RebuildSearch = "INSERT INTO programme_search(programme_search) VALUES('rebuild')";
 
+    // Version 4: Live / VOD and the user's own categories. grp and vod are what is shown; they are worked out from the
+    // playlist's values (source_grp, detected_vod) and the edits, which are keyed so a refresh keeps them.
+    private const string CategorySchema = """
+        ALTER TABLE channel ADD COLUMN source_grp TEXT NOT NULL DEFAULT '';
+        ALTER TABLE channel ADD COLUMN detected_vod INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE channel ADD COLUMN vod INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE channel ADD COLUMN protected INTEGER NOT NULL DEFAULT 0;
+        UPDATE channel SET source_grp=grp;
+        CREATE TABLE group_edit(
+            playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE, source_grp TEXT NOT NULL,
+            name TEXT, vod INTEGER, PRIMARY KEY(playlist_id, source_grp));
+        CREATE TABLE channel_edit(
+            playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE, key TEXT NOT NULL,
+            grp TEXT, vod INTEGER, PRIMARY KEY(playlist_id, key));
+        """;
+
     private const int RecentLimit = 100;
     private const int SearchLimit = 200;
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
     private readonly string _connection;
 
     public Library(string path)
@@ -152,6 +174,7 @@ public sealed class Library
         // Later changes to existing tables go here as "if (version < n) ..." before the version is written.
         if (version < 2) Command(db, GuideSchema).ExecuteNonQuery();
         if (version < 3) Command(db, SearchSchema).ExecuteNonQuery();
+        if (version < 4) Command(db, CategorySchema).ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -187,10 +210,10 @@ public sealed class Library
         var insert = db.CreateCommand();
         insert.CommandText = """
             INSERT INTO channel(playlist_id, key, name, search, grp, url, tvg_id, tvg_name, logo, language, country,
-                                shift, chno, user_agent, referrer, headers)
-            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14,$p15)
+                                shift, chno, user_agent, referrer, headers, source_grp, detected_vod, vod, protected)
+            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14,$p15,$p4,$p16,$p16,$p17)
             """;
-        var p = new SqliteParameter[16];
+        var p = new SqliteParameter[18];
         for (var i = 0; i < p.Length; i++) p[i] = insert.Parameters.Add(new SqliteParameter { ParameterName = $"$p{i}" });
 
         var count = 0;
@@ -200,13 +223,14 @@ public sealed class Library
             object?[] values =
             [
                 playlistId, Key(c), c.Name, TextFold.Fold(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
-                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers,
+                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, c.IsVod, c.IsProtected,
             ];
             for (var i = 0; i < p.Length; i++) p[i].Value = values[i] ?? DBNull.Value;
             insert.ExecuteNonQuery();
             count++;
         }
         if (count == 0) throw new InvalidDataException("No playable channels were found.");
+        ApplyEdits(db, playlistId);
 
         var epg = epgUrl(); // read after enumeration: the parser learns it from the header line
         Command(db, "UPDATE playlist SET refreshed=$p1, epg_url=$p2 WHERE id=$p0",
@@ -215,13 +239,13 @@ public sealed class Library
         return count;
     }
 
-    public IReadOnlyList<ChannelRow> Channels(long playlistId, ChannelFilter filter, string? search)
+    public IReadOnlyList<ChannelRow> Channels(long playlistId, ChannelFilter filter, string? search, Section section = Section.All)
     {
         const string isHidden = "(h.key IS NOT NULL OR g.grp IS NOT NULL)";
         // The unary + stops SQLite picking an index for whole-playlist views: scanning in id order avoids
         // 50,000 random row lookups plus a sort.
         var sql = new StringBuilder($"""
-            SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL, c.logo, c.chno
+            SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL, c.logo, c.chno, c.vod, c.protected
             FROM channel c
             LEFT JOIN favourite f ON f.playlist_id=c.playlist_id AND f.key=c.key
             LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
@@ -237,34 +261,36 @@ public sealed class Library
             FilterKind.Group => " AND c.grp=$p2 AND h.key IS NULL",
             _ => "",
         });
+        if (section != Section.All) sql.Append(" AND c.vod=$p3");
         var term = string.IsNullOrWhiteSpace(search) ? null : TextFold.Fold(search.Trim());
         if (term is not null) sql.Append(" AND instr(c.search, $p1) > 0");
         sql.Append(filter.Kind == FilterKind.Recent ? $" ORDER BY w.watched DESC, c.id LIMIT {RecentLimit}" : " ORDER BY c.id");
 
         return Query(sql.ToString(),
-            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6), Text(r, 7)),
-            playlistId, term, filter.Group);
+            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6), Text(r, 7), r.GetBoolean(8), r.GetBoolean(9)),
+            playlistId, term, filter.Group, section == Section.Vod);
     }
 
-    /// <summary>Named groups in playlist order.</summary>
-    public IReadOnlyList<GroupInfo> Groups(long playlistId) => Query(
-        """
-        SELECT c.grp, COUNT(*), g.grp IS NOT NULL FROM channel c
+    /// <summary>Named groups in playlist order, with what each holds in the chosen section.</summary>
+    public IReadOnlyList<GroupInfo> Groups(long playlistId, Section section = Section.All) => Query(
+        $"""
+        SELECT c.grp, COUNT(*), g.grp IS NOT NULL, MIN(c.vod) FROM channel c
         LEFT JOIN hidden_group g ON g.playlist_id=c.playlist_id AND g.grp=c.grp
-        WHERE c.playlist_id=$p0 AND c.grp<>'' GROUP BY c.grp ORDER BY MIN(c.id)
+        WHERE c.playlist_id=$p0 AND c.grp<>''{(section == Section.All ? "" : " AND c.vod=$p1")}
+        GROUP BY c.grp ORDER BY MIN(c.id)
         """,
-        r => new GroupInfo(r.GetString(0), r.GetInt32(1), r.GetBoolean(2)), playlistId);
+        r => new GroupInfo(r.GetString(0), r.GetInt32(1), r.GetBoolean(2), r.GetBoolean(3)), playlistId, section == Section.Vod);
 
     public ChannelEntry? Get(long channelId) => Query(
         """
-        SELECT name, url, tvg_id, tvg_name, logo, grp, language, country, shift, chno, user_agent, referrer, headers
+        SELECT name, url, tvg_id, tvg_name, logo, grp, language, country, shift, chno, user_agent, referrer, headers, vod, protected
         FROM channel WHERE id=$p0
         """,
         r => new ChannelEntry(r.GetString(0), r.GetString(1))
         {
             TvgId = Text(r, 2), TvgName = Text(r, 3), Logo = Text(r, 4), Group = Text(r, 5), Language = Text(r, 6),
             Country = Text(r, 7), Shift = r.GetDouble(8), ChannelNumber = Text(r, 9), UserAgent = Text(r, 10),
-            Referrer = Text(r, 11), Headers = Text(r, 12),
+            Referrer = Text(r, 11), Headers = Text(r, 12), IsVod = r.GetBoolean(13), IsProtected = r.GetBoolean(14),
         },
         channelId).FirstOrDefault();
 
@@ -506,6 +532,87 @@ public sealed class Library
     }
 
     public void ClearHistory() => Execute("DELETE FROM history");
+
+    // ---- Categories ----
+
+    /// <summary>Shows or hides several categories at once.</summary>
+    public void SetGroupsHidden(long playlistId, IEnumerable<string> groups, bool hidden)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        foreach (var group in groups)
+            Command(db, hidden
+                ? "INSERT OR IGNORE INTO hidden_group(playlist_id, grp) VALUES($p0, $p1)"
+                : "DELETE FROM hidden_group WHERE playlist_id=$p0 AND grp=$p1", playlistId, group).ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    /// <summary>Renames a category; using another category's name merges the two.</summary>
+    public void RenameGroup(long playlistId, string group, string newName)
+    {
+        newName = newName.Trim();
+        if (newName.Length == 0 || newName == group) return;
+        Edit(playlistId, db =>
+        {
+            var targetExists = (long)Command(db, "SELECT COUNT(*) FROM channel WHERE playlist_id=$p0 AND grp=$p1", playlistId, newName).ExecuteScalar()! > 0;
+            Command(db, SourcesOf + "ON CONFLICT(playlist_id, source_grp) DO UPDATE SET name=excluded.name", playlistId, group, newName, null).ExecuteNonQuery();
+            Command(db, "UPDATE channel_edit SET grp=$p2 WHERE playlist_id=$p0 AND grp=$p1", playlistId, group, newName).ExecuteNonQuery();
+            // Hidden follows the name; merging into a visible category leaves that one as it was.
+            if (!targetExists)
+                Command(db, "UPDATE OR IGNORE hidden_group SET grp=$p2 WHERE playlist_id=$p0 AND grp=$p1", playlistId, group, newName).ExecuteNonQuery();
+            Command(db, "DELETE FROM hidden_group WHERE playlist_id=$p0 AND grp=$p1", playlistId, group).ExecuteNonQuery();
+        });
+    }
+
+    /// <summary>Moves a whole category to VOD or Live TV, replacing exceptions made for single channels in it.</summary>
+    public void SetGroupVod(long playlistId, string group, bool vod) => Edit(playlistId, db =>
+    {
+        Command(db, "UPDATE channel_edit SET vod=NULL WHERE playlist_id=$p0 AND key IN (SELECT key FROM channel WHERE playlist_id=$p0 AND grp=$p1)",
+            playlistId, group).ExecuteNonQuery();
+        Command(db, SourcesOf + "ON CONFLICT(playlist_id, source_grp) DO UPDATE SET vod=excluded.vod", playlistId, group, null, vod).ExecuteNonQuery();
+        // channels the user moved into this category have their own row
+        Command(db, "UPDATE channel_edit SET vod=$p2 WHERE playlist_id=$p0 AND grp=$p1", playlistId, group, vod).ExecuteNonQuery();
+    });
+
+    public void MoveChannel(long playlistId, string key, string group) => Edit(playlistId, db => Command(db,
+        "INSERT INTO channel_edit(playlist_id, key, grp) VALUES($p0,$p1,$p2) ON CONFLICT(playlist_id, key) DO UPDATE SET grp=excluded.grp",
+        playlistId, key, group.Trim()).ExecuteNonQuery());
+
+    public void SetChannelVod(long playlistId, string key, bool vod) => Edit(playlistId, db => Command(db,
+        "INSERT INTO channel_edit(playlist_id, key, vod) VALUES($p0,$p1,$p2) ON CONFLICT(playlist_id, key) DO UPDATE SET vod=excluded.vod",
+        playlistId, key, vod).ExecuteNonQuery());
+
+    public void ResetChannel(long playlistId, string key) => Edit(playlistId, db =>
+        Command(db, "DELETE FROM channel_edit WHERE playlist_id=$p0 AND key=$p1", playlistId, key).ExecuteNonQuery());
+
+    /// <summary>Back to the playlist's own categories. What is hidden or favourite is not touched.</summary>
+    public void ResetCategories(long playlistId) => Edit(playlistId, db =>
+        Command(db, "DELETE FROM group_edit WHERE playlist_id=$p0; DELETE FROM channel_edit WHERE playlist_id=$p0", playlistId).ExecuteNonQuery());
+
+    // The playlist groups whose channels are currently shown under $p1, as new group_edit rows with name $p2, vod $p3.
+    private const string SourcesOf = """
+        INSERT INTO group_edit(playlist_id, source_grp, name, vod)
+        SELECT DISTINCT $p0, c.source_grp, $p2, $p3 FROM channel c
+        WHERE c.playlist_id=$p0 AND c.grp=$p1
+          AND NOT EXISTS(SELECT 1 FROM channel_edit x WHERE x.playlist_id=$p0 AND x.key=c.key AND x.grp IS NOT NULL)
+        """ + " ";
+
+    private void Edit(long playlistId, Action<SqliteConnection> change)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        change(db);
+        ApplyEdits(db, playlistId);
+        transaction.Commit();
+    }
+
+    private static void ApplyEdits(SqliteConnection db, long playlistId) => Command(db, """
+        UPDATE channel SET grp=source_grp, vod=detected_vod WHERE playlist_id=$p0 AND (grp<>source_grp OR vod<>detected_vod);
+        UPDATE channel SET grp=COALESCE(e.name, channel.grp), vod=COALESCE(e.vod, channel.vod) FROM group_edit e
+            WHERE channel.playlist_id=$p0 AND e.playlist_id=$p0 AND e.source_grp=channel.source_grp;
+        UPDATE channel SET grp=COALESCE(e.grp, channel.grp), vod=COALESCE(e.vod, channel.vod) FROM channel_edit e
+            WHERE channel.playlist_id=$p0 AND e.playlist_id=$p0 AND e.key=channel.key;
+        """, playlistId).ExecuteNonQuery();
 
     private void Flag(string table, string column, long playlistId, string value, bool on) => Execute(on
         ? $"INSERT OR IGNORE INTO {table}(playlist_id, {column}) VALUES($p0, $p1)"
