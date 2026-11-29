@@ -42,7 +42,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
 | Automatic reconnect, with a switch to turn it off | yes | yes | yes |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |
-| Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | not yet |
+| Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | yes, where the device has the system |
 | Small floating player | mini player | mini player | picture-in-picture |
 
 ## App

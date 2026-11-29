@@ -28,6 +28,12 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for what has actually been tested, [docs/BUILD.md](docs/BUILD.md)
 to build and install, and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
+## Protected channels
+
+QuackTV can play DRM-protected channels only with the license your provider gives you. In the playlist's form, set **Protected channels (licensed playback)** to **Widevine** or **PlayReady** and enter the license server address and any headers it needs. They are stored encrypted and are not included in backups. QuackTV does not accept content keys and ignores keys and license addresses written in a playlist.
+
+The device's own protection modules are used, so what works depends on the device: the same screen and **Settings, Diagnostics** show what yours has. PlayReady is found on some Android TV devices only. A device with software-level Widevine (L3) may be refused or limited by a provider. It has been tried with public Widevine test streams on emulators, not on real devices or with a commercial provider.
+
 ## Phones, tablets and TV boxes
 
 QuackTV uses the device's own hardware video decoders, so it needs nothing specific to a graphics chip, whether Qualcomm Adreno, Arm Mali (in MediaTek, Exynos and Tensor chips), Samsung Xclipse or PowerVR. If a decoder can't handle a stream, it falls back to software. Real devices tried so far are one with a Qualcomm chip and one with a MediaTek chip; **Settings, Diagnostics** lists what yours can decode.

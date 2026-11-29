@@ -1,6 +1,7 @@
 package app.quacktv
 
 import androidx.annotation.OptIn
+import app.quacktv.core.DrmSettings
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +22,8 @@ class SeedTest {
         app.repository.dao.playlists().forEach { app.repository.dao.deletePlaylist(it.id) }
         val id = app.repository.addPlaylist("Test", url, 24, arguments.getString("epg"))
         app.repository.refreshPlaylist(id)
+        // -e license https://...: licensed playback settings, for trying protected test streams.
+        arguments.getString("license")?.let { app.repository.setDrm(id, DrmSettings("widevine", it)) }
         runCatching { app.repository.refreshGuide(id) }.onFailure { android.util.Log.i("SEED", "guide failed: ${it.message}") }
         val dao = app.repository.dao
         var after = 0L
