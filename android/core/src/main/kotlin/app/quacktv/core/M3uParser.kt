@@ -80,7 +80,9 @@ fun kindOf(url: String, type: String? = null, group: String? = null, radio: Bool
     return if (web && videoFiles.any(path::endsWith)) Kind.VOD else Kind.LIVE
 }
 
-class PlaylistException(message: String) : Exception(message)
+open class PlaylistException(message: String) : Exception(message)
+/** The provider did not accept the account. */
+class LoginRefusedException(message: String) : PlaylistException(message)
 
 /** Streaming M3U / extended M3U reader. Everything in the file is untrusted text. */
 class M3uParser(private val source: UrlSource, private val baseAddress: String? = null) {

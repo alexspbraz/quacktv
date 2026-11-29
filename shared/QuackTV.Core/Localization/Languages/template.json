@@ -346,6 +346,8 @@
     "License headers": "",
     "Only with the license your provider gave you. Stored encrypted, and not included in backups.": "",
     "Playlists updated: {0}": "",
-    "Not restored: {0}. The backup holds no address for them. Add each playlist with the same name, then restore again.": ""
+    "Not restored: {0}. The backup holds no address for them. Add each playlist with the same name, then restore again.": "",
+    "No audio device found. Connect speakers or headphones.": "",
+    "No audio device: playing without sound.": ""
   }
 }

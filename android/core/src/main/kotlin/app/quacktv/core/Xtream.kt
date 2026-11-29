@@ -101,9 +101,9 @@ object XtreamReader {
         val allowed = info["auth"] == "1"
         val status = info["status"].orEmpty()
         val expires = info["exp_date"]?.toLongOrNull() ?: 0
-        if (allowed && (status.equals("Expired", true) || (expires in 1 until now))) throw PlaylistException("This account has expired.")
+        if (allowed && (status.equals("Expired", true) || (expires in 1 until now))) throw LoginRefusedException("This account has expired.")
         if (!allowed || status.equals("Banned", true) || status.equals("Disabled", true)) {
-            throw PlaylistException("The server refused the login. Check the username and password.")
+            throw LoginRefusedException("The server refused the login. Check the username and password.")
         }
     }
 

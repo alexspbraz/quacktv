@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => Licensed.Close();
         DataContext = _player;
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
+        model.PreferredPlaylist = _settings.LastPlaylist;
         LibraryView.DataContext = GuideView.DataContext = model;
         model.Announce = _player.Announce;
         model.Reminders.Due += ShowReminder;
@@ -209,6 +210,7 @@ public partial class MainWindow : Window
         if (!bounds.IsEmpty)
             (_settings.WindowLeft, _settings.WindowTop, _settings.WindowWidth, _settings.WindowHeight) =
                 (bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+        _settings.LastPlaylist = _library.SelectedPlaylist?.Id;
         _settings.Maximized = WindowState == WindowState.Maximized;
         _settings.LibraryWidth = _wantedLibrary ?? LibraryColumn.ActualWidth;
         try

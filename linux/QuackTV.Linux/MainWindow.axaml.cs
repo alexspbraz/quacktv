@@ -35,6 +35,7 @@ public sealed partial class MainWindow : Window
         (_settings, _paths) = (settings, paths);
         _player = new PlayerViewModel(() => Video.Window, settings, ToggleFullscreen, ToggleMiniPlayer);
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
+        model.PreferredPlaylist = _settings.LastPlaylist;
         DataContext = model;
         model.Announce = _player.Announce;
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
@@ -328,6 +329,7 @@ public sealed partial class MainWindow : Window
 
     private void SaveSettingsFile()
     {
+        _settings.LastPlaylist = _library.SelectedPlaylist?.Id;
         try
         {
             _settings.Save(_paths.SettingsFile);

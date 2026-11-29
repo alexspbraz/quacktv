@@ -454,6 +454,15 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         _stall.Stop();
         if (!Active) return;
+        // The computer has no way to play sound: the stream is fine, so reconnecting would only hide the reason.
+        if (error == "audio output initialization failed")
+        {
+            _player?.Command("stop");
+            Active = false;
+            Decoder = "";
+            Status = L.T("No audio device found. Connect speakers or headphones.");
+            return;
+        }
         Log.Warn($"stream dropped: {error ?? "ended"}");
         // A broken-off film continues where it broke; a finished one is forgotten.
         _brokeAt = CanSeek && failed ? _position : 0;
@@ -507,6 +516,15 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         foreach (var (name, value) in EngineOverrides ?? new Dictionary<string, string>()) options[name] = value;
         var player = new MpvPlayer(_videoWindow(), options);
         player.Message += (level, text) => Log.Target?.Write(level, text); // redacted by the log
+        player.Message += (_, text) =>
+        {
+            // With a picture, the engine carries on silently; say why there is no sound.
+            if (text.Contains("audio device -> no sound", StringComparison.Ordinal))
+                _post(() =>
+                {
+                    if (player == _player && !_protectedActive && Active) Status = L.T("No audio device: playing without sound.");
+                });
+        };
         // Events queued by an engine that has since been replaced (a settings change) are ignored.
         void OnUi(Action action) => _post(() =>
         {

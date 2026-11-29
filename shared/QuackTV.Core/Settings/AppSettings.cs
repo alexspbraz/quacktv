@@ -8,6 +8,8 @@ public sealed class AppSettings
 {
     public double Volume { get; set; } = 100;
     public bool Muted { get; set; }
+    /// <summary>The playlist that was open when the app closed.</summary>
+    public long? LastPlaylist { get; set; }
     /// <summary>Seconds of stream to collect before showing it; 0 lets the player decide.</summary>
     public int BufferSeconds { get; set; }
     public bool AlwaysOnTop { get; set; }

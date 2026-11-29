@@ -4,6 +4,9 @@ using QuackTV.Core.Localization;
 
 namespace QuackTV.Core.Playlists;
 
+/// <summary>The provider did not accept the account.</summary>
+public sealed class LoginRefusedException(string message) : IOException(message);
+
 /// <summary>
 /// Reads the API's answers. They are untrusted and untidy: numbers arrive as strings, fields are null or missing.
 /// Lists can be tens of megabytes, so they are read one element at a time.
@@ -23,10 +26,10 @@ public static class XtreamReader
             if (Text(info, "auth") == "1"
                 && (status.Equals("Expired", StringComparison.OrdinalIgnoreCase)
                     || long.TryParse(Text(info, "exp_date"), out var expires) && expires > 0 && expires < now.ToUnixTimeSeconds()))
-                throw new InvalidDataException(L.T("This account has expired."));
+                throw new LoginRefusedException(L.T("This account has expired."));
             if (Text(info, "auth") != "1" || status.Equals("Banned", StringComparison.OrdinalIgnoreCase)
                 || status.Equals("Disabled", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException(L.T("The server refused the login. Check the username and password."));
+                throw new LoginRefusedException(L.T("The server refused the login. Check the username and password."));
         }
     }
 

@@ -346,6 +346,8 @@
     "License headers": "Cabeçalhos da licença",
     "Only with the license your provider gave you. Stored encrypted, and not included in backups.": "Apenas com a licença que o seu fornecedor lhe deu. Fica guardado de forma cifrada e não entra nas cópias de segurança.",
     "Playlists updated: {0}": "Listas atualizadas: {0}",
-    "Not restored: {0}. The backup holds no address for them. Add each playlist with the same name, then restore again.": "Não repostas: {0}. A cópia de segurança não guarda o endereço destas listas. Adicione cada uma com o mesmo nome e volte a restaurar."
+    "Not restored: {0}. The backup holds no address for them. Add each playlist with the same name, then restore again.": "Não repostas: {0}. A cópia de segurança não guarda o endereço destas listas. Adicione cada uma com o mesmo nome e volte a restaurar.",
+    "No audio device found. Connect speakers or headphones.": "Não foi encontrado nenhum dispositivo de áudio. Ligue colunas ou auscultadores.",
+    "No audio device: playing without sound.": "Sem dispositivo de áudio: a reproduzir sem som."
   }
 }

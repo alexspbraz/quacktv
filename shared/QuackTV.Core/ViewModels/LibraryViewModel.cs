@@ -427,10 +427,13 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         await ShowGuideAsync();
     }
 
+    /// <summary>The playlist that was open last time; set before starting.</summary>
+    public long? PreferredPlaylist { get; set; }
+
     private void ReloadPlaylists(long? select)
     {
         Playlists = _library.Playlists();
-        var wanted = select ?? _selectedPlaylist?.Id;
+        var wanted = select ?? _selectedPlaylist?.Id ?? PreferredPlaylist;
         _selectedPlaylist = Playlists.FirstOrDefault(p => p.Id == wanted) ?? Playlists.FirstOrDefault();
         Notify(nameof(SelectedPlaylist));
         if (Playlists.Count == 0) Message = L.T("Add a playlist to get started.");
@@ -697,15 +700,29 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             sourceChanged = Playlists.FirstOrDefault(p => p.Id == existing)?.Source != source;
             await Task.Run(() => _library.UpdatePlaylist(existing, name, source, refreshHours));
         }
-        else id = await Task.Run(() => _library.AddPlaylist(name, source, refreshHours));
+        var added = id is null;
+        if (added) id = await Task.Run(() => _library.AddPlaylist(name, source, refreshHours));
         if (epgHours is { } hours) await Task.Run(() => _library.SetGuideSettings(id.Value, epgAddress, hours));
         if (setDrm) await Task.Run(() => _library.SetDrm(id.Value, drm));
 
         ReloadPlaylists(id);
         await ShowPlaylistAsync();
-        if (sourceChanged) await RefreshAsync(id.Value);
-        else await UpdateGuideIfDueAsync(id.Value);
+        _refused = null;
+        if (sourceChanged) await RefreshAsync(id!.Value);
+        else await UpdateGuideIfDueAsync(id!.Value);
+        // A new login the provider rejects is not kept: every start would open on an empty, broken playlist.
+        if (added && _refused is { } refused)
+        {
+            await Task.Run(() => _library.RemovePlaylist(id!.Value));
+            _selectedPlaylist = null;
+            ReloadPlaylists(null);
+            await ShowPlaylistAsync();
+            Message = refused;
+            Announce?.Invoke(refused);
+        }
     }
+
+    private string? _refused;
 
     public Playback.DrmSettings? Drm(long playlistId) => _library.Drm(playlistId);
 
@@ -759,6 +776,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
         catch (Exception ex) // the UI boundary: whatever went wrong is shown, and the old channels stay
         {
+            if (ex is Playlists.LoginRefusedException) _refused = ex.Message;
             outcome = $"{playlist.Name}: {ex.Message}";
             Log.Warn($"playlist {id} failed: {ex.Message}");
         }

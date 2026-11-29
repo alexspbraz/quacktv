@@ -429,7 +429,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             repo.setDrm(id, drm)
             app.prefs.update { it.copy(playlistId = id) }
-            refresh(id)
+            refresh(id, added = form.id == 0L)
         }
         return true
     }
@@ -445,8 +445,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // The application scope: an import must finish even if the screen is rebuilt or closed.
-    fun refresh(id: Long) = work(tr("Importing playlist…")) {
-        val result = repo.refreshPlaylist(id) { status.value = tr("Importing playlist… %s channels", it) }
+    fun refresh(id: Long, added: Boolean = false) = work(tr("Importing playlist…")) {
+        val result = try {
+            repo.refreshPlaylist(id) { status.value = tr("Importing playlist… %s channels", it) }
+        } catch (e: app.quacktv.core.LoginRefusedException) {
+            // A new login the provider rejects is not kept.
+            if (added) dao.deletePlaylist(id)
+            throw e
+        }
         val skipped = if (result.rejected > 0) ", " + tr("%s skipped", result.rejected) else ""
         val summary = tr("%s channels", result.channels) + skipped
         status.value = summary
