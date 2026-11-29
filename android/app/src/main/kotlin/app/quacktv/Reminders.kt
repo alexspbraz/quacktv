@@ -33,7 +33,6 @@ const val WATCH_REMINDER = "app.quacktv.WATCH_REMINDER"
 private const val DISMISS = "app.quacktv.DISMISS_REMINDER"
 private const val ALARM = "app.quacktv.REMINDER_ALARM"
 private const val CHANNEL = "reminders"
-
 /** One notification, and one set of intents, per reminder. */
 val PendingReminder.notificationId get() = "$playlistId/$key/$start".hashCode()
 
@@ -85,26 +84,17 @@ class Reminders(private val context: Context, private val dao: LibraryDao, priva
         arm(now)
     }
 
-    /** One alarm for the earliest reminder: a new one replaces it. */
+    /** One alarm for the earliest reminder, without the exact-alarm permission: see [ReminderRules.alarmAt]. */
     suspend fun arm(now: Long = System.currentTimeMillis() / 1000) {
         dao.deletePastReminders(now - ReminderRules.GRACE)
-        // Neither needs the exact-alarm permission. The window is punctual on an awake device; the other one
-        // also fires while it dozes, though it may be later.
-        val window = alarm("window")
-        val idle = alarm("idle")
-        alarms.cancel(window)
-        alarms.cancel(idle)
+        val alarm = PendingIntent.getBroadcast(
+            context, 0, Intent(context, ReminderReceiver::class.java).setAction(ALARM),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        alarms.cancel(alarm)
         val next = dao.reminderList().firstOrNull() ?: return
-        ReminderRules.windowStart(next.start, now)?.let {
-            alarms.setWindow(AlarmManager.RTC_WAKEUP, it * 1000, ReminderRules.WINDOW * 1000, window)
-        }
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, (next.start - ReminderRules.LEAD) * 1000, idle)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ReminderRules.alarmAt(next.start, now) * 1000, alarm)
     }
-
-    private fun alarm(which: String): PendingIntent = PendingIntent.getBroadcast(
-        context, 0, Intent(context, ReminderReceiver::class.java).setAction(ALARM).setData(Uri.parse("quacktv://alarm/$which")),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
 
     fun dismiss(id: Int) {
         NotificationManagerCompat.from(context).cancel(id)

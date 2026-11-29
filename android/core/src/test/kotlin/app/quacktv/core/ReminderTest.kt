@@ -19,19 +19,27 @@ class ReminderTest {
         assertTrue(ReminderRules.isPast(start, start + 601))
     }
 
-    @Test fun anAlarmWithAWindowMayArriveEarly() {
-        // Only the next one: a later programme must wait for its own time.
-        val starts = listOf(start, start, start + 300)
-        assertEquals(setOf(start), ReminderRules.due(starts, start - 660, early = true))
-        assertEquals(emptySet<Long>(), ReminderRules.due(starts, start - 661, early = true))
-        assertEquals(setOf(start, start + 300), ReminderRules.due(starts, start + 240, early = true))
+    @Test fun anAlarmMayArriveALittleEarly() {
+        val starts = listOf(start, start + 300)
+        assertEquals(setOf(start), ReminderRules.due(starts, start - 120, early = true))
+        assertEquals(emptySet<Long>(), ReminderRules.due(starts, start - 121, early = true))
         assertEquals(emptySet<Long>(), ReminderRules.due(emptyList(), start, early = true))
     }
 
-    @Test fun theWindowEndsWhenTheReminderIsDue() {
-        assertEquals(start - 660, ReminderRules.windowStart(start, start - 3600))
-        // Too close for a window of ten minutes to end in time.
-        assertNull(ReminderRules.windowStart(start, start - 660))
+    @Test fun eachAlarmIsAimedSoThatEvenALateOneIsInTime() {
+        // Android may deliver up to three quarters of the wait late.
+        var now = start - 24 * 3600
+        var wakes = 0
+        while (ReminderRules.due(listOf(start), now, early = true).isEmpty()) {
+            val at = ReminderRules.alarmAt(start, now)
+            assertTrue(at > now)
+            assertTrue(at + (at - now) * 3 / 4 <= start - 60)
+            now = at // the earliest delivery, which is the most wakes
+            assertTrue(++wakes < 20)
+        }
+        assertTrue(ReminderRules.startsNow(start, now))
+        // The last minute is aimed at directly.
+        assertEquals(start - 60, ReminderRules.alarmAt(start, start - 100))
     }
 
     @Test fun saysNowOnlyWhenItIsNearlyNow() {
