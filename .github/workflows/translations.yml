@@ -1,0 +1,18 @@
+name: Translations
+
+on:
+  pull_request:
+    paths: ['src/QuackTV.Core/Localization/**', 'src/**/*.xaml', 'src/**/*.cs', 'tests/**']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/QuackTV.Tests --filter "FullyQualifiedName~LocalizationTests"
