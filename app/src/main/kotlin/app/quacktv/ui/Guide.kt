@@ -218,7 +218,7 @@ fun GuideGrid(
                                 Text(a.title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (on) Color.Black else MaterialTheme.colorScheme.onSurface)
                             }
                         }
-                        if (airings.isEmpty()) {
+                        if (airings.none { it.stop > start && it.start < start + spanSeconds }) {
                             Text("No guide", Modifier.align(Alignment.CenterStart).padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (selected && !covered) Box(Modifier.fillMaxSize().border(2.dp, Accent))

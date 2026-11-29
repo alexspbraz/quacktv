@@ -1,8 +1,8 @@
 # What has been tested
 
 Date: 2026-11-29. **Everything here was run on emulators** (Android 16, x86_64: a TV image and a Pixel 7 image).
-**Nothing has been run on a physical TV box, phone or tablet yet**, so hardware decoding, real codec support,
-multicast, passthrough and performance on weak hardware are unproven.
+The tablet section below is the only physical device so far. **No TV box or phone has been tried yet**, and
+multicast and audio passthrough are unproven.
 
 ## Playback (`PlaybackMatrixTest`, TV emulator)
 
@@ -28,6 +28,19 @@ multicast, passthrough and performance on weak hardware are unproven.
 check **Settings → Diagnostics** on it.
 
 Not tested at all: DASH from a local source, RTSP, RTMP, real multicast, external subtitle files, audio passthrough.
+
+## Real tablet (Android 14, Qualcomm, arm64; debug build)
+
+All 7 device tests pass. Local files were served through the debugging connection; UDP and RTP were loopback only.
+
+- Every file in the table above plays except WMV; first frame 0.4 to 1.7 s.
+- H.264, HEVC and VP9 use Qualcomm hardware decoders; AV1 uses the dav1d software decoder.
+- **MPEG-2 video is decoded in software by FFmpeg** (the tablet has no MPEG-2 decoder).
+- AC3, E-AC3, DTS and MP2 audio use FFmpeg.
+- A public test playlist: unprotected channels play; DRM-protected ones show a message.
+- 50,000 channel import 19 s; 504,000 programme guide import 55 s (peak heap 108 MB); channel search 0.1 s;
+  programme search over the large guide **1.9 s** (slow).
+- Live playback of TVI: 154 MB PSS. Picture-in-picture starts on Home. Side-rail layout, channel list and guide checked.
 
 ## DRM
 
@@ -59,7 +72,7 @@ supported, so the `.gz` address has to be entered by hand.
 
 Checked by hand on the emulators: remote-only add playlist, home, channel list, banner, number entry, zapping,
 options, channel menu, TV guide, reconnect after killing the server; phone home, live (portrait and landscape),
-fullscreen, picture-in-picture, guide, settings. Not checked: tablet layout, light theme, backup/restore,
+fullscreen, picture-in-picture, guide, settings. Not checked: light theme, backup/restore,
 subtitle loading, programme search dialog, manual guide mapping, background audio.
 
 ## Emulator network warning
