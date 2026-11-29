@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <!-- UseWPF drops this one from the implicit usings. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\QuackTV.Core\QuackTV.Core.csproj" />
+    <ProjectReference Include="..\QuackTV.App\QuackTV.App.csproj" />
+    <!-- Helpers shared with the other test project. -->
+    <Compile Include="..\..\shared\QuackTV.Tests\TestFolder.cs" Link="TestFolder.cs" />
+    <Compile Include="..\..\shared\QuackTV.Tests\TestAudio.cs" Link="TestAudio.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\native\libmpv-2.dll')" />
+  </ItemGroup>
+
+</Project>

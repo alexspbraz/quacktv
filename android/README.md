@@ -3,7 +3,7 @@
 An IPTV player for Android phones, tablets, Android TV and Google TV. It plays **your own** M3U playlists; it
 contains no channels, has no accounts and sends no telemetry.
 
-The [Windows app](../README.md) is in the same repository.
+The [Windows app](../windows/README.md) is in the same repository.
 
 ## Features
 

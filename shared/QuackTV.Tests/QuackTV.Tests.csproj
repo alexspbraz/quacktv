@@ -1,12 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OnWindows>$([MSBuild]::IsOSPlatform('Windows'))</OnWindows>
     <TargetFramework>net10.0</TargetFramework>
-    <TargetFramework Condition="$(OnWindows)">net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <UseWPF Condition="$(OnWindows)">true</UseWPF>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -19,22 +16,15 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <!-- UseWPF drops this one from the implicit usings. -->
-    <Using Include="System.IO" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\QuackTV.Core\QuackTV.Core.csproj" />
-    <ProjectReference Include="..\..\src\QuackTV.App\QuackTV.App.csproj" Condition="$(OnWindows)" />
-  </ItemGroup>
-
-  <!-- Elsewhere only the shared core is tested: these need the Windows app. -->
-  <ItemGroup Condition="!$(OnWindows)">
-    <Compile Remove="LibraryViewModelTests.cs;LogoDecodeTests.cs;ProtectedChannelTests.cs;ResumeTests.cs;TimelineViewModelTests.cs;ViewLoadTests.cs" />
+    <ProjectReference Include="..\QuackTV.Core\QuackTV.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\libmpv-2.dll')" />
+    <!-- Linux uses the system's libmpv; on Windows the pinned build is copied beside the tests. -->
+    <Content Include="..\..\windows\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\windows\native\libmpv-2.dll')" />
   </ItemGroup>
 
 </Project>

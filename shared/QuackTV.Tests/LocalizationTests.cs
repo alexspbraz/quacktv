@@ -14,11 +14,14 @@ public partial class LocalizationTests
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "QuackTV.slnx"))) dir = dir.Parent;
-        return Path.Combine(dir!.FullName, "src");
+        return dir!.FullName;
     }
 
-    private static IEnumerable<string> Files(string pattern) => Directory.EnumerateFiles(Source, pattern, SearchOption.AllDirectories)
-        .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"));
+    // The app's own source: the shared code and each desktop interface. Android has its own check.
+    private static IEnumerable<string> Files(string pattern) => new[] { "shared", "windows", "linux" }
+        .Select(folder => Path.Combine(Source, folder)).Where(Directory.Exists)
+        .SelectMany(folder => Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories))
+        .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin" || part.EndsWith(".Tests")));
 
     private static IEnumerable<string> UsedKeys()
     {
@@ -33,7 +36,7 @@ public partial class LocalizationTests
     // The product name, and the one label that is deliberately in two languages.
     private static readonly string[] Untranslated = ["QuackTV", "_Language / Idioma", "Language / Idioma"];
 
-    private static readonly string Languages = Path.Combine(Source, "QuackTV.Core", "Localization", "Languages");
+    private static readonly string Languages = Path.Combine(Source, "shared", "QuackTV.Core", "Localization", "Languages");
 
     public static TheoryData<string> Translations() =>
         [.. Directory.GetFiles(Languages, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!).Where(c => c != "template")];

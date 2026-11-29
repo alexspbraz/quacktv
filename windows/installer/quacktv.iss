@@ -4,7 +4,7 @@
 AppId={{7C1E7C0B-5B0E-4E2D-9C2D-2B8F7A6E51D4}
 AppName=QuackTV
 AppPublisher=alexspbraz
-LicenseFile=..\LICENSE
+LicenseFile=..\..\LICENSE
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\QuackTV
 DefaultGroupName=QuackTV
@@ -14,7 +14,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#Output}
 OutputBaseFilename=QuackTV-{#AppVersion}-setup
-SetupIconFile=..\src\QuackTV.App\Assets\quacktv.ico
+SetupIconFile=..\QuackTV.App\Assets\quacktv.ico
 UninstallDisplayIcon={app}\QuackTV.exe
 Compression=lzma2
 SolidCompression=yes

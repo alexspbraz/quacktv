@@ -5,14 +5,15 @@
 # Run tools\fetch-libmpv.ps1 first.
 param([switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot
+$root = Split-Path $PSScriptRoot   # windows\
+$repo = Split-Path $root
 $dist = Join-Path $root 'dist'
-$project = Join-Path $root 'src\QuackTV.App\QuackTV.App.csproj'
+$project = Join-Path $root 'QuackTV.App\QuackTV.App.csproj'
 if (-not (Test-Path "$root\native\libmpv-2.dll")) { throw 'native\libmpv-2.dll is missing. Run tools\fetch-libmpv.ps1.' }
 $version = ([xml](Get-Content $project)).Project.PropertyGroup.Version | Select-Object -First 1
 
 if (-not $SkipTests) {
-    dotnet test (Join-Path $root 'QuackTV.slnx') -c Release --nologo
+    dotnet test (Join-Path $repo 'QuackTV.slnx') -c Release --nologo
     if ($LASTEXITCODE) { throw 'Tests failed; nothing was published.' }
 }
 
@@ -25,8 +26,8 @@ function New-Build([string]$Name) {
     dotnet publish $project -c Release -r win-x64 --self-contained true -o $folder --nologo `
         -p:PublishReadyToRun=true -p:DebugType=none -p:DebugSymbols=false | Out-Host   # or it becomes part of the return value
     if ($LASTEXITCODE) { throw "Publishing $Name failed." }
-    Copy-Item "$root\README.md", "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.md" $folder
-    Copy-Item "$root\docs", "$root\licenses" $folder -Recurse
+    Copy-Item "$root\README.md", "$repo\LICENSE", "$root\THIRD-PARTY-NOTICES.md" $folder
+    Copy-Item "$root\docs", "$repo\shared\licenses" $folder -Recurse
     return $folder
 }
 

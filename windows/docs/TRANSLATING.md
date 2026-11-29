@@ -1,10 +1,10 @@
 # Translating QuackTV
 
-This page is about the Windows app; Android has [its own](../android/TRANSLATING.md). A language is one file. You don't need to program, or to install anything to write it.
+This page is about the Windows app; Android has [its own](../../android/TRANSLATING.md). A language is one file. You don't need to program, or to install anything to write it.
 
 ## Add a language
 
-1. Open [`src/QuackTV.Core/Localization/Languages`](../src/QuackTV.Core/Localization/Languages).
+1. Open [`shared/QuackTV.Core/Localization/Languages`](../../shared/QuackTV.Core/Localization/Languages).
 2. Copy `template.json` and name the copy with your language code, such as `fr-FR.json`, `de-DE.json`, `es-ES.json` or `pt-BR.json`.
 3. Set `"name"` to the language's own name, such as `"Français (France)"`.
 4. Fill in the empty strings. The left side is the English text; write your translation on the right.

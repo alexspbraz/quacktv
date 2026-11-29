@@ -1,12 +1,12 @@
 # Troubleshooting (Windows)
 
-For the Android app, see [its troubleshooting page](../android/docs/TROUBLESHOOTING.md).
+For the Android app, see [its troubleshooting page](../../android/docs/TROUBLESHOOTING.md).
 
 Look at the log first (**Settings**, then **Open log folder**). **Copy diagnostics** on the same screen collects version and graphics details. Logs shorten addresses to the server name and file type, but read them before you share them.
 
 ## QuackTV does not start
 
-- "Playback engine unavailable": `libmpv-2.dll` is missing from the program folder. Extract the whole zip. From source, run `tools\fetch-libmpv.ps1`.
+- "Playback engine unavailable": `libmpv-2.dll` is missing from the program folder. Extract the whole zip. From source, run `windows\tools\fetch-libmpv.ps1`.
 - Windows warns about an unknown publisher: the program is not code-signed. Compare your download with `SHA256SUMS.txt`.
 
 ## A channel does not play

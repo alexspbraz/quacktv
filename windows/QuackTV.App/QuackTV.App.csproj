@@ -16,11 +16,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\QuackTV.Core\QuackTV.Core.csproj" />
+    <ProjectReference Include="..\..\shared\QuackTV.Core\QuackTV.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\native\libmpv-2.dll')" />
+    <Content Include="..\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\native\libmpv-2.dll')" />
   </ItemGroup>
 
   <ItemGroup>

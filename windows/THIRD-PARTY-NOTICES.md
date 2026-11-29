@@ -1,10 +1,10 @@
 # Third-party components (Windows)
 
-The Android app has [its own list](android/THIRD-PARTY-NOTICES.md).
+The Android app has [its own list](../android/THIRD-PARTY-NOTICES.md).
 
 | Component | License | Source |
 |---|---|---|
-| libmpv (`libmpv-2.dll`, LGPL build, pinned in `tools/fetch-libmpv.ps1`) | LGPL-2.1-or-later | https://github.com/mpv-player/mpv, build: https://github.com/zhongfly/mpv-winbuild |
+| libmpv (`libmpv-2.dll`, LGPL build, pinned in `windows/tools/fetch-libmpv.ps1`) | LGPL-2.1-or-later | https://github.com/mpv-player/mpv, build: https://github.com/zhongfly/mpv-winbuild |
 | FFmpeg (statically linked into libmpv) | LGPL-3.0 | https://ffmpeg.org |
 | .NET 10 runtime and WPF | MIT | https://github.com/dotnet |
 | Microsoft.Data.Sqlite, System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet |
@@ -13,7 +13,7 @@ The Android app has [its own list](android/THIRD-PARTY-NOTICES.md).
 
 QuackTV loads `libmpv-2.dll` at run time, so you can replace it with any compatible build.
 
-The license texts for libmpv and FFmpeg are in `licenses/`. This project's `libmpv-2026-11-28` release keeps a copy of the
+The license texts for libmpv and FFmpeg are in `shared/licenses/` (`licenses/` in the downloads). This project's `libmpv-2026-11-28` release keeps a copy of the
 exact binary, with the mpv (`1eab28e7b5`) and FFmpeg (`67240ca40`) source it was built from. The build scripts, and the
 sources of the other libraries linked into it, are at https://github.com/zhongfly/mpv-winbuild (release `2026-11-28-1eab28e7b5`).
 

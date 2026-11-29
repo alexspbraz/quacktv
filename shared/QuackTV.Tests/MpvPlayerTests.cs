@@ -11,7 +11,7 @@ public class MpvPlayerTests
     public async Task Plays_a_file_and_reports_events_and_properties()
     {
         var wav = Path.Combine(Path.GetTempPath(), $"quacktv-{Guid.NewGuid():N}.wav");
-        WriteSilence(wav, seconds: 1);
+        TestAudio.WriteSilence(wav, seconds: 1);
         try
         {
             var loaded = NewSignal<bool>();
@@ -58,15 +58,5 @@ public class MpvPlayerTests
 
     // Without this the test would resume (and dispose the player) on the mpv event thread, which deadlocks.
     private static TaskCompletionSource<T> NewSignal<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    internal static void WriteSilence(string path, int seconds)
-    {
-        const int rate = 8000;
-        using var w = new BinaryWriter(File.Create(path));
-        var bytes = rate * seconds * 2;
-        w.Write("RIFF"u8); w.Write(36 + bytes); w.Write("WAVEfmt "u8);
-        w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
-        w.Write("data"u8); w.Write(bytes); w.Write(new byte[bytes]);
-    }
 }
 

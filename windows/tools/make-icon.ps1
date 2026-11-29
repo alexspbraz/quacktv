@@ -1,4 +1,4 @@
-# Draws the application icon (a duck on a little TV) into src\QuackTV.App\Assets\quacktv.ico.
+# Draws the application icon (a duck on a little TV) into windows\QuackTV.App\Assets\quacktv.ico.
 # Needs only Windows PowerShell or pwsh; run again after changing the drawing.
 # -Preview <file.png> also saves the icon at several sizes on dark and light backgrounds.
 param([string]$Preview)
@@ -90,7 +90,7 @@ $images = foreach ($size in $sizes) {
     , $stream.ToArray()
 }
 
-$out = Join-Path $PSScriptRoot '..\src\QuackTV.App\Assets\quacktv.ico'
+$out = Join-Path $PSScriptRoot '..\QuackTV.App\Assets\quacktv.ico'
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
 $ico = New-Object IO.MemoryStream
 $writer = New-Object IO.BinaryWriter $ico

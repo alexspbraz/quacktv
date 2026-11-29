@@ -28,7 +28,7 @@ public class MpvPlaylistSafetyTests
     private static async Task<bool> Loads(string name, string entry)
     {
         var wav = Path.Combine(Path.GetTempPath(), $"quacktv-{Guid.NewGuid():N}.wav");
-        MpvPlayerTests.WriteSilence(wav, seconds: 1);
+        TestAudio.WriteSilence(wav, seconds: 1);
         using var server = new TcpListener(IPAddress.Loopback, 0);
         server.Start();
         var origin = $"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}";

@@ -53,7 +53,7 @@ public sealed class ResumeTests : IDisposable
     public void A_recording_can_be_sought_and_resumes_where_it_was_left()
     {
         var wav = Path.Combine(_dir, "film.wav");
-        MpvPlayerTests.WriteSilence(wav, seconds: 300);
+        TestAudio.WriteSilence(wav, seconds: 300);
 
         OnUiThread(async () =>
         {

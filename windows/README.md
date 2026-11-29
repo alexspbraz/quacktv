@@ -1,21 +1,20 @@
 <div align="center">
 
-<img src=".github/images/icon.png" width="128" alt="QuackTV icon: a duck on a little TV">
+<img src="../.github/images/icon.png" width="128" alt="QuackTV icon: a duck on a little TV">
 
-# QuackTV
+# QuackTV for Windows
 
-An IPTV player with a TV guide, for Windows and Android. You bring the playlist.
+An IPTV player for Windows with a TV guide. You bring the playlist.
 
 [![Latest release](https://img.shields.io/github/v/release/alexspbraz/quacktv?label=download&color=2563C9)](https://github.com/alexspbraz/quacktv/releases/latest)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2563C9)
-[![Desktop: MIT license](https://img.shields.io/badge/desktop-MIT-FFD23F)](LICENSE)
-[![Android: GPL-3.0 license](https://img.shields.io/badge/android-GPL--3.0-FFD23F)](android/LICENSE)
+[![Desktop: MIT license](https://img.shields.io/badge/desktop-MIT-FFD23F)](../LICENSE)
 
-<img src=".github/images/main.png" width="900" alt="QuackTV main window with channel groups, a channel list showing programme progress, video and programme details">
+<img src="../.github/images/main.png" width="900" alt="QuackTV main window with channel groups, a channel list showing programme progress, video and programme details">
 
 </div>
 
-QuackTV is free, needs no account and sends no telemetry. The [Android and Android TV app](#android-and-android-tv) is in this repository too. The rest of this page is about Windows, where it is a native app that uses about 85 MB of memory while idle, opens in about a second and copes with playlists of 50,000 channels.
+QuackTV is free, needs no account and sends no telemetry. It is a native app that uses about 85 MB of memory while idle, opens in about a second and copes with playlists of 50,000 channels.
 
 ## What it does
 
@@ -31,7 +30,7 @@ QuackTV is free, needs no account and sends no telemetry. The [Android and Andro
 Playback uses [mpv](https://mpv.io) and FFmpeg. RTP, RTSP and RTMP addresses are accepted, but I haven't tested them.
 
 <div align="center">
-<img src=".github/images/guide.png" width="900" alt="Timeline TV guide showing programmes for several channels">
+<img src="../.github/images/guide.png" width="900" alt="Timeline TV guide showing programmes for several channels">
 
 <sub>Screenshots use made-up channels and programmes.</sub>
 </div>
@@ -135,13 +134,9 @@ Playlists are treated as untrusted. A playlist from the web can only point at ne
 
 More: [configuration](docs/CONFIGURATION.md), [troubleshooting](docs/TROUBLESHOOTING.md), [third-party notices](THIRD-PARTY-NOTICES.md).
 
-## Android and Android TV
-
-A separate app for phones, tablets, Android TV and Google TV lives in [`android/`](android). There is no download for it yet, so you [build it yourself](android/docs/BUILD.md). Its [README](android/README.md) lists what it does, and [compatibility](android/docs/COMPATIBILITY.md) says what has been tested.
-
 ## Translations
 
-Adding a language takes one file and no programming. Windows and Android each have their own file: see [translating the Windows app](docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
+Adding a language takes one file and no programming. See [translating the Windows app](docs/TRANSLATING.md).
 
 ## Build from source
 
@@ -149,15 +144,15 @@ You need Windows 10 or 11 (x64) and the .NET 10 SDK. Visual Studio is not requir
 
 ```powershell
 git clone https://github.com/alexspbraz/quacktv
-cd quacktv
-.\tools\fetch-libmpv.ps1      # once: downloads and checks the playback engine
+cd quacktv                    # run everything from the repository root
+.\windows\tools\fetch-libmpv.ps1      # once: downloads and checks the playback engine
 dotnet test
-dotnet run --project src\QuackTV.App -c Release
-.\build\publish.ps1           # portable zip, and the installer if Inno Setup 6 is installed
+dotnet run --project windows\QuackTV.App -c Release
+.\windows\build\publish.ps1           # portable zip, and the installer if Inno Setup 6 is installed
 ```
 
-`.\tools\test-streams.ps1` serves local test streams (needs ffmpeg and Python), and `python tools\gen-testdata.py` writes test playlists, including one with 50,000 channels. `QuackTV.exe <address>` opens a file, playlist or stream on start.
+`.\windows\tools\test-streams.ps1` serves local test streams (needs ffmpeg and Python), and `python windows\tools\gen-testdata.py` writes test playlists, including one with 50,000 channels. `QuackTV.exe <address>` opens a file, playlist or stream on start.
 
 ## License
 
-The Windows app is under the [MIT License](LICENSE). The Android app in `android/` is under [GPL-3.0](android/LICENSE), because the FFmpeg decoders it uses are GPL. The playback engine (libmpv with FFmpeg) is LGPL and ships as a separate `libmpv-2.dll` that you can replace. See [third-party notices](THIRD-PARTY-NOTICES.md).
+QuackTV for Windows is under the [MIT License](../LICENSE). The playback engine (libmpv with FFmpeg) is LGPL and ships as a separate `libmpv-2.dll` that you can replace. See [third-party notices](THIRD-PARTY-NOTICES.md).

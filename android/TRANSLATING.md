@@ -1,6 +1,6 @@
 # Add a language
 
-This page is about the Android app; Windows has [its own](../docs/TRANSLATING.md). You need one file and no programming.
+This page is about the Android app; Windows has [its own](../windows/docs/TRANSLATING.md). You need one file and no programming.
 
 1. Copy [`docs/translation-template.json`](docs/translation-template.json) to
    `android/app/src/main/assets/lang/<code>.json`. The code is the usual language tag: `es-ES`, `fr-FR`, `de-DE`, `pt-BR`,

@@ -484,4 +484,4 @@ $RECYCLE.BIN/
 native/
 dist/
 
-tools/testdata/
+**/tools/testdata/

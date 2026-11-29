@@ -1,9 +1,10 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/QuackTV.App/QuackTV.App.csproj" />
-    <Project Path="src/QuackTV.Core/QuackTV.Core.csproj" />
+  <Folder Name="/shared/">
+    <Project Path="shared/QuackTV.Core/QuackTV.Core.csproj" />
+    <Project Path="shared/QuackTV.Tests/QuackTV.Tests.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/QuackTV.Tests/QuackTV.Tests.csproj" />
+  <Folder Name="/windows/">
+    <Project Path="windows/QuackTV.App/QuackTV.App.csproj" />
+    <Project Path="windows/QuackTV.Windows.Tests/QuackTV.Windows.Tests.csproj" />
   </Folder>
 </Solution>
