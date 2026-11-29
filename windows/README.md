@@ -42,6 +42,10 @@ Playback uses [mpv](https://mpv.io) and FFmpeg. RTP, RTSP and RTMP addresses are
 
 Video is decoded on the graphics card through Direct3D 11, which NVIDIA, AMD and Intel drivers provide. With more than one card, Settings, **Graphics card**, picks which. This was tried on an NVIDIA GeForce RTX 4060 Ti and on AMD Radeon integrated graphics; Intel graphics have not been tried.
 
+## Which Windows
+
+Windows 10 or 11, 64-bit (Intel or AMD processors). It has been tried on Windows 11; Windows 10 has not been tried. It does not run on Windows 7, 8.1 or any 32-bit Windows.
+
 ## Install
 
 Download one of these from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). Both include everything they need.

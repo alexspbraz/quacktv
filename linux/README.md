@@ -4,6 +4,14 @@ An IPTV player with a TV guide. You bring the playlist; it comes with no channel
 
 It does what the Windows app does: programme reminders (shown only while QuackTV is running), playlists (M3U or an Xtream Codes login), films as a poster grid or a list, series by show and season (Backspace goes back), categories, favourites, the TV guide with a timeline (XMLTV, plain, `.gz` or `.xz`, up to five guides per playlist), a settings window, a mini player and backup. The [feature table](../docs/FEATURES.md) compares the three apps.
 
+## Which Linux
+
+- A 64-bit Intel or AMD PC. There is no 32-bit or ARM version.
+- glibc 2.34 or newer and `libmpv.so.2` (mpv 0.35 or newer).
+- X11, or Wayland with XWayland.
+
+It has played video on Ubuntu 26.04 and 24.04, Debian 13 and 12, Fedora 44 and Arch Linux. Ubuntu 22.04 and older, and Debian 11 and older, do not work.
+
 ## Install
 
 Download `QuackTV-<version>-linux-x64.tar.gz` (64-bit PCs) from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). .NET is inside it; the video engine, libmpv, comes from your distribution. .NET also uses the ICU and OpenSSL libraries, which desktop distributions already have.
@@ -41,7 +49,7 @@ The app has been seen decoding with NVDEC (`nvdec-copy`) on an NVIDIA card under
 
 ## What has been tried
 
-The package was installed and played a test video on Ubuntu 26.04 and 24.04, Debian 13, Fedora 44 and Arch Linux, all running under WSL on a virtual display.
+The package was installed and played a test video on Ubuntu 26.04 and 24.04, Debian 13 and 12, Fedora 44 and Arch Linux, all running under WSL on a virtual display.
 
 On Ubuntu under the same conditions, these were also tried: adding, renaming and removing playlists; categories and the category editor; search, favourites and logos; the guide, the timeline and guide matching; seeking, picture shape, fullscreen and the mini player; the settings window; English and Portuguese.
 

@@ -22,6 +22,16 @@ QuackTV is free, needs no account and sends no telemetry. It comes with no chann
 | Android, Android TV and Google TV | [`android/`](android/README.md) | new, download from [Releases](https://github.com/alexspbraz/quacktv/releases/latest) |
 | Linux (Ubuntu, Debian, Fedora, Arch) | [`linux/`](linux/README.md) | new, download from [Releases](https://github.com/alexspbraz/quacktv/releases/latest), [install notes](linux/README.md#install) |
 
+## Where it runs
+
+| | Needs | Tried on | Doesn't run on |
+|---|---|---|---|
+| Windows | Windows 10 or 11, 64-bit (Intel or AMD) | Windows 11 | Windows 7 and 8.1, 32-bit Windows |
+| Linux | 64-bit Intel or AMD, glibc 2.34 or newer, `libmpv.so.2` (mpv 0.35 or newer), X11 or XWayland | Ubuntu 26.04 and 24.04, Debian 13 and 12, Fedora 44, Arch, all under WSL | Ubuntu 22.04 and older, Debian 11 and older, 32-bit and ARM Linux |
+| Android | Android 7.0 or newer; ARM or x86, 32-bit or 64-bit. Picture-in-picture needs 8.0 | emulators with 7.0, 8.0, 9 (TV) and 16; a tablet with 14 and a phone with 15, on earlier builds | Android 6 and older |
+
+There is no version for macOS or iOS. "Tried on" lists where it has been run; other versions that meet the needs should work.
+
 The Windows and Linux apps share their core code, which lives in [`shared/`](shared). The [feature table](docs/FEATURES.md) shows what each app has.
 
 ## Translations
