@@ -97,7 +97,7 @@ class M3uParser(private val source: UrlSource, private val baseAddress: String? 
                 pending = Pending()
                 if (entry != null) yield(entry)
             } else if (line.startsWith("#EXT-X-TARGETDURATION") || line.startsWith("#EXT-X-STREAM-INF")) {
-                throw PlaylistException("This is a single stream, not a channel list. Play its address instead.")
+                throw PlaylistException("This is a single stream, not a channel list.")
             } else if (line.startsWith("#EXTM3U", true)) {
                 val header = Pending()
                 parseAttributes("0 " + line.substring(7), header)

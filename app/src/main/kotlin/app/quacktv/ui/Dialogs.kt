@@ -338,7 +338,7 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                     Line(
                         "${g.grp} (${g.count})",
                         if (g.kind == groups.first().kind && g.grp == groups.first().grp) Modifier.focusRequester(first) else Modifier,
-                        value = if (g.hidden) tr("Hidden") else tr("Shown"),
+                        value = if (g.hidden) tr("Not shown") else tr("Shown"),
                     ) { vm.setGroupHidden(g.grp, !g.hidden) }
                 }
             }

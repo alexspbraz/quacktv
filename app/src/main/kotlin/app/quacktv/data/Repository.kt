@@ -395,7 +395,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
             }
         } catch (e: IOException) {
             // The library's message would contain the address.
-            throw PlaylistException(tr("Could not download: check the address and your connection."))
+            throw PlaylistException(tr("Could not download. Check the address and your connection."))
         }
     }
 

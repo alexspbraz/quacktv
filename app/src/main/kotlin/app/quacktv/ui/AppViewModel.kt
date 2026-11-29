@@ -280,7 +280,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 status.value = if (e is app.quacktv.core.PlaylistException || e is app.quacktv.core.GuideException) {
                     tr(e.message.orEmpty())
                 } else {
-                    tr("That did not work. See the log in Settings.")
+                    tr("That did not work. You can export the log in Settings.")
                 }
             } finally {
                 busy.value = false
