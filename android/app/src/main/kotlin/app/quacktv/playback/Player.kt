@@ -206,7 +206,11 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         ).setEnableDecoderFallback(true)
 
         val min = settings.bufferSeconds.coerceIn(2, 120) * 1000
-        val load = DefaultLoadControl.Builder().setBufferDurationsMs(min, maxOf(min * 2, 20_000), 1000, 2000).build()
+        val load = DefaultLoadControl.Builder().setBufferDurationsMs(min, maxOf(min * 2, 20_000), 1000, 2000)
+            // On a low-memory device the default (about 140 MB) can exhaust the app, so keep to a quarter.
+            // Others keep the default.
+            .apply { Runtime.getRuntime().maxMemory().let { if (it < 256L * 1024 * 1024) setTargetBufferBytes((it / 4).toInt()) } }
+            .build()
         val player = ExoPlayer.Builder(context, renderers).setLoadControl(load).build()
         player.setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true,

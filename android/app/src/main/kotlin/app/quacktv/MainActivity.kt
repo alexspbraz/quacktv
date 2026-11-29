@@ -25,6 +25,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.OptIn
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
         getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
-    private val canPip by lazy { packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
+    private val canPip by lazy { Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
 
     private val pipReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -136,6 +137,7 @@ class MainActivity : ComponentActivity() {
         updatePip()
     }
 
+    @RequiresApi(26)
     private fun pipParams(): PictureInPictureParams {
         fun action(step: Int, icon: Int, title: String) = RemoteAction(
             Icon.createWithResource(this, icon), title, title,
@@ -159,7 +161,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updatePip() {
-        if (canPip) runCatching { setPictureInPictureParams(pipParams()) }
+        if (Build.VERSION.SDK_INT >= 26 && canPip) runCatching { setPictureInPictureParams(pipParams()) }
     }
 
     // A stream or video handed over by another app. Network addresses only: never a file or content of this device.
@@ -176,7 +178,7 @@ class MainActivity : ComponentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // Android 12 and later enter by themselves (see setAutoEnterEnabled).
-        if (canPip && Build.VERSION.SDK_INT < 31 && videoVisible && vm.player.value.playing) {
+        if (Build.VERSION.SDK_INT in 26..30 && canPip && videoVisible && vm.player.value.playing) {
             runCatching { enterPictureInPictureMode(pipParams()) }
         }
     }

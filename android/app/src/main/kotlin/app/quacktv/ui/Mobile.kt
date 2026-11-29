@@ -240,8 +240,16 @@ private fun Live(vm: AppViewModel, fullscreen: () -> Unit) {
         // Split screen and very small phones: leave the channel list room to be used.
         val height = LocalConfiguration.current.screenHeightDp
         Column(Modifier.fillMaxSize()) {
-            picture(Modifier.fillMaxWidth().then(if (height < 600) Modifier.height((height / 3).dp) else Modifier.aspectRatio(16f / 9f)))
-            if (height >= 600) NowPlaying(vm)
+            if (height >= 600) {
+                picture(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                NowPlaying(vm)
+            } else {
+                // Same controls, drawn over the picture so they take no room from the list.
+                Box(Modifier.fillMaxWidth().height((height / 3).dp)) {
+                    picture(Modifier.fillMaxSize())
+                    Column(Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.6f))) { NowPlaying(vm, compact = true) }
+                }
+            }
             Channels(vm, Modifier.weight(1f)) { vm.play(it) }
         }
     }
@@ -259,7 +267,7 @@ private fun rememberNowNext(vm: AppViewModel): Pair<ChannelRow?, List<Airing>> {
 }
 
 @Composable
-private fun NowPlaying(vm: AppViewModel) {
+private fun NowPlaying(vm: AppViewModel, compact: Boolean = false) {
     val state by vm.player.collectAsStateWithLifecycle()
     val (_, airings) = rememberNowNext(vm)
     val channel = state.channel ?: return
@@ -270,8 +278,8 @@ private fun NowPlaying(vm: AppViewModel) {
     SeekBar(vm, Modifier.padding(horizontal = 12.dp), touch = true)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            airings.forEachIndexed { i, a ->
+            if (!compact || airings.isEmpty()) Text(channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            airings.take(if (compact) 1 else airings.size).forEachIndexed { i, a ->
                 TextButton({ details = a }) { Text("${timeText(a.start)} ${a.title}".let { if (i == 0) it else tr("Next %s", it) }, maxLines = 1) }
             }
         }

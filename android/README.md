@@ -7,6 +7,8 @@ The [Windows](../windows/README.md) and [Linux](../linux/README.md) apps are in 
 
 ## Download
 
+QuackTV needs Android 7.0 or newer, which includes Android TV 7 and later. Picture-in-picture needs Android 8.
+
 Get the APK from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). The `universal` one works on any device; the others are smaller and each fits one processor type.
 
 ## Features

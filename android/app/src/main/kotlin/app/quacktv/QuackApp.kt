@@ -27,6 +27,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -58,7 +63,12 @@ class FileLog(directory: File) {
 
 /** The composition root: a handful of long-lived objects, wired by hand. */
 @UnstableApi
-class QuackApp : Application() {
+class QuackApp : Application(), SingletonImageLoader.Factory {
+    // Channel logos are small; Coil's default may take up to 250 MB of a small TV box.
+    override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
+        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("image_cache").toOkioPath()).maxSizeBytes(50L * 1024 * 1024).build() }
+        .build()
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val log by lazy { FileLog(filesDir) }
     val http by lazy {
@@ -85,6 +95,8 @@ class QuackApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // A download cut off by the system killing the app would otherwise stay forever. Nothing is downloading yet.
+        cacheDir.listFiles { file -> file.name.startsWith("fetch") && file.name.endsWith(".tmp") }?.forEach { it.delete() }
         Language.load(this)
         redirectMediaLogs(log::write)
         scope.launch {

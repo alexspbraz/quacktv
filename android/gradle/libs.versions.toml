@@ -19,6 +19,7 @@ coil = "3.6.3"
 coroutines = "1.11.0"
 
 [libraries]
+desugar = { module = "com.android.tools:desugar_jdk_libs", version = "2.1.5" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 splash = { module = "androidx.core:core-splashscreen", version.ref = "splash" }

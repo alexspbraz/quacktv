@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "app.quacktv"
-        minSdk = 26
+        minSdk = 24 // the oldest the current Compose libraries allow
         targetSdk = 36
         versionCode = commits.get()
         versionName = "1.0.0"
@@ -46,13 +46,15 @@ android {
             // AGP cannot build an app bundle with splits on (issuetracker 402800800); the bundle splits by itself.
             isEnable = gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
             isUniversalApk = true
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time on Android 7.
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures { compose = true; buildConfig = true }
     // Media3 marks most of its player API "unstable"; using it is deliberate and the version is pinned.
@@ -62,6 +64,7 @@ android {
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar)
     implementation(project(":core"))
     implementation(libs.coroutines.android)
     implementation(libs.core.ktx)

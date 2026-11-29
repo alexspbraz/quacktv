@@ -91,6 +91,24 @@ graphics memory, so a real device will show more). APK per CPU type: 15–20 MB;
 The signed 1.0.0 release APK was also run on the phone emulator: playlist and guide import, live HLS, HEVC with
 5.1 AC3 audio opened from another app, settings, diagnostics and backup export.
 
+## Older Android (emulators with 1 GB of memory, release build)
+
+| System | Result |
+|---|---|
+| Android 7.0 phone | installs and starts; playlist and guide import; plain http and https streams play, including a Let's Encrypt server |
+| Android 8.0 phone | https stream plays; picture-in-picture floats over the home screen |
+| Android 9 TV | starts; remote interface works; public https streams play |
+
+On the Android 7.0 phone, about 100 channel switches and 24 close-and-reopen cycles took the app from 74 MB to between
+86 and 88 MB, where it stayed. With the test playlist and guide it used 1.1 MB of storage.
+
+Android 6 and older can't run it: the current Compose libraries start at Android 7.0.
+
+## Picture-in-picture and split screen (Android 16 phone emulator)
+
+Picture-in-picture floats over other apps and returns to the screen you left. In split screen the video keeps playing
+and the controls are drawn over it, so the channel list stays usable.
+
 ## Real public data
 
 A public playlist of about 950 channels imported with its guide; 111 channels matched. An `.xz` guide link is not
