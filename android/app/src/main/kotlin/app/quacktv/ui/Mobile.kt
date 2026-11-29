@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -246,13 +247,15 @@ private fun Live(vm: AppViewModel, fullscreen: () -> Unit) {
     val browse by vm.browse.collectAsStateWithLifecycle()
     val player by vm.player.collectAsStateWithLifecycle()
     val films = browse.kind == Kind.VOD
+    // Movable: when the picture appears the list moves in the layout but keeps its place.
+    val list = remember { movableContentOf<Modifier> { modifier -> Channels(vm, modifier) { vm.play(it) } } }
     // Choosing a channel here keeps the list on screen.
     if (films && player.channel == null) {
         // Nothing plays: the posters get the whole screen.
-        Channels(vm, Modifier.fillMaxSize()) { vm.play(it) }
+        list(Modifier.fillMaxSize())
     } else if (landscape) {
         Row(Modifier.fillMaxSize()) {
-            Channels(vm, Modifier.width(340.dp).fillMaxHeight()) { vm.play(it) }
+            list(Modifier.width(340.dp).fillMaxHeight())
             Column(Modifier.weight(1f)) {
                 picture(Modifier.fillMaxWidth().aspectRatio(16f / 9f, matchHeightConstraintsFirst = false))
                 NowPlaying(vm)
@@ -273,7 +276,7 @@ private fun Live(vm: AppViewModel, fullscreen: () -> Unit) {
                     Column(Modifier.align(Alignment.BottomCenter).background(Color.Black.copy(alpha = 0.6f))) { NowPlaying(vm, compact = true) }
                 }
             }
-            Channels(vm, Modifier.weight(1f)) { vm.play(it) }
+            list(Modifier.weight(1f))
         }
     }
 }
