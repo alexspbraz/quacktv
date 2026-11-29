@@ -12,3 +12,8 @@
 `libmpv-2.dll` is dynamically loaded and can be replaced by any compatible build.
 The build's maintainer does not guarantee that every LGPL-incompatible component is disabled;
 verify before redistributing outside personal or open-source use.
+
+The license texts for libmpv and FFmpeg are in `licenses/`. The library is built from
+mpv commit `1eab28e7b5`; its build scripts and the exact source revisions of everything linked
+into it are published at https://github.com/zhongfly/mpv-winbuild (release `2026-11-28-1eab28e7b5`).
+The self-contained download also includes the .NET runtime (MIT).

@@ -2,9 +2,17 @@
 
 Lightweight Windows IPTV player (C# / .NET 10 / WPF, playback by libmpv). Plays only streams and files you provide.
 
-**Status: in development.** Playback, playlists and the programme guide work. The release build and installer are not done yet.
+## Install
 
-## Build and run
+Download one of these from a release build (`build\publish.ps1` makes them in `dist\`):
+
+- `QuackTV-x.y.z-win-x64.zip`: extract and run `QuackTV.exe`. Needs the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
+- `QuackTV-x.y.z-win-x64-standalone.zip`: the same with .NET included.
+- `QuackTV-x.y.z-setup.exe`: per-user installer (needs the runtime).
+
+More: [configuration](docs/CONFIGURATION.md), [troubleshooting](docs/TROUBLESHOOTING.md), [third-party notices](THIRD-PARTY-NOTICES.md).
+
+## Build from source
 
 Needs Windows 10/11 x64 and the .NET 10 SDK. No Visual Studio.
 
@@ -12,6 +20,7 @@ Needs Windows 10/11 x64 and the .NET 10 SDK. No Visual Studio.
 .\tools\fetch-libmpv.ps1                      # once: downloads and verifies libmpv-2.dll into native\
 dotnet test                                   # run after fetch-libmpv
 dotnet run --project src\QuackTV.App -c Release
+.\build\publish.ps1                           # release zips (and installer if Inno Setup 6 is installed)
 ```
 
 An optional argument opens a file, playlist or stream address on start: `QuackTV.exe udp://127.0.0.1:12345`.

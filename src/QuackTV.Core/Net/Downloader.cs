@@ -15,7 +15,7 @@ public static class Downloader
         {
             Timeout = TimeSpan.FromSeconds(30), // until the response headers; the body has its own limit
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("QuackTV/0.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("QuackTV/1.0");
         return client;
     }
 

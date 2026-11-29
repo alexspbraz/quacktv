@@ -37,6 +37,7 @@ public partial class App : Application
             var library = new Library(Path.Combine(data, "quacktv.db"));
             var http = Downloader.CreateHttpClient();
             var temp = Path.Combine(data, "temp");
+            RemoveLeftovers(temp);
             var logos = new LogoCache(http, Path.Combine(data, "logos"));
             Logo.Cache = settings.ShowLogos ? logos : null;
             MainWindow = new MainWindow(library, new PlaylistService(library, http, temp), new EpgService(library, http, temp),
@@ -49,6 +50,22 @@ public partial class App : Application
             MessageBox.Show($"QuackTV could not start: {ex.Message}", "QuackTV", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    // A crash during a download leaves the file behind, and a playlist file holds the account password.
+    // Only old ones: a second running copy may be downloading right now.
+    private static void RemoveLeftovers(string temp)
+    {
+        if (!Directory.Exists(temp)) return;
+        foreach (var file in Directory.GetFiles(temp, "*.download"))
+            try
+            {
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromMinutes(10)) File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn($"could not remove a temporary file: {ex.Message}");
+            }
     }
 
     public static string Version => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?";
