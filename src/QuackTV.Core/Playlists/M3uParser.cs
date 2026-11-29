@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -58,7 +59,7 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
         {
             var line = raw.Trim();
             if (line.Length == 0) continue;
-            if (first && line[0] == '<') throw new InvalidDataException("This is a web page, not a playlist.");
+            if (first && line[0] == '<') throw new InvalidDataException(L.T("This is a web page, not a playlist."));
             first = false;
 
             if (line[0] != '#')
@@ -69,7 +70,7 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
             }
             else if (line.StartsWith("#EXT-X-TARGETDURATION", StringComparison.Ordinal) ||
                      line.StartsWith("#EXT-X-STREAM-INF", StringComparison.Ordinal))
-                throw new InvalidDataException("This is a single stream, not a channel list. Play its address instead.");
+                throw new InvalidDataException(L.T("This is a single stream, not a channel list. Play its address instead."));
             else if (StartsWith(line, "#EXTM3U", out var header))
             {
                 var attributes = new Pending();

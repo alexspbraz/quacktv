@@ -1,4 +1,5 @@
 <UserControl x:Class="QuackTV.App.Views.ControlBar"
+        xmlns:l="clr-namespace:QuackTV.App.Localization"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource PanelBrush}"
@@ -11,11 +12,11 @@
         <DockPanel x:Name="SeekRow" DockPanel.Dock="Top" Margin="6,0,6,6" Visibility="{Binding CanSeek, Mode=OneWay, Converter={StaticResource Visible}}">
             <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
             <Slider Maximum="{Binding Duration, Mode=OneWay}" Value="{Binding Position}" IsMoveToPointEnabled="True"
-                    SmallChange="10" LargeChange="60" VerticalAlignment="Center" AutomationProperties.Name="Position"
+                    SmallChange="10" LargeChange="60" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Position'}"
                     Thumb.DragStarted="OnScrubStart" Thumb.DragCompleted="OnScrubEnd" />
         </DockPanel>
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-            <Button Command="{Binding PlayPause}" ToolTip="Play / pause (Space)" AutomationProperties.Name="Play or pause">
+            <Button Command="{Binding PlayPause}" ToolTip="{l:T 'Play / pause (Space)'}" AutomationProperties.Name="{l:T 'Play or pause'}">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
                         <Setter Property="Content" Value="&#xE768;" />
@@ -27,8 +28,8 @@
                     </Style>
                 </Button.Style>
             </Button>
-            <Button Style="{StaticResource IconButton}" Content="&#xE71A;" Command="{Binding Stop}" ToolTip="Stop (S)" AutomationProperties.Name="Stop" />
-            <Button Command="{Binding Mute}" ToolTip="Mute (M)" AutomationProperties.Name="Mute">
+            <Button Style="{StaticResource IconButton}" Content="&#xE71A;" Command="{Binding Stop}" ToolTip="{l:T 'Stop (S)'}" AutomationProperties.Name="{l:T 'Stop'}" />
+            <Button Command="{Binding Mute}" ToolTip="{l:T 'Mute (M)'}" AutomationProperties.Name="{l:T 'Mute'}">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
                         <Setter Property="Content" Value="&#xE767;" />
@@ -41,12 +42,12 @@
                 </Button.Style>
             </Button>
             <Slider x:Name="VolumeSlider" Width="110" Maximum="100" VerticalAlignment="Center" Margin="4,0,12,0"
-                    Value="{Binding Volume}" AutomationProperties.Name="Volume" />
+                    Value="{Binding Volume}" AutomationProperties.Name="{l:T 'Volume'}" />
         </StackPanel>
-        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE740;" Command="{Binding Fullscreen}" ToolTip="Fullscreen (F)" AutomationProperties.Name="Fullscreen" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A0;" Command="{Binding MiniPlayer}" ToolTip="Mini player (Ctrl+M)" AutomationProperties.Name="Mini player" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE9E9;" Click="OnOptions" ToolTip="Audio, subtitles and picture" AutomationProperties.Name="Playback options" />
-        <Button x:Name="OpenButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8E5;" Command="{Binding Open}" ToolTip="Open file (Ctrl+O)" AutomationProperties.Name="Open file" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE740;" Command="{Binding Fullscreen}" ToolTip="{l:T 'Fullscreen (F)'}" AutomationProperties.Name="{l:T 'Fullscreen'}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A0;" Command="{Binding MiniPlayer}" ToolTip="{l:T 'Mini player (Ctrl+M)'}" AutomationProperties.Name="{l:T 'Mini player'}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE9E9;" Click="OnOptions" ToolTip="{l:T 'Audio, subtitles and picture'}" AutomationProperties.Name="{l:T 'Playback options'}" />
+        <Button x:Name="OpenButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8E5;" Command="{Binding Open}" ToolTip="{l:T 'Open file (Ctrl+O)'}" AutomationProperties.Name="{l:T 'Open file'}" />
         <TextBlock x:Name="DecoderText" DockPanel.Dock="Right" Text="{Binding Decoder}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="12,0" />
         <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
             <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />

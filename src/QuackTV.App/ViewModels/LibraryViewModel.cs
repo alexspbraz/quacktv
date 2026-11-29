@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
@@ -174,21 +175,21 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (Playlists.FirstOrDefault(p => p.Id == id) is not { } playlist) return;
         if (EpgService.Source(playlist) is null)
         {
-            if (force) Message = "No guide address. Edit the playlist to add one.";
+            if (force) Message = L.T("No guide address. Edit the playlist to add one.");
             return;
         }
         if (!_updatingGuide.Add(id)) return;
-        if (force) Message = "Updating the guide\u2026";
+        if (force) Message = L.T("Updating the guide…");
         string outcome;
         try
         {
             var result = await _epg.RefreshAsync(id, force);
             Log.Info($"guide {id}: {(result.NotModified ? "not modified" : $"{result.Programmes} programmes, {result.Matched} matched")}");
-            outcome = result.NotModified ? "The guide is up to date." : $"Guide updated: {result.Matched:N0} channels have programmes.";
+            outcome = result.NotModified ? L.T("The guide is up to date.") : L.F("Guide updated: {0:N0} channels have programmes.", result.Matched);
         }
         catch (Exception ex) // the UI boundary: the stored guide stays
         {
-            outcome = $"Guide: {ex.Message}";
+            outcome = L.F("Guide: {0}", ex.Message);
             Log.Warn($"guide {id} failed: {ex.Message}");
         }
         finally
@@ -221,7 +222,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         var wanted = select ?? _selectedPlaylist?.Id;
         _selectedPlaylist = Playlists.FirstOrDefault(p => p.Id == wanted) ?? Playlists.FirstOrDefault();
         Notify(nameof(SelectedPlaylist));
-        if (Playlists.Count == 0) Message = "Add a playlist to get started.";
+        if (Playlists.Count == 0) Message = L.T("Add a playlist to get started.");
     }
 
     private async Task ShowPlaylistAsync()
@@ -257,10 +258,10 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
         var items = new List<FilterItem>
         {
-            new("All channels", ChannelFilter.All),
-            new("Favourites", ChannelFilter.Favourites),
-            new("Recently watched", ChannelFilter.Recent),
-            new("Hidden", ChannelFilter.Hidden),
+            new(L.T("All channels"), ChannelFilter.All),
+            new(L.T("Favourites"), ChannelFilter.Favourites),
+            new(L.T("Recently watched"), ChannelFilter.Recent),
+            new(L.T("Hidden"), ChannelFilter.Hidden),
         };
         items.AddRange(groups.Where(g => !g.Hidden)
             .Select(g => new FilterItem(g.Name, ChannelFilter.InGroup(g.Name), g.Count.ToString("N0"))));
@@ -283,9 +284,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (playlist is not null && !_refreshing.ContainsKey(playlist.Id))
             Message = rows.Count switch
             {
-                0 => "No channels here.",
-                1 => "1 channel",
-                _ => $"{rows.Count:N0} channels",
+                0 => L.T("No channels here."),
+                1 => L.T("1 channel"),
+                _ => L.F("{0:N0} channels", rows.Count),
             };
         await ShowGuideAsync();
     }
@@ -346,7 +347,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (row is not null) Play(row);
         else
         {
-            Message = $"No channel {typed}.";
+            Message = L.F("No channel {0}.", typed);
             Announce?.Invoke(Message); // replaces "Channel 98…" on the control bar
         }
     }
@@ -403,7 +404,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            Message = $"Could not save: {ex.Message}";
+            Message = L.F("Could not save: {0}", ex.Message);
         }
     }
 
@@ -454,13 +455,13 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (_refreshing.ContainsKey(id) || Playlists.FirstOrDefault(p => p.Id == id) is not { } playlist) return;
         using var cancel = new CancellationTokenSource();
         _refreshing[id] = cancel;
-        Message = $"Loading {playlist.Name}…";
+        Message = L.F("Loading {0}…", playlist.Name);
         string? outcome = null;
         try
         {
             var result = await _service.RefreshAsync(id, cancel.Token);
             Log.Info($"playlist {id}: {result.Channels} channels, {result.Rejected} rejected");
-            if (result.Rejected > 0) outcome = $"{result.Channels:N0} channels, {result.Rejected:N0} unsafe addresses skipped";
+            if (result.Rejected > 0) outcome = L.F("{0:N0} channels, {1:N0} unsafe addresses skipped", result.Channels, result.Rejected);
         }
         catch (OperationCanceledException)
         {

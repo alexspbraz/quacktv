@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Text.Json;
 
 namespace QuackTV.Core.Playback;
@@ -18,7 +19,7 @@ public sealed record MediaTrack(string Type, int Id, string Label, bool Selected
                 var type = Text(t, "type");
                 if (type is not ("audio" or "sub") || !t.TryGetProperty("id", out var id)) continue;
                 var (title, language) = (Text(t, "title"), Text(t, "lang"));
-                var label = title is null ? language ?? $"Track {id.GetInt32()}" : language is null ? title : $"{title} ({language})";
+                var label = title is null ? language ?? L.F("Track {0}", id.GetInt32()) : language is null ? title : $"{title} ({language})";
                 result.Add(new MediaTrack(type, id.GetInt32(), label, t.TryGetProperty("selected", out var s) && s.GetBoolean()));
             }
             return result;

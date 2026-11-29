@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using QuackTV.Core.Net;
 using QuackTV.Core.Storage;
 
@@ -27,12 +28,12 @@ public sealed class PlaylistService(Library library, HttpClient http, string tem
     public async Task<ImportResult> RefreshAsync(long playlistId, CancellationToken cancel = default)
     {
         var playlist = library.Playlists().FirstOrDefault(p => p.Id == playlistId)
-            ?? throw new InvalidOperationException("That playlist no longer exists.");
+            ?? throw new InvalidOperationException(L.T("That playlist no longer exists."));
 
         if (!IsRemote(playlist.Source))
         {
             if (!Path.IsPathFullyQualified(playlist.Source) || !File.Exists(playlist.Source))
-                throw new FileNotFoundException("The playlist file was not found.");
+                throw new FileNotFoundException(L.T("The playlist file was not found."));
             return await Task.Run(() => Import(playlistId, playlist.Source, UrlSource.LocalPlaylist, new Uri(playlist.Source), cancel), cancel);
         }
 

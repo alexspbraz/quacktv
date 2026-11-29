@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using QuackTV.App.ViewModels;
@@ -8,7 +9,10 @@ namespace QuackTV.App.Views;
 /// <summary>Shows, hides, renames and moves the playlist's categories. Every change is saved at once.</summary>
 public partial class CategoryDialog : Window
 {
-    public sealed record Item(string Name, int Count, bool Shown, string Kind);
+    public sealed record Item(string Name, int Count, bool Shown, string Kind)
+    {
+        public string ShowLabel => L.F("Show {0}", Name);
+    }
 
     private readonly LibraryViewModel _model;
 
@@ -26,7 +30,7 @@ public partial class CategoryDialog : Window
         var selected = Categories.SelectedItems.Cast<Item>().Select(i => i.Name).ToHashSet();
         var items = _model.AllGroups()
             .Where(g => g.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase))
-            .Select(g => new Item(g.Name, g.Count, !g.Hidden, g.Kind switch { ChannelKind.Vod => "VOD", ChannelKind.Radio => "Radio", _ => "Live TV" }))
+            .Select(g => new Item(g.Name, g.Count, !g.Hidden, g.Kind switch { ChannelKind.Vod => L.T("VOD"), ChannelKind.Radio => L.T("Radio"), _ => L.T("Live TV") }))
             .ToList();
         Categories.ItemsSource = items;
         foreach (var item in items.Where(i => selected.Contains(i.Name))) Categories.SelectedItems.Add(item);
@@ -67,7 +71,7 @@ public partial class CategoryDialog : Window
     private async void OnRename(object sender, RoutedEventArgs e)
     {
         if (Selected is not [var name]) return; // renaming is one at a time
-        var prompt = new NamePrompt("Rename category", $"New name for \"{name}\"", name, []) { Owner = this };
+        var prompt = new NamePrompt(L.T("Rename category"), L.F("New name for \"{0}\"", name), name, []) { Owner = this };
         if (prompt.ShowDialog() != true) return;
         await _model.RenameGroupAsync(name, prompt.Value);
         Reload();
@@ -75,7 +79,7 @@ public partial class CategoryDialog : Window
 
     private async void OnReset(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Undo every rename and move for this playlist?", "Undo all changes",
+        if (MessageBox.Show(this, L.T("Undo every rename and move for this playlist?"), L.T("Undo all changes"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await _model.ResetCategoriesAsync();
         Reload();

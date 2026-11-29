@@ -12,6 +12,8 @@ public sealed class AppSettings
     public int BufferSeconds { get; set; }
     public bool AlwaysOnTop { get; set; }
 
+    /// <summary>"en", "pt-PT" or "System" (Windows' display language); applied at start.</summary>
+    public string Language { get; set; } = "System";
     /// <summary>"Dark", "Light" or "System"; applied at start.</summary>
     public string Theme { get; set; } = "Dark";
     /// <summary>mpv's hwdec value.</summary>

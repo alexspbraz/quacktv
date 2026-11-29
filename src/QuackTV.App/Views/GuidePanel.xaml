@@ -1,5 +1,6 @@
 <!-- What is on the selected channel now and next, with the description of the highlighted programme. -->
 <UserControl x:Class="QuackTV.App.Views.GuidePanel"
+        xmlns:l="clr-namespace:QuackTV.App.Localization"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:QuackTV.App.Views"
@@ -17,7 +18,7 @@
 
         <ListBox x:Name="Programmes" ItemsSource="{Binding Upcoming}" SelectedItem="{Binding SelectedProgramme}"
                  ItemContainerStyle="{StaticResource CompactItem}" HorizontalContentAlignment="Stretch"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Programmes">
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Programmes'}">
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <DockPanel>
@@ -48,7 +49,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <TextBlock x:Name="Empty" Grid.ColumnSpan="2" Text="No programme information for this channel."
+        <TextBlock x:Name="Empty" Grid.ColumnSpan="2" Text="{l:T 'No programme information for this channel.'}"
                    Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">

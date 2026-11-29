@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -36,9 +37,9 @@ public sealed class TimelineViewModel : INotifyPropertyChanged
         var today = _clock().LocalDateTime.Date;
         Days = Enumerable.Range(-1, 9).Select(offset => new GuideDay(offset switch
         {
-            -1 => "Yesterday",
-            0 => "Today",
-            1 => "Tomorrow",
+            -1 => L.T("Yesterday"),
+            0 => L.T("Today"),
+            1 => L.T("Tomorrow"),
             _ => today.AddDays(offset).ToString("dddd d MMM", CultureInfo.CurrentCulture),
         }, today.AddDays(offset))).ToList();
         _searchDelay.Tick += async (_, _) => await RunSearchAsync();

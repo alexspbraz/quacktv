@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -25,12 +26,13 @@ public partial class SettingsWindow : Window
         HistoryButton.IsEnabled = library is not null;
 
         HwdecBox.SelectedValue = settings.Hwdec;
-        Fill(AdapterBox, "Chosen by Windows", GraphicsCards().Select(n => KeyValuePair.Create(n, n)), settings.Adapter);
-        Fill(AudioBox, "Windows default", AudioDevices(), settings.AudioDevice);
+        Fill(AdapterBox, L.T("Chosen by Windows"), GraphicsCards().Select(n => KeyValuePair.Create(n, n)), settings.Adapter);
+        Fill(AudioBox, L.T("Windows default"), AudioDevices(), settings.AudioDevice);
         BufferBox.SelectedValue = settings.BufferSeconds.ToString();
         AudioLanguageBox.Text = settings.AudioLanguage;
         SubtitleLanguageBox.Text = settings.SubtitleLanguage;
         SubtitlesOffBox.IsChecked = settings.SubtitlesOff;
+        LanguageBox.SelectedValue = settings.Language;
         ThemeBox.SelectedValue = settings.Theme;
         LogosBox.IsChecked = settings.ShowLogos;
         PlayLastBox.IsChecked = settings.PlayLastOnStart;
@@ -42,7 +44,7 @@ public partial class SettingsWindow : Window
     {
         var items = choices.Prepend(KeyValuePair.Create(automatic, "")).ToList();
         // A device that is unplugged today stays selectable, so saving does not silently forget it.
-        if (items.All(i => i.Value != current)) items.Add(KeyValuePair.Create($"{current} (not found)", current));
+        if (items.All(i => i.Value != current)) items.Add(KeyValuePair.Create(L.F("{0} (not found)", current), current));
         box.ItemsSource = items;
         box.SelectedValue = current;
     }
@@ -56,6 +58,7 @@ public partial class SettingsWindow : Window
         _settings.AudioLanguage = Languages(AudioLanguageBox.Text);
         _settings.SubtitleLanguage = Languages(SubtitleLanguageBox.Text);
         _settings.SubtitlesOff = SubtitlesOffBox.IsChecked == true;
+        _settings.Language = LanguageBox.SelectedValue as string ?? "System";
         _settings.Theme = ThemeBox.SelectedValue as string ?? "Dark";
         _settings.ShowLogos = LogosBox.IsChecked == true;
         _settings.PlayLastOnStart = PlayLastBox.IsChecked == true;
@@ -87,11 +90,11 @@ public partial class SettingsWindow : Window
         try
         {
             Clipboard.SetText(Redactor.Redact(text));
-            Result.Text = "Copied.";
+            Result.Text = L.T("Copied.");
         }
         catch (COMException)
         {
-            Result.Text = "The clipboard is in use by another program. Try again.";
+            Result.Text = L.T("The clipboard is in use by another program. Try again.");
         }
     }
 
@@ -109,15 +112,15 @@ public partial class SettingsWindow : Window
                 {
                     // in use right now; it stays
                 }
-        Result.Text = $"Removed {removed} cached logos.";
+        Result.Text = L.F("Removed {0} cached logos.", removed);
     }
 
     private async void OnClearHistory(object sender, RoutedEventArgs e)
     {
-        if (_library is null || MessageBox.Show(this, "Forget which channels were watched?", "Clear watch history",
+        if (_library is null || MessageBox.Show(this, L.T("Forget which channels were watched?"), L.T("Clear watch history"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await _library.ForgetHistoryAsync();
-        Result.Text = "Watch history cleared.";
+        Result.Text = L.T("Watch history cleared.");
     }
 
     // A throwaway engine with no window, only to ask which outputs exist.

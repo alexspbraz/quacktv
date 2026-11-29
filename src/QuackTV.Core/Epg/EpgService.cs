@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using QuackTV.Core.Net;
 using QuackTV.Core.Storage;
 
@@ -22,12 +23,12 @@ public sealed class EpgService(Library library, HttpClient http, string tempDire
     public async Task<EpgResult> RefreshAsync(long playlistId, bool force = false, CancellationToken cancel = default)
     {
         var playlist = library.Playlists().FirstOrDefault(p => p.Id == playlistId)
-            ?? throw new InvalidOperationException("That playlist no longer exists.");
-        var source = Source(playlist) ?? throw new InvalidOperationException("This playlist has no guide address.");
+            ?? throw new InvalidOperationException(L.T("That playlist no longer exists."));
+        var source = Source(playlist) ?? throw new InvalidOperationException(L.T("This playlist has no guide address."));
 
         if (!Downloader.IsRemote(source))
         {
-            if (!Path.IsPathFullyQualified(source) || !File.Exists(source)) throw new FileNotFoundException("The guide file was not found.");
+            if (!Path.IsPathFullyQualified(source) || !File.Exists(source)) throw new FileNotFoundException(L.T("The guide file was not found."));
             return await Task.Run(() => Import(playlistId, source, null, null, cancel), cancel);
         }
 

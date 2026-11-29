@@ -21,9 +21,21 @@ SolidCompression=yes
 WizardStyle=modern
 ChangesAssociations=yes
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
+
+[CustomMessages]
+english.DesktopIcon=Create a desktop shortcut
+portuguese.DesktopIcon=Criar um atalho no ambiente de trabalho
+english.Associate=Offer QuackTV when opening .m3u playlists
+portuguese.Associate=Sugerir o QuackTV para abrir listas .m3u
+english.StartNow=Start QuackTV
+portuguese.StartNow=Iniciar o QuackTV
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "associate"; Description: "Offer QuackTV when opening .m3u playlists"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
+Name: "associate"; Description: "{cm:Associate}"; Flags: unchecked
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -39,6 +51,6 @@ Root: HKCU; Subkey: "Software\Classes\QuackTV.m3u\shell\open\command"; ValueType
 Root: HKCU; Subkey: "Software\Classes\.m3u\OpenWithProgids"; ValueType: string; ValueName: "QuackTV.m3u"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associate
 
 [Run]
-Filename: "{app}\QuackTV.exe"; Description: "Start QuackTV"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\QuackTV.exe"; Description: "{cm:StartNow}"; Flags: nowait postinstall skipifsilent
 
 ; Settings and the library live in %LOCALAPPDATA%\QuackTV and are deliberately kept on uninstall.

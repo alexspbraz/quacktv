@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
@@ -29,7 +30,7 @@ public static class XmltvReader
         using var xml = XmlReader.Create(new LimitedStream(Decompress(input), maxBytes), settings);
         xml.MoveToContent();
         if (xml.NodeType != XmlNodeType.Element || xml.LocalName != "tv")
-            throw new InvalidDataException("This is not an XMLTV guide.");
+            throw new InvalidDataException(L.T("This is not an XMLTV guide."));
         xml.Read();
 
         while (!xml.EOF)
@@ -119,7 +120,7 @@ public static class XmltvReader
         input.Position -= read;
         if (read >= 2 && magic[0] == 0x1F && magic[1] == 0x8B) return new GZipStream(input, CompressionMode.Decompress);
         if (read >= 6 && magic.SequenceEqual(new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00 }))
-            throw new InvalidDataException("XZ compressed guides are not supported. Use a .gz or plain XML address.");
+            throw new InvalidDataException(L.T("XZ compressed guides are not supported. Use a .gz or plain XML address."));
         return input;
     }
 
@@ -131,7 +132,7 @@ public static class XmltvReader
         public override int Read(byte[] buffer, int offset, int count)
         {
             var read = inner.Read(buffer, offset, count);
-            if ((_total += read) > limit) throw new InvalidDataException("The guide is too large.");
+            if ((_total += read) > limit) throw new InvalidDataException(L.T("The guide is too large."));
             return read;
         }
 

@@ -1,4 +1,5 @@
 <UserControl x:Class="QuackTV.App.Views.LibraryPanel"
+        xmlns:l="clr-namespace:QuackTV.App.Localization"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:QuackTV.App.Controls"
@@ -15,26 +16,26 @@
 
         <DockPanel Margin="8,8,4,8">
             <ComboBox x:Name="PlaylistBox" DockPanel.Dock="Top" ItemsSource="{Binding Playlists}"
-                      SelectedItem="{Binding SelectedPlaylist}" DisplayMemberPath="Name" AutomationProperties.Name="Playlist" />
+                      SelectedItem="{Binding SelectedPlaylist}" DisplayMemberPath="Name" AutomationProperties.Name="{l:T 'Playlist'}" />
             <WrapPanel DockPanel.Dock="Top" Margin="0,4">
-                <Button Style="{StaticResource IconButton}" Content="&#xE710;" Click="OnAdd" ToolTip="Add playlist" AutomationProperties.Name="Add playlist" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE70F;" Click="OnEdit" ToolTip="Edit playlist" AutomationProperties.Name="Edit playlist" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Click="OnRefresh" ToolTip="Refresh playlist" AutomationProperties.Name="Refresh playlist" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemove" ToolTip="Remove playlist" AutomationProperties.Name="Remove playlist" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE787;" Click="OnUpdateGuide" ToolTip="Update programme guide" AutomationProperties.Name="Update guide" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="TV guide (Ctrl+G)" AutomationProperties.Name="TV guide" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE115;" Click="OnSettings" ToolTip="Settings (Ctrl+,)" AutomationProperties.Name="Settings" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE710;" Click="OnAdd" ToolTip="{l:T 'Add playlist'}" AutomationProperties.Name="{l:T 'Add playlist'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE70F;" Click="OnEdit" ToolTip="{l:T 'Edit playlist'}" AutomationProperties.Name="{l:T 'Edit playlist'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Click="OnRefresh" ToolTip="{l:T 'Refresh playlist'}" AutomationProperties.Name="{l:T 'Refresh playlist'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemove" ToolTip="{l:T 'Remove playlist'}" AutomationProperties.Name="{l:T 'Remove playlist'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE787;" Click="OnUpdateGuide" ToolTip="{l:T 'Update programme guide'}" AutomationProperties.Name="{l:T 'Update guide'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="{l:T 'TV guide (Ctrl+G)'}" AutomationProperties.Name="{l:T 'TV guide'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE115;" Click="OnSettings" ToolTip="{l:T 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:T 'Settings'}" />
             </WrapPanel>
             <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,6">
-                <RadioButton x:Name="LiveTab" Content="Live TV" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="Live TV" />
-                <RadioButton x:Name="VodTab" Content="VOD" Style="{StaticResource SectionTab}" Checked="OnSection" Visibility="{Binding HasVod, Converter={StaticResource Visible}}" AutomationProperties.Name="VOD" />
-                <RadioButton x:Name="RadioTab" Content="Radio" Style="{StaticResource SectionTab}" Checked="OnSection" Visibility="{Binding HasRadio, Converter={StaticResource Visible}}" ToolTip="Radio and music" AutomationProperties.Name="Radio and music" />
-                <RadioButton x:Name="AllTab" Content="All" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="Everything" />
+                <RadioButton x:Name="LiveTab" Content="{l:T 'Live TV'}" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="{l:T 'Live TV'}" />
+                <RadioButton x:Name="VodTab" Content="{l:T 'VOD'}" Style="{StaticResource SectionTab}" Checked="OnSection" Visibility="{Binding HasVod, Converter={StaticResource Visible}}" AutomationProperties.Name="{l:T 'VOD'}" />
+                <RadioButton x:Name="RadioTab" Content="{l:T 'Radio'}" Style="{StaticResource SectionTab}" Checked="OnSection" Visibility="{Binding HasRadio, Converter={StaticResource Visible}}" ToolTip="{l:T 'Radio and music'}" AutomationProperties.Name="{l:T 'Radio and music'}" />
+                <RadioButton x:Name="AllTab" Content="{l:T 'All'}" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="{l:T 'Everything'}" />
             </UniformGrid>
-            <Button DockPanel.Dock="Bottom" Content="Edit categories…" Click="OnEditCategories" HorizontalAlignment="Stretch" Margin="0,6,0,0" ToolTip="Show, hide, rename or move categories" />
+            <Button DockPanel.Dock="Bottom" Content="{l:T 'Edit categories…'}" Click="OnEditCategories" HorizontalAlignment="Stretch" Margin="0,6,0,0" ToolTip="{l:T 'Show, hide, rename or move categories'}" />
             <ListBox x:Name="FilterList" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ContextMenuOpening="OnFilterMenu" ItemContainerStyle="{StaticResource CompactItem}" AutomationProperties.Name="Channel groups">
+                     ContextMenuOpening="OnFilterMenu" ItemContainerStyle="{StaticResource CompactItem}" AutomationProperties.Name="{l:T 'Channel groups'}">
                 <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -50,8 +51,8 @@
         <DockPanel Grid.Column="1" Margin="4,8,8,8">
             <Grid DockPanel.Dock="Top">
                 <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="Search channels" ToolTip="Search channels (Ctrl+F)" />
-                <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=SearchBox}" Text="Search channels" />
+                         AutomationProperties.Name="{l:T 'Search channels'}" ToolTip="{l:T 'Search channels (Ctrl+F)'}" />
+                <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=SearchBox}" Text="{l:T 'Search channels'}" />
             </Grid>
             <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource MutedTextBrush}"
                        TextWrapping="Wrap" Margin="4,6,4,0" />
@@ -59,14 +60,14 @@
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ItemContainerStyle="{StaticResource CompactItem}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                      MouseDoubleClick="OnChannelDoubleClick" ContextMenuOpening="OnChannelMenu" SelectionChanged="OnChannelSelected"
-                     AutomationProperties.Name="Channels">
+                     AutomationProperties.Name="{l:T 'Channels'}">
                 <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel Height="40">
                             <Image DockPanel.Dock="Left" Width="36" Height="28" Margin="0,0,8,0" Stretch="Uniform" controls:Logo.Url="{Binding Logo}" />
                             <TextBlock DockPanel.Dock="Right" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="Protected (DRM): cannot be played">
+                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="{l:T 'Protected (DRM): cannot be played'}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Visibility" Value="Collapsed" />
@@ -96,7 +97,7 @@
                                 <StackPanel x:Name="NowRow">
                                     <TextBlock Text="{Binding Now.Title}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                                     <!-- Fluent's ProgressBar will not draw this thin. -->
-                                    <Grid Height="2" Margin="0,2,0,0" AutomationProperties.Name="Programme progress">
+                                    <Grid Height="2" Margin="0,2,0,0" AutomationProperties.Name="{l:T 'Programme progress'}">
                                         <Rectangle Fill="{DynamicResource HoverBrush}" />
                                         <Rectangle Fill="{DynamicResource AccentBrush}">
                                             <Rectangle.RenderTransform>

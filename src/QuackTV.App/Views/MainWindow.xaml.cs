@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -76,7 +77,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"Could not save the settings: {ex.Message}", "QuackTV");
+            MessageBox.Show(this, L.F("Could not save the settings: {0}", ex.Message), "QuackTV");
         }
     }
 
@@ -261,8 +262,8 @@ public partial class MainWindow : Window
             _library.Zap(e.Key == Key.Down ? 1 : -1);
         else if (e.Key is Key.PageUp or Key.PageDown && e.OriginalSource is not (ListBoxItem or ListBox))
             _library.Zap(e.Key == Key.PageDown ? 1 : -1);
-        else if (e.Key is >= Key.D0 and <= Key.D9) _player.Announce($"Channel {_library.TypeDigit(e.Key - Key.D0)}\u2026");
-        else if (e.Key is >= Key.NumPad0 and <= Key.NumPad9) _player.Announce($"Channel {_library.TypeDigit(e.Key - Key.NumPad0)}\u2026");
+        else if (e.Key is >= Key.D0 and <= Key.D9) _player.Announce(L.F("Channel {0}…", _library.TypeDigit(e.Key - Key.D0)));
+        else if (e.Key is >= Key.NumPad0 and <= Key.NumPad9) _player.Announce(L.F("Channel {0}…", _library.TypeDigit(e.Key - Key.NumPad0)));
         else if (e.Key is Key.Add or Key.OemPlus) _player.Volume += 5;
         else if (e.Key is Key.Subtract or Key.OemMinus) _player.Volume -= 5;
         else return;

@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -174,7 +175,7 @@ public sealed class Library
         Command(db, "PRAGMA journal_mode=WAL").ExecuteNonQuery(); // not allowed inside a transaction
         using var transaction = db.BeginTransaction(); // a half-applied upgrade must not stay behind
         var version = (long)Command(db, "PRAGMA user_version").ExecuteScalar()!;
-        if (version > SchemaVersion) throw new InvalidOperationException("The library was created by a newer version of QuackTV.");
+        if (version > SchemaVersion) throw new InvalidOperationException(L.T("The library was created by a newer version of QuackTV."));
         Command(db, Schema).ExecuteNonQuery();
         // Later changes to existing tables go here as "if (version < n) ..." before the version is written.
         if (version < 2) Command(db, GuideSchema).ExecuteNonQuery();
@@ -235,7 +236,7 @@ public sealed class Library
             insert.ExecuteNonQuery();
             count++;
         }
-        if (count == 0) throw new InvalidDataException("No playable channels were found.");
+        if (count == 0) throw new InvalidDataException(L.T("No playable channels were found."));
         ApplyEdits(db, playlistId);
 
         var epg = epgUrl(); // read after enumeration: the parser learns it from the header line
@@ -371,7 +372,7 @@ public sealed class Library
                 count++;
             }
         }
-        if (count == 0) throw new InvalidDataException("The guide has no programmes for the coming days.");
+        if (count == 0) throw new InvalidDataException(L.T("The guide has no programmes for the coming days."));
 
         // No stop time: it lasts until the next programme starts, or an hour.
         Command(db, """

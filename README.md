@@ -58,6 +58,8 @@ Get the latest files from **[Releases](https://github.com/alexspbraz/quacktv/rel
 
 ## Get started in a minute
 
+**Em português:** abra **Definições** (a roda dentada), escolha **Português (Portugal)** em *Language / Idioma* e volte a abrir o QuackTV.
+
 1. Click **+** and paste your M3U playlist address, or choose a file.
 2. For a TV guide, paste its XMLTV address into **Programme guide**. Leave it empty to use the one your playlist advertises.
 3. Double-click a channel. That's it.
@@ -73,7 +75,7 @@ Right-click a channel to favourite, hide or move it, or to correct its guide mat
 | **Playlists** | several at once, Live TV, VOD and radio apart, editable categories, search, favourites, recently watched, hide what you don't want, automatic refresh |
 | **Guide** | automatic channel matching, manual correction, timeline, search, local time zone, automatic updates |
 | **Playback** | seek bar and resume for films and episodes, audio tracks, subtitles (also from a file), picture shape, hardware decoding, automatic reconnect, network buffer |
-| **Window** | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
+| **Window** | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes, English and Portuguese (Portugal) |
 
 <details>
 <summary><b>Keyboard and mouse</b></summary>

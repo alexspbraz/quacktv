@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
@@ -11,7 +12,7 @@ public partial class PlaylistDialog : Window
     public PlaylistDialog(Playlist? existing)
     {
         InitializeComponent();
-        Title = existing is null ? "Add playlist" : "Edit playlist";
+        Title = existing is null ? L.T("Add playlist") : L.T("Edit playlist");
         NameBox.Text = existing?.Name ?? "";
         SourceBox.Text = existing?.Source ?? "";
         RefreshBox.SelectedValue = (existing?.RefreshHours ?? 0).ToString();
@@ -28,13 +29,13 @@ public partial class PlaylistDialog : Window
 
     private void OnBrowse(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Playlists|*.m3u;*.m3u8|All files|*.*" };
+        var dialog = new OpenFileDialog { Filter = $"{L.T("Playlists")}|*.m3u;*.m3u8|{L.T("All files")}|*.*" };
         if (dialog.ShowDialog(this) == true) SourceBox.Text = dialog.FileName;
     }
 
     private void OnBrowseGuide(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "XMLTV guides|*.xml;*.gz|All files|*.*" };
+        var dialog = new OpenFileDialog { Filter = $"{L.T("XMLTV guides")}|*.xml;*.gz|{L.T("All files")}|*.*" };
         if (dialog.ShowDialog(this) == true) EpgBox.Text = dialog.FileName;
     }
 
@@ -46,7 +47,7 @@ public partial class PlaylistDialog : Window
             : Path.IsPathFullyQualified(Source) && File.Exists(Source);
         if (!valid)
         {
-            Error.Text = "Enter an http or https address, or choose an existing file.";
+            Error.Text = L.T("Enter an http or https address, or choose an existing file.");
             return;
         }
         EpgAddress = EpgBox.Text.Trim().Trim('"');
@@ -54,7 +55,7 @@ public partial class PlaylistDialog : Window
                 ? Uri.TryCreate(EpgAddress, UriKind.Absolute, out _)
                 : Path.IsPathFullyQualified(EpgAddress) && File.Exists(EpgAddress)))
         {
-            Error.Text = "The guide must be an http or https address, or an existing file.";
+            Error.Text = L.T("The guide must be an http or https address, or an existing file.");
             return;
         }
         EpgHours = int.Parse((string?)EpgHoursBox.SelectedValue ?? "12");

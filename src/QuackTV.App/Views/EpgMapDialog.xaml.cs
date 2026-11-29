@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using QuackTV.Core.Storage;
@@ -12,7 +13,7 @@ public partial class EpgMapDialog : Window
     {
         InitializeComponent();
         _all = guide;
-        Heading.Text = guide.Count > 0 ? $"Guide for {channelName}" : "No guide has been loaded for this playlist yet.";
+        Heading.Text = guide.Count > 0 ? L.F("Guide for {0}", channelName) : L.T("No guide has been loaded for this playlist yet.");
         Channels.ItemsSource = guide;
         Loaded += (_, _) => SearchBox.Focus();
     }

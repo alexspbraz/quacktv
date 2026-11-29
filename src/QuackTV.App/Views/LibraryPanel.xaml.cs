@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,7 +25,7 @@ public partial class LibraryPanel : UserControl
         };
     }
 
-    private static readonly (string, ChannelKind)[] Kinds = [("Live TV", ChannelKind.Live), ("VOD", ChannelKind.Vod), ("Radio", ChannelKind.Radio)];
+    private static (string, ChannelKind)[] Kinds => [(L.T("Live TV"), ChannelKind.Live), (L.T("VOD"), ChannelKind.Vod), (L.T("Radio"), ChannelKind.Radio)];
 
     private void ShowSection(Section section) =>
         (section switch { Section.Live => LiveTab, Section.Vod => VodTab, Section.Radio => RadioTab, _ => AllTab }).IsChecked = true;
@@ -43,13 +44,13 @@ public partial class LibraryPanel : UserControl
 
     private void Rename(string group)
     {
-        var prompt = new NamePrompt("Rename category", $"New name for \"{group}\"", group, []) { Owner = Window.GetWindow(this) };
+        var prompt = new NamePrompt(L.T("Rename category"), L.F("New name for \"{0}\"", group), group, []) { Owner = Window.GetWindow(this) };
         if (prompt.ShowDialog() == true) _ = Model.RenameGroupAsync(group, prompt.Value);
     }
 
     private void MoveToCategory(ChannelRow row)
     {
-        var prompt = new NamePrompt("Move to category", $"Category for \"{row.Name}\" (choose one or type a new name)", row.Group,
+        var prompt = new NamePrompt(L.T("Move to category"), L.F("Category for \"{0}\" (choose one or type a new name)", row.Name), row.Group,
             Model.AllGroups().Select(g => g.Name)) { Owner = Window.GetWindow(this) };
         if (prompt.ShowDialog() == true) _ = Model.MoveChannelAsync(row, prompt.Value);
     }
@@ -96,17 +97,17 @@ public partial class LibraryPanel : UserControl
             e.Handled = true;
             return;
         }
-        menu.Items.Add(Item("Play", () => Model.Play(row)));
-        menu.Items.Add(Item(row.Favourite ? "Remove from favourites" : "Add to favourites", () => _ = Model.ToggleFavouriteAsync(row)));
-        menu.Items.Add(Item(row.Hidden ? "Unhide channel" : "Hide channel", () => _ = Model.ToggleHiddenAsync(row)));
+        menu.Items.Add(Item(L.T("Play"), () => Model.Play(row)));
+        menu.Items.Add(Item(row.Favourite ? L.T("Remove from favourites") : L.T("Add to favourites"), () => _ = Model.ToggleFavouriteAsync(row)));
+        menu.Items.Add(Item(row.Hidden ? L.T("Unhide channel") : L.T("Hide channel"), () => _ = Model.ToggleHiddenAsync(row)));
         if (row.Group.Length > 0 && Model.IsGroupHidden(row.Group))
-            menu.Items.Add(Item($"Unhide group \"{row.Group}\"", () => _ = Model.SetGroupHiddenAsync(row.Group, false)));
-        menu.Items.Add(Item("Choose guide channel\u2026", () => ChooseGuideChannel(row)));
+            menu.Items.Add(Item(L.F("Unhide group \"{0}\"", row.Group), () => _ = Model.SetGroupHiddenAsync(row.Group, false)));
+        menu.Items.Add(Item(L.T("Choose guide channel…"), () => ChooseGuideChannel(row)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Move to category\u2026", () => MoveToCategory(row)));
+        menu.Items.Add(Item(L.T("Move to category…"), () => MoveToCategory(row)));
         foreach (var (label, kind) in Kinds)
-            if (kind != row.Kind) menu.Items.Add(Item($"Move to {label}", () => _ = Model.SetChannelKindAsync(row, kind)));
-        menu.Items.Add(Item("Undo changes to this channel", () => _ = Model.ResetChannelAsync(row)));
+            if (kind != row.Kind) menu.Items.Add(Item(L.F("Move to {0}", label), () => _ = Model.SetChannelKindAsync(row, kind)));
+        menu.Items.Add(Item(L.T("Undo changes to this channel"), () => _ = Model.ResetChannelAsync(row)));
     }
 
     private void OnFilterMenu(object sender, ContextMenuEventArgs e)
@@ -118,10 +119,10 @@ public partial class LibraryPanel : UserControl
             e.Handled = true;
             return;
         }
-        menu.Items.Add(Item($"Hide category \"{group}\"", () => _ = Model.SetGroupHiddenAsync(group, true)));
-        menu.Items.Add(Item("Rename\u2026", () => Rename(group)));
+        menu.Items.Add(Item(L.F("Hide category \"{0}\"", group), () => _ = Model.SetGroupHiddenAsync(group, true)));
+        menu.Items.Add(Item(L.T("Rename…"), () => Rename(group)));
         foreach (var (label, kind) in Kinds)
-            if ((int)Model.Section - 1 != (int)kind) menu.Items.Add(Item($"Move to {label}", () => _ = Model.SetGroupsKindAsync([group], kind)));
+            if ((int)Model.Section - 1 != (int)kind) menu.Items.Add(Item(L.F("Move to {0}", label), () => _ = Model.SetGroupsKindAsync([group], kind)));
     }
 
     private void ChooseGuideChannel(ChannelRow row)
@@ -204,7 +205,7 @@ public partial class LibraryPanel : UserControl
     {
         if (Model.SelectedPlaylist is not { } playlist) return;
         var answer = MessageBox.Show(Window.GetWindow(this)!,
-            $"Remove \"{playlist.Name}\" with its favourites and history?", "Remove playlist",
+            L.F("Remove \"{0}\" with its favourites and history?", playlist.Name), L.T("Remove playlist"),
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes) await Model.RemoveAsync(playlist);
     }

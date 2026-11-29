@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -41,41 +42,41 @@ public partial class ControlBar : UserControl
         var menu = new ContextMenu();
         var tracks = player.Tracks;
 
-        var audio = Section(menu, "Audio track");
+        var audio = Section(menu, L.T("Audio track"));
         foreach (var t in tracks.Where(t => t.Type == "audio"))
             Choice(audio, t.Label, t.Selected, () => player.SelectTrack("audio", t.Id));
         audio.IsEnabled = audio.Items.Count > 0;
 
-        var subtitles = Section(menu, "Subtitles");
-        Choice(subtitles, "Off", !tracks.Any(t => t.Type == "sub" && t.Selected), () => player.SelectTrack("sub", null));
+        var subtitles = Section(menu, L.T("Subtitles"));
+        Choice(subtitles, L.T("Off"), !tracks.Any(t => t.Type == "sub" && t.Selected), () => player.SelectTrack("sub", null));
         foreach (var t in tracks.Where(t => t.Type == "sub"))
             Choice(subtitles, t.Label, t.Selected, () => player.SelectTrack("sub", t.Id));
         subtitles.Items.Add(new Separator());
-        Choice(subtitles, "Load from file…", false, player.LoadSubtitle);
+        Choice(subtitles, L.T("Load from file…"), false, player.LoadSubtitle);
 
-        var picture = Section(menu, "Picture");
+        var picture = Section(menu, L.T("Picture"));
         foreach (var (label, aspect) in new[]
                  {
-                     ("Original shape", Aspect.Auto), ("16:9", Aspect.Wide16By9), ("4:3", Aspect.Standard4By3),
-                     ("21:9", Aspect.Cinema21By9), ("Stretch to window", Aspect.Stretch), ("Zoom to fill", Aspect.Fill),
+                     (L.T("Original shape"), Aspect.Auto), ("16:9", Aspect.Wide16By9), ("4:3", Aspect.Standard4By3),
+                     ("21:9", Aspect.Cinema21By9), (L.T("Stretch to window"), Aspect.Stretch), (L.T("Zoom to fill"), Aspect.Fill),
                  })
             Choice(picture, label, player.Aspect == aspect, () => player.Aspect = aspect);
 
         if (player.CanSeek)
         {
-            var again = new MenuItem { Header = "Start from the beginning" };
+            var again = new MenuItem { Header = L.T("Start from the beginning") };
             again.Click += (_, _) => player.StartOver();
             menu.Items.Add(again);
         }
 
-        var speed = Section(menu, "Speed");
+        var speed = Section(menu, L.T("Speed"));
         speed.IsEnabled = player.CanChangeSpeed;
         foreach (var value in new[] { 0.5, 0.75, 1, 1.25, 1.5, 2 })
             Choice(speed, $"{value}×", player.Speed == value, () => player.Speed = value);
 
-        var buffer = Section(menu, "Network buffer");
+        var buffer = Section(menu, L.T("Network buffer"));
         foreach (var seconds in new[] { 0, 2, 5, 10 })
-            Choice(buffer, seconds == 0 ? "Automatic" : $"{seconds} seconds", player.BufferSeconds == seconds, () => player.BufferSeconds = seconds);
+            Choice(buffer, seconds == 0 ? L.T("Automatic") : L.F("{0} seconds", seconds), player.BufferSeconds == seconds, () => player.BufferSeconds = seconds);
 
         return menu;
     }

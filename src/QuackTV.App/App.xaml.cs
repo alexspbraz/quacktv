@@ -1,4 +1,7 @@
+using QuackTV.Core.Localization;
+using System.Globalization;
 using System.IO;
+using System.Windows.Markup;
 using System.Windows;
 using QuackTV.App.Controls;
 using QuackTV.App.Views;
@@ -21,7 +24,7 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             Log.Error($"unexpected: {args.Exception}");
-            MessageBox.Show($"Something went wrong: {args.Exception.Message}", "QuackTV", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(L.F("Something went wrong: {0}", args.Exception.Message), "QuackTV", MessageBoxButton.OK, MessageBoxImage.Warning);
             args.Handled = true;
         };
         try
@@ -33,6 +36,7 @@ public partial class App : Application
             Log.Info($"QuackTV {Version} starting, Windows {Environment.OSVersion.Version}, .NET {Environment.Version}");
             AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Error($"crash: {args.ExceptionObject}");
             var settings = AppSettings.Load(Path.Combine(data, "settings.json"));
+            ApplyLanguage(settings.Language);
             ApplyTheme(settings.Theme);
             var library = new Library(Path.Combine(data, "quacktv.db"));
             var http = Downloader.CreateHttpClient();
@@ -47,7 +51,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error($"startup: {ex}");
-            MessageBox.Show($"QuackTV could not start: {ex.Message}", "QuackTV", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L.F("QuackTV could not start: {0}", ex.Message), "QuackTV", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -69,6 +73,17 @@ public partial class App : Application
     }
 
     public static string Version => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?";
+
+    // Chosen at start only: views read their text once. A chosen language also sets how dates and numbers look.
+    private static void ApplyLanguage(string language)
+    {
+        var chosen = L.Use(language);
+        var culture = language == "System" ? CultureInfo.CurrentCulture : new CultureInfo(chosen == L.English ? "en-GB" : chosen);
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
+        // XAML formats dates in bindings with the element's language, which is not the thread's culture by default.
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
+    }
 
     // Chosen at start only: swapping theme dictionaries under live windows leaves styles half old.
     private void ApplyTheme(string theme)

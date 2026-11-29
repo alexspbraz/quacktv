@@ -1,34 +1,35 @@
 <Window x:Class="QuackTV.App.Views.CategoryDialog"
+        xmlns:l="clr-namespace:QuackTV.App.Localization"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Edit categories" Width="560" Height="640" MinWidth="460" MinHeight="360" ShowInTaskbar="False"
+        Title="{l:T 'Edit categories'}" Width="560" Height="640" MinWidth="460" MinHeight="360" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBrush}">
     <DockPanel Margin="16" TextElement.Foreground="{DynamicResource TextBrush}">
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,8"
-                   Text="Untick a category to hide it. Select several with Ctrl or Shift (Ctrl+A for all) to change them together." />
+                   Text="{l:T 'Untick a category to hide it. Select several with Ctrl or Shift (Ctrl+A for all) to change them together.'}" />
         <Grid DockPanel.Dock="Top">
-            <TextBox x:Name="SearchBox" TextChanged="OnSearch" AutomationProperties.Name="Search categories" />
-            <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=SearchBox}" Text="Search categories" />
+            <TextBox x:Name="SearchBox" TextChanged="OnSearch" AutomationProperties.Name="{l:T 'Search categories'}" />
+            <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=SearchBox}" Text="{l:T 'Search categories'}" />
         </Grid>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
-            <Button Content="_Undo all changes" Click="OnReset" ToolTip="Back to the playlist's own names and sections. Hidden categories stay hidden." />
-            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" IsDefault="True" MinWidth="90" />
+            <Button Content="{l:T '_Undo all changes'}" Click="OnReset" ToolTip="{l:T 'Back to the playlist\'s own names and sections. Hidden categories stay hidden.'}" />
+            <Button DockPanel.Dock="Right" Content="{l:T 'Close'}" IsCancel="True" IsDefault="True" MinWidth="90" />
         </DockPanel>
         <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <Button Content="_Show" Click="OnShow" Margin="0,0,8,6" />
-            <Button Content="_Hide" Click="OnHide" Margin="0,0,8,6" />
-            <Button Content="Re_name…" Click="OnRename" Margin="0,0,8,6" />
-            <Button Content="Move to _VOD" Click="OnVod" Margin="0,0,8,6" />
-            <Button Content="Move to _Live TV" Click="OnLive" Margin="0,0,8,6" />
-            <Button Content="Move to Ra_dio" Click="OnRadio" Margin="0,0,8,6" />
+            <Button Content="{l:T '_Show'}" Click="OnShow" Margin="0,0,8,6" />
+            <Button Content="{l:T '_Hide'}" Click="OnHide" Margin="0,0,8,6" />
+            <Button Content="{l:T 'Re_name…'}" Click="OnRename" Margin="0,0,8,6" />
+            <Button Content="{l:T 'Move to _VOD'}" Click="OnVod" Margin="0,0,8,6" />
+            <Button Content="{l:T 'Move to _Live TV'}" Click="OnLive" Margin="0,0,8,6" />
+            <Button Content="{l:T 'Move to Ra_dio'}" Click="OnRadio" Margin="0,0,8,6" />
         </WrapPanel>
         <ListBox x:Name="Categories" Margin="0,8,0,0" SelectionMode="Extended" ItemContainerStyle="{StaticResource CompactItem}"
-                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Categories">
+                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Categories'}">
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <DockPanel>
                         <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Shown, Mode=OneWay}" Checked="OnTick" Unchecked="OnTick" MinWidth="0"
-                                  AutomationProperties.Name="{Binding Name, StringFormat='Show {0}'}" />
+                                  AutomationProperties.Name="{Binding ShowLabel}" />
                         <TextBlock DockPanel.Dock="Right" Width="64" TextAlignment="Right" Text="{Binding Kind}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Count, StringFormat={}{0:N0}}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0" />
                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

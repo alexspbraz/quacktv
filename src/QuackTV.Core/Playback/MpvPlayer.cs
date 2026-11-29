@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Runtime.InteropServices;
 using System.Text;
 using static QuackTV.Core.Playback.MpvNative;
@@ -38,7 +39,7 @@ public sealed class MpvPlayer : IDisposable
     public MpvPlayer(nint window, IReadOnlyDictionary<string, string>? overrides = null)
     {
         _ctx = mpv_create();
-        if (_ctx == 0) throw new InvalidOperationException("libmpv could not be created.");
+        if (_ctx == 0) throw new InvalidOperationException(L.T("libmpv could not be created."));
 
         foreach (var (name, value) in Options) mpv_set_option_string(_ctx, name, value);
         if (window != 0) mpv_set_option_string(_ctx, "wid", ((long)window).ToString());
@@ -49,7 +50,7 @@ public sealed class MpvPlayer : IDisposable
         if (error < 0)
         {
             mpv_terminate_destroy(_ctx);
-            throw new InvalidOperationException($"libmpv failed to start: {ErrorText(error)}");
+            throw new InvalidOperationException(L.F("libmpv failed to start: {0}", ErrorText(error)));
         }
         foreach (var name in Observed) mpv_observe_property(_ctx, 0, name, FormatString);
         mpv_request_log_messages(_ctx, "warn");

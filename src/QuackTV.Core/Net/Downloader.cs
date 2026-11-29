@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Net;
 
 namespace QuackTV.Core.Net;
@@ -27,7 +28,7 @@ public static class Downloader
     public static async Task<DownloadResult> ToFileAsync(HttpClient http, string address, string file, long maxBytes,
         string? etag = null, DateTimeOffset? modifiedSince = null, CancellationToken cancel = default)
     {
-        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)) throw new InvalidDataException("The address is not valid.");
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)) throw new InvalidDataException(L.T("The address is not valid."));
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         if (etag is not null) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
         request.Headers.IfModifiedSince = modifiedSince;
@@ -40,7 +41,7 @@ public static class Downloader
             var final = response.RequestMessage?.RequestUri ?? uri;
             if (response.StatusCode == HttpStatusCode.NotModified) return new DownloadResult(true, final, etag, modifiedSince);
             if (!response.IsSuccessStatusCode)
-                throw new IOException($"The server answered {(int)response.StatusCode} {response.ReasonPhrase}.");
+                throw new IOException(L.F("The server answered {0} {1}.", (int)response.StatusCode, response.ReasonPhrase));
 
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             await using var body = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
@@ -50,18 +51,18 @@ public static class Downloader
             int read;
             while ((read = await body.ReadAsync(buffer, limit.Token).ConfigureAwait(false)) > 0)
             {
-                if ((total += read) > maxBytes) throw new InvalidDataException("The download is too large.");
+                if ((total += read) > maxBytes) throw new InvalidDataException(L.T("The download is too large."));
                 await output.WriteAsync(buffer.AsMemory(0, read), limit.Token).ConfigureAwait(false);
             }
             return new DownloadResult(false, final, response.Headers.ETag?.ToString(), response.Content.Headers.LastModified);
         }
         catch (HttpRequestException ex)
         {
-            throw new IOException($"Could not reach the server ({ex.HttpRequestError}).");
+            throw new IOException(L.F("Could not reach the server ({0}).", ex.HttpRequestError));
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
-            throw new IOException("The server took too long to respond.");
+            throw new IOException(L.T("The server took too long to respond."));
         }
     }
 }

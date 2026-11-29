@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -28,7 +29,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private MpvPlayer? _player;
     private bool _paused, _muted, _active;
     private double _volume, _speed = 1;
-    private string _status = "Open a file or enter a stream address.", _decoder = "", _address = "", _title = "";
+    private string _status = L.T("Open a file or enter a stream address."), _decoder = "", _address = "", _title = "";
     private (string Url, ChannelEntry? Channel)? _last;
     private string? _trackJson;
     private Aspect _aspect;
@@ -67,7 +68,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _stall.Tick += (_, _) =>
         {
             _stall.Stop();
-            Dropped("the stream stopped responding", failed: true);
+            Dropped(L.T("the stream stopped responding"), failed: true);
         };
     }
 
@@ -116,7 +117,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public void LoadSubtitle()
     {
         if (!Active) return;
-        var dialog = new OpenFileDialog { Title = "Load subtitles", Filter = "Subtitles|*.srt;*.ass;*.ssa;*.vtt;*.sub|All files|*.*" };
+        var dialog = new OpenFileDialog { Title = L.T("Load subtitles"), Filter = $"{L.T("Subtitles")}|*.srt;*.ass;*.ssa;*.vtt;*.sub|{L.T("All files")}|*.*" };
         if (dialog.ShowDialog() == true) _player?.Command("sub-add", dialog.FileName, "select");
     }
 
@@ -177,7 +178,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         if (!CanSeek) return;
         _resumed = 0;
         Position = 0;
-        Status = Paused ? "Paused" : "Playing";
+        Status = Paused ? L.T("Paused") : L.T("Playing");
     }
 
     private void SeekTo(double seconds) => _player?.Command("seek", Text(seconds), "absolute");
@@ -269,8 +270,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         StopPlayback();
         _last = null;
         Title = channel.Name;
-        Status = "can't play (DRM-protected)";
-        NoticeTitle = $"{channel.Name} is protected (DRM)";
+        Status = L.T("can't play (DRM-protected)");
+        NoticeTitle = L.F("{0} is protected (DRM)", channel.Name);
     }
 
     private string _noticeTitle = "";
@@ -294,7 +295,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         if (!UrlPolicy.IsAllowed(url))
         {
-            Status = "That address is not a supported stream or file.";
+            Status = L.T("That address is not a supported stream or file.");
             return;
         }
         RememberPosition();
@@ -318,7 +319,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             var player = _player ?? CreatePlayer();
-            Status = "Opening…";
+            Status = L.T("Opening…");
             _last = (url, channel);
             Active = true;
             player.Set("pause", "no");
@@ -328,7 +329,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         catch (Exception ex) when (ex is DllNotFoundException or InvalidOperationException)
         {
             Active = false;
-            Status = $"Playback engine unavailable: {ex.Message}";
+            Status = L.F("Playback engine unavailable: {0}", ex.Message);
             Log.Error($"engine: {ex}");
         }
     }
@@ -341,7 +342,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _retry.Stop();
         _stall.Stop();
         _player?.Command("stop");
-        Status = "Stopped";
+        Status = L.T("Stopped");
         Active = false;
         Decoder = "";
     }
@@ -359,14 +360,14 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.Kind == ChannelKind.Vod) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {
             _player?.Command("stop");
-            Status = $"Reconnecting in {delay.TotalSeconds:0} s (attempt {_reconnect.Attempt} of {ReconnectPolicy.MaxAttempts})";
+            Status = L.F("Reconnecting in {0} s (attempt {1} of {2})", (int)delay.TotalSeconds, _reconnect.Attempt, ReconnectPolicy.MaxAttempts);
             _retry.Interval = delay;
             _retry.Start();
             return;
         }
         _player?.Command("stop");
         Active = false;
-        Status = error is null ? "Stream ended" : $"Can't play this stream: {error}";
+        Status = error is null ? L.T("Stream ended") : L.F("Can't play this stream: {0}", error);
         Decoder = "";
     }
 
@@ -393,7 +394,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private void OpenFile()
     {
-        var dialog = new OpenFileDialog { Title = "Open media or playlist file" };
+        var dialog = new OpenFileDialog { Title = L.T("Open media or playlist file") };
         if (dialog.ShowDialog() == true) OpenAddress(dialog.FileName);
     }
 
@@ -413,7 +414,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         player.PropertyChanged += (name, value) => OnUi(() => OnPlayerProperty(name, value));
         player.FileLoaded += () => OnUi(() =>
         {
-            Status = _resumed > 0 ? $"Resumed at {Clock(_resumed)}" : "Playing";
+            Status = _resumed > 0 ? L.F("Resumed at {0}", Clock(_resumed)) : L.T("Playing");
             _reconnect.Playing(DateTimeOffset.UtcNow);
             _loaded = true;
             if (CanChangeSpeed) _progress.Start();
@@ -457,8 +458,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             case "pause":
                 Paused = value == "yes";
                 if (Paused) _stall.Stop();
-                if (Paused && Status == "Playing") Status = "Paused";
-                else if (!Paused && Status == "Paused") Status = "Playing";
+                if (Paused && Status == L.T("Playing")) Status = L.T("Paused");
+                else if (!Paused && Status == L.T("Paused")) Status = L.T("Playing");
                 break;
             // Idle although it should be playing: buffering, or a stream that has silently stopped.
             case "core-idle":
@@ -467,20 +468,23 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
                     _stall.Start();
                 break;
             case "paused-for-cache":
-                if (value == "yes") Status = "Buffering…";
-                else if (Status.StartsWith("Buffering")) Status = "Playing";
+                if (value == "yes") Status = L.T("Buffering…");
+                else if (IsBuffering) Status = L.T("Playing");
                 break;
-            case "cache-buffering-state" when Status.StartsWith("Buffering") && value is not null:
-                Status = $"Buffering… {value}%";
+            case "cache-buffering-state" when IsBuffering && value is not null:
+                Status = L.F("Buffering… {0}%", value);
                 break;
             case "hwdec-current":
-                Decoder = value switch { null or "" => "", "no" => "Software decoding", _ => $"Hardware: {value}" };
+                Decoder = value switch { null or "" => "", "no" => L.T("Software decoding"), _ => L.F("Hardware: {0}", value) };
                 break;
             case "track-list":
                 _trackJson = value;
                 break;
         }
     }
+
+    // The status shows "Buffering…" with or without a percentage.
+    private bool IsBuffering => Status.StartsWith(L.T("Buffering…"), StringComparison.Ordinal);
 
     private static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
 

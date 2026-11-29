@@ -1,3 +1,4 @@
+using QuackTV.Core.Localization;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
@@ -104,7 +105,7 @@ public sealed class TimelineRow : TimelineElement
             DrawText(dc, programme.Title, onAir ? Theme("AccentBrush") : Theme("TextBrush"), box.Left + 6, (ActualHeight - 16) / 2, box.Width - 10);
         }
 
-        if (!any) DrawText(dc, "No guide", Theme("MutedTextBrush"), 6, (ActualHeight - 16) / 2, ActualWidth - 10);
+        if (!any) DrawText(dc, L.T("No guide"), Theme("MutedTextBrush"), 6, (ActualHeight - 16) / 2, ActualWidth - 10);
         DrawNowLine(dc);
     }
 

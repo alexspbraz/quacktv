@@ -33,6 +33,7 @@ Edit only while QuackTV is closed. A damaged file is replaced by the defaults.
 
 | Key | Values (default first) |
 |---|---|
+| `Language` | `System`, `en`, `pt-PT` |
 | `Theme` | `Dark`, `Light`, `System` |
 | `Hwdec` | `auto-safe`, `d3d11va`, `nvdec`, `d3d11va-copy`, `auto-copy`, `no` |
 | `Adapter` | `""` or the start of a graphics card's name |
