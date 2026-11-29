@@ -25,13 +25,14 @@ public sealed partial class MainWindow : Window
     private readonly AppPaths _paths;
     private Task _resumeWrites = Task.CompletedTask;
     private GridLength _libraryWidth;
-    private bool _fullscreen, _showingProgress;
+    private bool _fullscreen, _mini, _showingProgress;
+    private (Size Size, PixelPoint Position, WindowState State, GridLength Library) _beforeMini;
 
     public MainWindow(Library library, PlaylistService playlists, EpgService epg, AppSettings settings, AppPaths paths, string? openOnStart)
     {
         InitializeComponent();
         (_settings, _paths) = (settings, paths);
-        _player = new PlayerViewModel(() => Video.Window, settings, ToggleFullscreen, () => { });
+        _player = new PlayerViewModel(() => Video.Window, settings, ToggleFullscreen, ToggleMiniPlayer);
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
         DataContext = model;
         model.Announce = _player.Announce;
@@ -78,6 +79,7 @@ public sealed partial class MainWindow : Window
         MuteButton.Command = _player.Mute;
         OpenButton.Command = _player.Open;
         FullscreenButton.Command = _player.Fullscreen;
+        MiniButton.Command = _player.MiniPlayer;
         PlayAddressButton.Click += (_, _) => PlayTypedAddress();
         VolumeSlider.Value = _player.Volume;
         VolumeSlider.ValueChanged += (_, e) => _player.Volume = e.NewValue;
@@ -230,6 +232,7 @@ public sealed partial class MainWindow : Window
         };
         if (row.Group.Length > 0 && _library.IsGroupHidden(row.Group))
             items.Add(Item(L.F("Unhide group \"{0}\"", row.Group), () => _ = _library.SetGroupHiddenAsync(row.Group, false)));
+        items.Add(Item(L.T("Choose guide channel…"), () => ChooseGuideChannel(row)));
         items.Add(new Separator());
         items.Add(Item(L.T("Move to category…"), () => MoveToCategory(row)));
         foreach (var (label, kind) in Kinds)
@@ -252,6 +255,53 @@ public sealed partial class MainWindow : Window
             if ((int)_library.Section - 1 != (int)kind) items.Add(Item(L.F("Move to {0}", label), () => _ = _library.SetGroupsKindAsync([group], kind)));
         Open(FilterList, items);
         e.Handled = true;
+    }
+
+    private async void ChooseGuideChannel(ChannelRow row)
+    {
+        var dialog = new EpgMapDialog(row.Name, _library.GuideChannels());
+        if (await dialog.ShowDialog<GuideChoice?>(this) is { } choice) await _library.SetMappingAsync(row, choice.XmltvId);
+    }
+
+    private async void OnEditCategories(object? sender, RoutedEventArgs e)
+    {
+        if (_library.SelectedPlaylist is not null) await new CategoryDialog(_library).ShowDialog(this);
+    }
+
+    /// <summary>A small window with just the video and controls, kept above other windows.</summary>
+    private void ToggleMiniPlayer()
+    {
+        if (_fullscreen) ToggleFullscreen();
+        _mini = !_mini;
+        var columns = Layout.ColumnDefinitions;
+        LibraryView.IsVisible = Splitter.IsVisible = AddressRow.IsVisible = GuideView.IsVisible = !_mini;
+        DecoderText.IsVisible = OpenButton.IsVisible = !_mini;
+        VolumeSlider.Width = _mini ? 60 : 110;
+        if (_mini)
+        {
+            _beforeMini = (new Size(Width, Height), Position, WindowState, columns[0].Width);
+            WindowState = WindowState.Normal;
+            columns[0].Width = new GridLength(0);
+            columns[1].Width = new GridLength(0);
+            (MinWidth, MinHeight) = (420, 280);
+            (Width, Height) = (480, 332);
+            if (Screens.ScreenFromWindow(this) is { } screen)
+            {
+                var area = screen.WorkingArea;
+                Position = new PixelPoint(area.Right - (int)(496 * screen.Scaling), area.Bottom - (int)(348 * screen.Scaling));
+            }
+            Topmost = true;
+        }
+        else
+        {
+            columns[0].Width = _beforeMini.Library;
+            columns[1].Width = new GridLength(4);
+            (MinWidth, MinHeight) = (860, 450);
+            (Width, Height) = (_beforeMini.Size.Width, _beforeMini.Size.Height);
+            Position = _beforeMini.Position;
+            WindowState = _beforeMini.State;
+            Topmost = _settings.AlwaysOnTop;
+        }
     }
 
     private async void Rename(string group)
@@ -325,6 +375,7 @@ public sealed partial class MainWindow : Window
     // The control bar stays: it is beside the video, where it can always be drawn.
     private void ToggleFullscreen()
     {
+        if (_mini) ToggleMiniPlayer();
         _fullscreen = !_fullscreen;
         var columns = Layout.ColumnDefinitions;
         if (_fullscreen) _libraryWidth = columns[0].Width;
@@ -354,6 +405,7 @@ public sealed partial class MainWindow : Window
         else if (e.Key is Key.Left or Key.Right && _player.CanSeek && plain && focused is not (Slider or ComboBox or RadioButton))
             _player.Skip(e.Key == Key.Right ? 10 : -10);
         else if (e.Key == Key.Home && _player.CanSeek && focused is not (ListBoxItem or Slider)) _player.StartOver();
+        else if (e.Key == Key.M && control) ToggleMiniPlayer();
         else if (e.Key == Key.T && control) Topmost = _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
         else if (e.Key == Key.D && control && _library.SelectedChannel is { } favourite) _ = _library.ToggleFavouriteAsync(favourite);
         else if (e.Key == Key.O && control) _player.Open.Execute(null);
@@ -362,6 +414,7 @@ public sealed partial class MainWindow : Window
         else if (e.Key == Key.S) _player.Stop.Execute(null);
         else if (e.Key == Key.M) _player.Mute.Execute(null);
         else if (e.Key == Key.F) ToggleFullscreen();
+        else if (e.Key == Key.Escape && _mini) ToggleMiniPlayer();
         else if (e.Key is Key.Up or Key.Down && focused is not (ListBoxItem or Slider or ComboBox)) _library.Zap(e.Key == Key.Down ? 1 : -1);
         else if (e.Key is Key.PageUp or Key.PageDown && focused is not ListBoxItem) _library.Zap(e.Key == Key.PageDown ? 1 : -1);
         else if (e.Key is >= Key.D0 and <= Key.D9) _player.Announce(L.F("Channel {0}…", _library.TypeDigit(e.Key - Key.D0)));
@@ -384,6 +437,7 @@ public sealed partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (_fullscreen) ToggleFullscreen();
+        if (_mini) ToggleMiniPlayer(); // remember the full-size window
         _settings.Maximized = WindowState == WindowState.Maximized;
         if (!_settings.Maximized) (_settings.WindowWidth, _settings.WindowHeight) = (Width, Height);
         _settings.LibraryWidth = Layout.ColumnDefinitions[0].ActualWidth;

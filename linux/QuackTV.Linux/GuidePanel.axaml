@@ -4,7 +4,7 @@
              xmlns:l="using:QuackTV.Linux"
              x:Class="QuackTV.Linux.GuidePanel">
     <Grid ColumnDefinitions="*,*" Margin="10,8,10,0">
-        <ListBox IsVisible="{Binding !!Upcoming.Count}" ItemsSource="{Binding Upcoming}" SelectedItem="{Binding SelectedProgramme}"
+        <ListBox IsVisible="{Binding Upcoming, Converter={x:Static l:GuidePanel.Any}}" ItemsSource="{Binding Upcoming}" SelectedItem="{Binding SelectedProgramme}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Programmes'}">
             <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -29,6 +29,6 @@
         </ScrollViewer>
 
         <TextBlock Grid.ColumnSpan="2" Classes="muted" Text="{l:T 'No programme information for this channel.'}"
-                   IsVisible="{Binding !Upcoming.Count}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                   IsVisible="{Binding Upcoming, Converter={x:Static l:GuidePanel.None}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>
 </UserControl>

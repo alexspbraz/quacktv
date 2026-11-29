@@ -13,5 +13,8 @@ public sealed partial class GuidePanel : UserControl
 
     public static readonly IValueConverter HasStarted = new FuncValueConverter<DateTimeOffset, bool>(start => start <= DateTimeOffset.UtcNow);
 
+    public static readonly IValueConverter Any = new FuncValueConverter<IReadOnlyCollection<Airing>?, bool>(list => list is { Count: > 0 });
+    public static readonly IValueConverter None = new FuncValueConverter<IReadOnlyCollection<Airing>?, bool>(list => list is not { Count: > 0 });
+
     public GuidePanel() => InitializeComponent();
 }

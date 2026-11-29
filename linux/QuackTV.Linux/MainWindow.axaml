@@ -26,6 +26,7 @@
                     <RadioButton x:Name="RadioTab" Content="{l:T 'Radio'}" Click="OnSection" IsVisible="{Binding HasRadio}" MinWidth="0" Margin="0,0,8,0" />
                     <RadioButton x:Name="AllTab" Content="{l:T 'All'}" Click="OnSection" MinWidth="0" />
                 </WrapPanel>
+                <Button DockPanel.Dock="Bottom" Content="{l:T 'Edit categories…'}" Click="OnEditCategories" HorizontalAlignment="Stretch" Margin="0,6,0,0" ToolTip.Tip="{l:T 'Show, hide, rename or move categories'}" />
                 <ListBox x:Name="FilterList" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Channel groups'}">
                     <ListBox.ItemTemplate>
@@ -87,13 +88,14 @@
                     <Slider x:Name="VolumeSlider" Width="110" Maximum="100" Margin="4,0,12,0" AutomationProperties.Name="{l:T 'Volume'}" />
                 </StackPanel>
                 <Button x:Name="FullscreenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Fullscreen (F)'}" AutomationProperties.Name="{l:T 'Fullscreen'}"><PathIcon Data="{StaticResource FullscreenIcon}" /></Button>
+                <Button x:Name="MiniButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Mini player (Ctrl+M)'}" AutomationProperties.Name="{l:T 'Mini player'}"><PathIcon Data="{StaticResource MiniIcon}" /></Button>
                 <Button DockPanel.Dock="Right" Classes="icon" Click="OnOptions" ToolTip.Tip="{l:T 'Audio, subtitles and picture'}" AutomationProperties.Name="{l:T 'Playback options'}"><PathIcon Data="{StaticResource OptionsIcon}" /></Button>
                 <Button x:Name="OpenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Open file (Ctrl+O)'}" AutomationProperties.Name="{l:T 'Open file'}"><PathIcon Data="{StaticResource OpenIcon}" /></Button>
                 <TextBlock x:Name="DecoderText" DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Margin="12,0" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="TitleText" FontWeight="SemiBold" Margin="0,0,6,0" />
+                <DockPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" DockPanel.Dock="Left" FontWeight="SemiBold" Margin="0,0,6,0" />
                     <TextBlock x:Name="StatusText" Classes="muted" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                </DockPanel>
             </DockPanel>
 
             <l:GuidePanel x:Name="GuideView" DockPanel.Dock="Bottom" Height="168" />

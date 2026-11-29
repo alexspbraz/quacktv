@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:QuackTV.Linux"
+        x:Class="QuackTV.Linux.CategoryDialog"
+        Title="{l:T 'Edit categories'}" Width="560" Height="640" MinWidth="460" MinHeight="360" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="{l:T 'Untick a category to hide it. Select several with Ctrl or Shift (Ctrl+A for all) to change them together.'}" />
+        <TextBox x:Name="SearchBox" DockPanel.Dock="Top" PlaceholderText="{l:T 'Search categories'}" AutomationProperties.Name="{l:T 'Search categories'}" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <Button x:Name="ResetButton" Content="{l:T '_Undo all changes'}" ToolTip.Tip="{l:T 'Back to the playlist\'s own names and sections. Hidden categories stay hidden.'}" />
+            <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="{l:T 'Close'}" IsCancel="True" MinWidth="90" />
+        </DockPanel>
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button x:Name="ShowButton" Content="{l:T '_Show'}" Margin="0,0,8,6" />
+            <Button x:Name="HideButton" Content="{l:T '_Hide'}" Margin="0,0,8,6" />
+            <Button x:Name="RenameButton" Content="{l:T 'Re_name…'}" Margin="0,0,8,6" />
+            <Button x:Name="VodButton" Content="{l:T 'Move to _VOD'}" Margin="0,0,8,6" />
+            <Button x:Name="LiveButton" Content="{l:T 'Move to _Live TV'}" Margin="0,0,8,6" />
+            <Button x:Name="RadioButton" Content="{l:T 'Move to Ra_dio'}" Margin="0,0,8,6" />
+        </WrapPanel>
+        <ListBox x:Name="Categories" Margin="0,8,0,0" SelectionMode="Multiple,Toggle"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Categories'}">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Shown, Mode=OneWay}" IsCheckedChanged="OnTick" MinWidth="0"
+                                  AutomationProperties.Name="{Binding ShowLabel}" />
+                        <TextBlock DockPanel.Dock="Right" Classes="muted" Width="64" TextAlignment="Right" Text="{Binding Kind}" VerticalAlignment="Center" />
+                        <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Count}" Margin="8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>
