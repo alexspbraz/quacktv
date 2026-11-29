@@ -41,7 +41,7 @@ public static class Backup
             ["settings"] = new JsonObject
             {
                 ["buffer"] = settings.BufferSeconds, ["reconnect"] = settings.AutoReconnect,
-                ["subtitleLanguage"] = settings.SubtitleLanguage, ["subtitleSize"] = settings.SubtitlePercent,
+                ["subtitleLanguage"] = settings.SubtitleLanguage, ["audioLanguage"] = settings.AudioLanguage, ["subtitleSize"] = settings.SubtitlePercent,
                 ["light"] = settings.Theme == "Light", ["logos"] = settings.ShowLogos, ["posterGrid"] = settings.PosterGrid, ["sortByName"] = settings.SortByName,
                 ["startOnLast"] = settings.PlayLastOnStart, ["guideOffset"] = settings.GuideOffsetHours,
                 ["language"] = settings.Language == "System" ? "" : settings.Language,
@@ -117,6 +117,7 @@ public static class Backup
         if (Number(s, "buffer") is { } buffer) settings.BufferSeconds = Math.Clamp(buffer, 0, 60);
         if (Flag(s, "reconnect") is { } reconnect) settings.AutoReconnect = reconnect;
         if (Text(s, "subtitleLanguage") is { } subtitles) settings.SubtitleLanguage = AppSettings.LanguageList(subtitles);
+        if (Text(s, "audioLanguage") is { } audio) settings.AudioLanguage = AppSettings.LanguageList(audio);
         if (Number(s, "subtitleSize") is { } size) settings.SubtitlePercent = Math.Clamp(size, 50, 300);
         if (Flag(s, "light") is { } light) settings.Theme = light ? "Light" : "Dark";
         if (Flag(s, "logos") is { } logos) settings.ShowLogos = logos;
