@@ -28,6 +28,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import app.quacktv.core.Kind
 import app.quacktv.core.ReconnectPolicy
 import app.quacktv.core.UrlPolicy
 import app.quacktv.core.rtpPayloadOffset
@@ -151,6 +152,17 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private var builtWith: List<Any>? = null
     private var asHls = false
     private var subtitle: Uri? = null
+    /** Where the next load starts; 0 means the beginning (or the live edge). */
+    private var startAt = 0L
+    /** Told how far into a film playback is, every so often and whenever it is about to be lost. */
+    var onProgress: (Channel, positionMs: Long, durationMs: Long) -> Unit = { _, _, _ -> }
+    private val ticker = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            remember()
+            ticker.postDelayed(this, 10_000)
+        }
+    }
     private val multicast by lazy {
         (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
             .createMulticastLock("quacktv").apply { setReferenceCounted(false) }
@@ -164,10 +176,22 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         settings = value
     }
 
+    /** Notes the position of the film that is loaded. Nothing is noted before its length is known. */
+    private fun remember() {
+        val channel = state.value.channel ?: return
+        val player = exo ?: return
+        if (channel.kind != Kind.VOD) return
+        val duration = player.duration
+        val position = player.currentPosition
+        if (duration == C.TIME_UNSET || position <= 0) return
+        startAt = position
+        onProgress(channel, position, duration)
+    }
+
     private fun build(): ExoPlayer {
         val key = listOf(settings.bufferSeconds, settings.preferFfmpeg, settings.passthrough, settings.subtitleLanguage)
         exo?.let { if (builtWith == key) return it }
-        release()
+        drop()
         builtWith = key
 
         val renderers = object : NextRenderersFactory(context) {
@@ -201,6 +225,8 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            ticker.removeCallbacks(tick)
+            if (isPlaying) ticker.postDelayed(tick, 10_000) else remember()
             if (isPlaying) {
                 policy.playing(SystemClock.elapsedRealtime())
                 state.update { it.copy(playing = true, message = it.message?.takeIf { m -> m == PROTECTED }) }
@@ -216,7 +242,10 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
                     live = exo?.let { p -> p.isCurrentMediaItemLive || p.duration == C.TIME_UNSET } ?: true,
                 )
             }
-            if (playbackState == Player.STATE_ENDED) recover(false, "The stream ended.")
+            if (playbackState == Player.STATE_ENDED) {
+                // A finished film stays finished; only live streams are reconnected.
+                if (state.value.channel?.kind == Kind.VOD) startAt = 0 else recover(false, "The stream ended.")
+            }
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -272,16 +301,19 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             state.update { it.copy(message = reason, buffering = false) }
             return
         }
+        remember() // the reload continues where the film broke off
         state.update { it.copy(message = "$reason Reconnecting (${policy.attempt}/${ReconnectPolicy.maxAttempts})…") }
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ load() }, delay)
     }
 
-    fun play(channel: Channel) {
+    fun play(channel: Channel, fromMs: Long = 0) {
+        remember()
         handler.removeCallbacksAndMessages(null)
         policy.reset()
         asHls = false
         subtitle = null
+        startAt = fromMs
         exo?.setPlaybackSpeed(1f)
         state.update { PlayerState(channel = channel, buffering = true, volume = it.volume) }
         load()
@@ -331,7 +363,8 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
 
         val scheme = channel.url.substringBefore("://").lowercase()
         if (scheme == "udp" || scheme == "rtp") multicast.acquire() else if (multicast.isHeld) multicast.release()
-        player.setMediaSource(DefaultMediaSourceFactory(context).setDataSourceFactory(sources).createMediaSource(item))
+        val source = DefaultMediaSourceFactory(context).setDataSourceFactory(sources).createMediaSource(item)
+        player.setMediaSource(source, if (startAt > 0) startAt else C.TIME_UNSET)
         player.prepare()
         player.playWhenReady = true
     }
@@ -348,7 +381,19 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         }
     }
 
+    fun seekTo(positionMs: Long) {
+        val player = exo ?: return
+        if (player.duration != C.TIME_UNSET) player.seekTo(positionMs.coerceIn(0, player.duration))
+    }
+
+    fun seekBy(deltaMs: Long) = seekTo((exo?.currentPosition ?: 0) + deltaMs)
+
+    /** Position and length in milliseconds; length is 0 while unknown. */
+    fun progress(): Pair<Long, Long> = exo?.let { it.currentPosition to it.duration.coerceAtLeast(0) } ?: (0L to 0L)
+
     fun stop() {
+        remember()
+        ticker.removeCallbacks(tick)
         handler.removeCallbacksAndMessages(null)
         exo?.stop()
         if (multicast.isHeld) multicast.release()
@@ -357,6 +402,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
 
     /** Leaving the screen: give the decoders back but remember the channel. */
     fun suspend() {
+        remember()
         handler.removeCallbacksAndMessages(null)
         exo?.stop()
         if (multicast.isHeld) multicast.release()
@@ -392,6 +438,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     }
 
     fun addSubtitle(uri: Uri) {
+        remember()
         subtitle = uri
         exo?.let {
             it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
@@ -400,6 +447,12 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     }
 
     fun release() {
+        remember()
+        drop()
+    }
+
+    private fun drop() {
+        ticker.removeCallbacks(tick)
         handler.removeCallbacksAndMessages(null)
         exo?.release()
         exo = null

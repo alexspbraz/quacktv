@@ -6,7 +6,7 @@ contains no channels, has no accounts and sends no telemetry.
 ## Features
 
 - M3U / extended M3U playlists from a web address or a file, several at once, refreshed automatically
-- Categories, favourites (reorderable), recents, search, hidden channels and an Edit categories screen, separate Live TV, Movies & Series and Radio & Music sections, channel numbers
+- Categories, favourites (reorderable), recents, search, hidden channels and an Edit categories screen, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
 - XMLTV guide (plain or gzip): automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
 - Audio and subtitle tracks, external subtitles, aspect, speed, buffer size, automatic reconnection
@@ -23,6 +23,7 @@ to build and install, and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 | OK | Show the banner; OK again opens the channel list |
 | Left / Menu / Guide | Channel list (Left/Right there change category; hold OK on a channel for its menu) |
 | Right | Playback options: picture, volume, audio, subtitles, speed |
+| In a film: Left / Right, rewind / forward | Skip 10 seconds (options move to Down, the list opens with OK twice) |
 | Up / Down, CH+ / CH- | Next / previous channel |
 | 0-9 | Channel number |
 | Play/Pause, Stop | As labelled |

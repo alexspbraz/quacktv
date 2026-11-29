@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -36,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -47,6 +49,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.quacktv.core.Kind
 import app.quacktv.data.Airing
+import app.quacktv.playback.PlayerState
 import app.quacktv.data.ChannelRow
 import coil3.compose.AsyncImage
 import java.time.Instant
@@ -183,6 +186,51 @@ fun ChannelLine(
             }
         }
         trailing()
+    }
+}
+
+fun durationText(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+/** Whether what plays has a length to move around in. */
+val PlayerState.seekable get() = channel?.kind == Kind.VOD && !live
+
+/**
+ * Position and length of a film. With [touch] it can be dragged to jump; without, it only shows (a remote
+ * skips with Left and Right).
+ */
+@Composable
+fun SeekBar(vm: AppViewModel, modifier: Modifier = Modifier, touch: Boolean, color: Color = Color.Unspecified, onUse: () -> Unit = {}) {
+    val state by vm.player.collectAsStateWithLifecycle()
+    if (!state.seekable) return
+    val progress by produceState(vm.engine.progress(), state.channel?.id) {
+        while (true) {
+            value = vm.engine.progress()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    val (position, duration) = progress
+    if (duration <= 0) return
+    var drag by remember(state.channel?.id) { mutableStateOf<Float?>(null) }
+    val fraction = drag ?: (position.toFloat() / duration).coerceIn(0f, 1f)
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(durationText(drag?.let { (it * duration).toLong() } ?: position), color = color)
+        if (touch) {
+            Slider(
+                fraction,
+                { drag = it; onUse() },
+                Modifier.weight(1f).padding(horizontal = 12.dp).testTag("seek"),
+                onValueChangeFinished = {
+                    drag?.let { vm.engine.seekTo((it * duration).toLong()) }
+                    drag = null
+                },
+            )
+        } else {
+            LinearProgressIndicator(progress = { fraction }, Modifier.weight(1f).padding(horizontal = 12.dp).height(6.dp), drawStopIndicator = {})
+        }
+        Text(durationText(duration), color = color)
     }
 }
 

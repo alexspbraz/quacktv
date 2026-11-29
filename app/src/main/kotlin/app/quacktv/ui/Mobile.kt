@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -256,6 +257,7 @@ private fun NowPlaying(vm: AppViewModel) {
     var details by remember { mutableStateOf<Airing?>(null) }
     if (playback) PlaybackDialog(vm) { playback = false }
     details?.let { ProgrammeDialog(it, onPlay = { details = null }) { details = null } }
+    SeekBar(vm, Modifier.padding(horizontal = 12.dp), touch = true)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -288,7 +290,8 @@ private fun FullscreenPlayer(vm: AppViewModel, exit: () -> Unit) {
             activity.window.attributes = activity.window.attributes.apply { screenBrightness = -1f }
         }
     }
-    LaunchedEffect(controls, playback) {
+    var used by remember { mutableIntStateOf(0) }
+    LaunchedEffect(controls, playback, used) {
         if (controls && !playback) {
             kotlinx.coroutines.delay(5000)
             controls = false
@@ -340,7 +343,12 @@ private fun FullscreenPlayer(vm: AppViewModel, exit: () -> Unit) {
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.7f)).safeDrawingPadding().padding(8.dp)) {
                 Text(state.channel?.name.orEmpty(), color = Color.White, style = MaterialTheme.typography.titleMedium)
                 airings.firstOrNull()?.let { Text("${timeText(it.start)} – ${timeText(it.stop)}  ${it.title}", color = Color.White) }
+                SeekBar(vm, touch = true, color = Color.White) { used++ }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (state.seekable) {
+                        TextButton({ vm.engine.seekBy(-10_000); used++ }) { Text("-10 s") }
+                        TextButton({ vm.engine.seekBy(10_000); used++ }) { Text("+10 s") }
+                    }
                     TextButton({ vm.zap(-1) }) { Text("Previous") }
                     TextButton({ vm.engine.togglePause() }) { Text(if (state.playing) "Pause" else "Play") }
                     TextButton({ vm.engine.stop(); currentExit() }) { Text("Stop") }

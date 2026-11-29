@@ -25,6 +25,25 @@ class ControlsTest {
         assertNull(remoteAction(24)) // volume stays with the system
     }
 
+    @Test fun filmsSkipWithLeftAndRight() {
+        assertEquals(RemoteAction.Seek(-10), remoteAction(21, seekable = true))
+        assertEquals(RemoteAction.Seek(10), remoteAction(22, seekable = true))
+        assertEquals(RemoteAction.QuickSettings, remoteAction(20, seekable = true))
+        assertEquals(RemoteAction.NextChannel, remoteAction(166, seekable = true)) // CH+
+        assertEquals(RemoteAction.ChannelList, remoteAction(21))
+        assertNull(remoteAction(90))
+    }
+
+    @Test fun resumesOnlyPartWatchedFilms() {
+        val hour = 3_600_000L
+        assertNull(resumeAt(5_000, hour))
+        assertEquals(600_000L, resumeAt(600_000, hour))
+        assertNull(resumeAt(hour - 60_000, hour)) // credits
+        assertNull(resumeAt(600_000, 0)) // length unknown
+        assertEquals(60_000L, resumeAt(60_000, 120_000))
+        assertNull(resumeAt(95_000, 120_000))
+    }
+
     @Test fun guideCursorStepsThroughProgrammes() {
         val row = listOf(Slot(0, 100), Slot(100, 300), Slot(5000, 6000))
         assertEquals(100L, GuideCursor.right(row, 50))

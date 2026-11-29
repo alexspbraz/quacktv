@@ -78,6 +78,10 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             }
         }
         for ((id, kind) in changes) db.execSQL("UPDATE channel SET kind = $kind WHERE id = $id")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS resume_point (playlistId INTEGER NOT NULL, `key` TEXT NOT NULL, positionMs INTEGER NOT NULL, " +
+                "PRIMARY KEY(playlistId, `key`), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
     }
 }
 
@@ -125,6 +129,11 @@ data class Airing(
 @Entity(tableName = "epg_map", primaryKeys = ["playlistId", "key"], indices = [Index("playlistId", "xmltvId")],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
 data class EpgMap(val playlistId: Long, val key: String, val xmltvId: String, val manual: Boolean)
+
+/** How far into a film the user got; kept across refreshes like favourites. */
+@Entity(tableName = "resume_point", primaryKeys = ["playlistId", "key"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
+data class ResumePoint(val playlistId: Long, val key: String, val positionMs: Long)
 
 /** What lists show; the stream address is only read when a channel is played. */
 data class ChannelRow(
@@ -205,6 +214,12 @@ interface LibraryDao {
     suspend fun addHistory(playlistId: Long, key: String)
     @Query("DELETE FROM history") suspend fun clearHistory()
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: ResumePoint)
+    @Query("SELECT positionMs FROM resume_point WHERE playlistId = :playlistId AND `key` = :key")
+    suspend fun resumePosition(playlistId: Long, key: String): Long?
+    @Query("DELETE FROM resume_point WHERE playlistId = :playlistId AND `key` = :key") suspend fun clearResume(playlistId: Long, key: String)
+    @Query("DELETE FROM resume_point") suspend fun clearAllResume()
+
     // Guide
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertGuideChannels(items: List<GuideChannel>)
     @Insert suspend fun insertAirings(items: List<Airing>)
@@ -251,7 +266,7 @@ interface LibraryDao {
 
 @Database(
     entities = [Playlist::class, Channel::class, Favourite::class, Hidden::class, HiddenGroup::class, History::class,
-        GuideChannel::class, Airing::class, EpgMap::class],
+        GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class],
     version = 2,
 )
 abstract class AppDb : RoomDatabase() {

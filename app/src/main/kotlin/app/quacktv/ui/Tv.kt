@@ -281,7 +281,7 @@ private fun TvLive(vm: AppViewModel, exit: () -> Unit) {
     // Nothing to show yet: open the list.
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(300)
-        if (vm.player.value.channel == null) overlay = Overlay.CHANNELS
+        if (vm.player.value.channel == null && !vm.starting) overlay = Overlay.CHANNELS
     }
     LaunchedEffect(overlay) {
         if (overlay == Overlay.NONE || overlay == Overlay.BANNER) {
@@ -316,7 +316,7 @@ private fun TvLive(vm: AppViewModel, exit: () -> Unit) {
             .onPreviewKeyEvent { event ->
                 // While the list or options are open they handle the D-pad themselves.
                 if (overlay == Overlay.CHANNELS || overlay == Overlay.OPTIONS) return@onPreviewKeyEvent false
-                val action = remoteAction(event.key.nativeKeyCode) ?: return@onPreviewKeyEvent false
+                val action = remoteAction(event.key.nativeKeyCode, state.seekable) ?: return@onPreviewKeyEvent false
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true
                 touched++
                 when (action) {
@@ -328,6 +328,7 @@ private fun TvLive(vm: AppViewModel, exit: () -> Unit) {
                     RemoteAction.PlayPause -> { vm.engine.togglePause(); overlay = Overlay.BANNER }
                     RemoteAction.Stop -> { vm.engine.stop(); exit() }
                     is RemoteAction.Digit -> if (digits.length < 5) digits += action.value
+                    is RemoteAction.Seek -> { vm.engine.seekBy(action.seconds * 1000L); overlay = Overlay.BANNER }
                 }
                 true
             }
@@ -367,8 +368,12 @@ private fun Banner(vm: AppViewModel, modifier: Modifier) {
                 LinearProgressIndicator(progress = { progress(now, minute) }, Modifier.fillMaxWidth().padding(vertical = 4.dp).height(4.dp), drawStopIndicator = {})
             }
             airings.firstOrNull { it.start > minute }?.let { Text("Next ${timeText(it.start)}  ${it.title}", color = Color.LightGray, maxLines = 1) }
+            SeekBar(vm, Modifier.padding(vertical = 8.dp), touch = false, color = Color.White)
         }
-        Text("◀ channels   options ▶", color = Color.LightGray)
+        Text(
+            if (state.seekable) "◀ ▶ skip 10 s\nOK OK list · ▼ options" else "◀ channels   options ▶",
+            Modifier.padding(start = 20.dp), color = Color.LightGray,
+        )
     }
 }
 

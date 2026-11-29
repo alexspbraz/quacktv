@@ -43,9 +43,14 @@ for name, codec in MEDIA.items():
 if not (out / "radio.mp3").exists():
     subprocess.run(["ffmpeg", "-loglevel", "error", *SRC[4:], "-t", "60", "-c:a", "libmp3lame", str(out / "radio.mp3")], check=True)
 
+# Long enough to try resuming in (a resume point needs 10 s watched and more than 30 s left).
+if not (out / "film.mp4").exists():
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-stream_loop", "5", "-i", str(out / "h264.mp4"), "-c", "copy", str(out / "film.mp4")], check=True)
+
 base = f"http://{args.host}"
 channels = [("live", "HLS live", f"{base}/hls/live.m3u8", "Live")]
 channels += [(n.split(".")[0] + "." + n.split(".")[-1], n, f"{base}/{n}", "Files") for n in MEDIA]
+channels += [("film", "Test film", f"{base}/film.mp4", "Films")]
 channels += [("radio", "Test radio", f"{base}/radio.mp3", "Rádios")]
 channels += [("udp", "UDP multicast", "udp://@239.1.1.1:1234", "Multicast"), ("rtp", "RTP multicast", "rtp://@239.1.1.2:5000", "Multicast")]
 

@@ -250,6 +250,7 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             Line(if (state.volume == 0f) "Unmute" else "Mute") { vm.engine.setVolume(if (state.volume == 0f) 1f else 0f) }
             Line("Volume up", value = "${(state.volume * 100).toInt()}%") { vm.engine.setVolume(state.volume + 0.1f) }
             Line("Volume down") { vm.engine.setVolume(state.volume - 0.1f) }
+            if (state.seekable) Line("Start from the beginning") { vm.engine.seekTo(0); onDismiss() }
             if (!state.live) {
                 Line("Speed", value = "${state.speed}×") {
                     vm.engine.setSpeed(speeds[(speeds.indexOf(state.speed) + 1) % speeds.size])

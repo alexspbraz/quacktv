@@ -100,7 +100,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** The list that was being browsed when the channel was chosen: CH+/- moves within it. */
     private var zapQuery = ChannelQuery(0)
 
+    /** True from choosing a channel until the player has it. */
+    var starting = false
+        private set
+
     fun play(channelId: Long, from: ChannelQuery = query.value, started: (kind: Int) -> Unit = {}) {
+        starting = true
         viewModelScope.launch {
             val channel = dao.channel(channelId) ?: return@launch
             zapQuery = if (from.playlistId == channel.playlistId && from.filter != Filter.RECENT &&
@@ -108,7 +113,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ) from else ChannelQuery(channel.playlistId, kind = channel.kind)
             // The lists follow what is playing: a film opened from Home belongs with the films.
             if (browse.value.kind != channel.kind) browse.value = Browse(kind = channel.kind)
-            engine.play(channel)
+            // Choosing the film that is already running must not jump back to the last saved point.
+            val running = player.value.let { it.channel?.id == channel.id && it.message == null && (it.playing || it.buffering) }
+            if (!(running && channel.kind == Kind.VOD)) {
+                engine.play(channel, if (channel.kind == Kind.VOD) dao.resumePosition(channel.playlistId, channel.key) ?: 0 else 0)
+            }
+            starting = false
             dao.addHistory(channel.playlistId, channel.key)
             app.prefs.update { it.copy(lastChannelId = channel.id, playlistId = channel.playlistId) }
             started(channel.kind)
@@ -302,6 +312,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         coil3.SingletonImageLoader.get(app).memoryCache?.clear()
         dao.clearHistory()
+        dao.clearAllResume()
         status.value = "Cache and history cleared"
     }
 

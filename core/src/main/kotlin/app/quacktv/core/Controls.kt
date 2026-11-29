@@ -21,10 +21,11 @@ sealed interface RemoteAction {
     data object PlayPause : RemoteAction
     data object Stop : RemoteAction
     data class Digit(val value: Int) : RemoteAction
+    data class Seek(val seconds: Int) : RemoteAction
 }
 
 /** Android key codes; kept here so the table can be tested on the JVM. */
-fun remoteAction(keyCode: Int): RemoteAction? = when (keyCode) {
+fun remoteAction(keyCode: Int, seekable: Boolean = false): RemoteAction? = (if (seekable) filmAction(keyCode) else null) ?: when (keyCode) {
     23, 66, 160 -> RemoteAction.ShowBanner // DPAD_CENTER, ENTER, NUMPAD_ENTER
     165 -> RemoteAction.ShowBanner // INFO
     21, 82, 172 -> RemoteAction.ChannelList // DPAD_LEFT, MENU, GUIDE
@@ -39,6 +40,22 @@ fun remoteAction(keyCode: Int): RemoteAction? = when (keyCode) {
     in 144..153 -> RemoteAction.Digit(keyCode - 144)
     else -> null
 }
+
+/** In a film, Left and Right skip; options move to Down. CH+/- still change title, OK twice opens the list. */
+private fun filmAction(keyCode: Int): RemoteAction? = when (keyCode) {
+    21, 89 -> RemoteAction.Seek(-10) // DPAD_LEFT, MEDIA_REWIND
+    22, 90 -> RemoteAction.Seek(10) // DPAD_RIGHT, MEDIA_FAST_FORWARD
+    19 -> RemoteAction.ShowBanner // DPAD_UP
+    20 -> RemoteAction.QuickSettings // DPAD_DOWN
+    else -> null
+}
+
+/**
+ * Where to continue a film next time, or null to start from the beginning: barely started, or as good as
+ * finished (the last 5%, at least 30 s, is credits).
+ */
+fun resumeAt(positionMs: Long, durationMs: Long): Long? =
+    positionMs.takeIf { durationMs > 0 && it >= 10_000 && it < durationMs - maxOf(30_000, durationMs / 20) }
 
 data class Slot(val start: Long, val stop: Long)
 

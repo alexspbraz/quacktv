@@ -12,10 +12,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.quacktv.core.Redactor
+import app.quacktv.core.resumeAt
 import app.quacktv.data.AppDb
 import app.quacktv.data.MIGRATION_1_2
 import app.quacktv.data.Prefs
 import app.quacktv.data.Repository
+import app.quacktv.data.ResumePoint
 import app.quacktv.playback.PlayerEngine
 import app.quacktv.playback.redirectMediaLogs
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +66,20 @@ class QuackApp : Application() {
     val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").addMigrations(MIGRATION_1_2).build() }
     val repository by lazy { Repository(this, database, http) }
     val prefs by lazy { Prefs(this) }
-    val engine by lazy { PlayerEngine(this, http, log::write) }
+    val engine by lazy {
+        PlayerEngine(this, http, log::write).also { engine ->
+            engine.onProgress = { channel, position, duration ->
+                scope.launch {
+                    // The playlist may have been removed meanwhile.
+                    runCatching {
+                        val at = resumeAt(position, duration)
+                        if (at == null) repository.dao.clearResume(channel.playlistId, channel.key)
+                        else repository.dao.insert(ResumePoint(channel.playlistId, channel.key, at))
+                    }
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
