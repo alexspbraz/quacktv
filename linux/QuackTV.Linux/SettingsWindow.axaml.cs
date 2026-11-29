@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
 using QuackTV.Core;
 using QuackTV.Core.Localization;
 using QuackTV.Core.Logging;
@@ -43,6 +44,12 @@ public sealed partial class SettingsWindow : Window
         PlayLastBox.IsChecked = settings.PlayLastOnStart;
         FullscreenBox.IsChecked = settings.StartFullscreen;
         TopmostBox.IsChecked = settings.AlwaysOnTop;
+        ReconnectBox.IsChecked = settings.AutoReconnect;
+        SortBox.IsChecked = settings.SortByName;
+        Choose(SizeBox, new[] { 75, 100, 125, 150, 200 }, settings.SubtitlePercent, v => $"{v} %");
+        Choose(OffsetBox, Enumerable.Range(-12, 25), settings.GuideOffsetHours, v => L.F("{0} h", v > 0 ? $"+{v}" : $"{v}"));
+        ExportButton.Click += async (_, _) => await Export();
+        RestoreButton.Click += async (_, _) => await Restore();
 
         SaveButton.Click += (_, _) => Save();
         CancelButton.Click += (_, _) => Close(false);
@@ -73,6 +80,56 @@ public sealed partial class SettingsWindow : Window
     private static string Value(ComboBox box, string fallback) =>
         box.SelectedItem is KeyValuePair<string, string> item ? item.Value : fallback;
 
+    private static void Choose(ComboBox box, IEnumerable<int> values, int current, Func<int, string> label)
+    {
+        var items = values.Append(current).Distinct().Order().Select(v => KeyValuePair.Create(label(v), v)).ToList();
+        box.ItemsSource = items;
+        box.SelectedIndex = items.FindIndex(i => i.Value == current);
+    }
+
+    private static int Number(ComboBox box, int fallback) => box.SelectedItem is KeyValuePair<string, int> item ? item.Value : fallback;
+
+    private async Task Export()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = "quacktv-backup.json", DefaultExtension = "json" });
+        if (file?.TryGetLocalPath() is not { } path) return;
+        try
+        {
+            var json = await _library.ExportBackupAsync(_settings, AddressesBox.IsChecked == true);
+            // Only the owner may read it: it can hold passwords.
+            var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            await using var writer = new StreamWriter(path, options);
+            await writer.WriteAsync(json);
+            Result.Text = L.T("Backup saved.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Result.Text = ex.Message;
+        }
+    }
+
+    private async Task Restore()
+    {
+        if (await UiPlatform.Current.PickFileAsync("JSON", new FileKind("JSON", "*.json"), new FileKind(L.T("All files"), "*.*")) is not { } path) return;
+        IsEnabled = false;
+        try
+        {
+            if (new FileInfo(path).Length > 8 * 1024 * 1024) throw new InvalidDataException(L.T("This is not a QuackTV backup."));
+            var added = await _library.ImportBackupAsync(await File.ReadAllTextAsync(path), _settings);
+            await new PromptDialog("QuackTV", L.F("Restored {0} playlists.", added)).ShowDialog<string?>(this);
+            Close(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Result.Text = ex.Message;
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
     private void Save()
     {
         // A decoder that only Windows offers is left alone unless the user picked "Off".
@@ -89,6 +146,10 @@ public sealed partial class SettingsWindow : Window
         _settings.PlayLastOnStart = PlayLastBox.IsChecked == true;
         _settings.StartFullscreen = FullscreenBox.IsChecked == true;
         _settings.AlwaysOnTop = TopmostBox.IsChecked == true;
+        _settings.AutoReconnect = ReconnectBox.IsChecked == true;
+        _settings.SortByName = SortBox.IsChecked == true;
+        _settings.SubtitlePercent = Number(SizeBox, 100);
+        _settings.GuideOffsetHours = Number(OffsetBox, 0);
         Close(true);
     }
 

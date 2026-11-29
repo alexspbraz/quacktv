@@ -67,13 +67,15 @@ public sealed record GroupInfo(string Name, int Count, bool Hidden, ChannelKind 
 /// <summary>Live TV, recordings and radio are browsed apart. After All, one above <see cref="ChannelKind"/>.</summary>
 public enum Section { All, Live, Vod, Radio }
 
-public enum FilterKind { All, Favourites, Recent, Hidden, Group }
+public enum FilterKind { All, Favourites, Recent, Hidden, Group, Continue }
 
 public sealed record ChannelFilter(FilterKind Kind, string? Group = null)
 {
     public static readonly ChannelFilter All = new(FilterKind.All);
     public static readonly ChannelFilter Favourites = new(FilterKind.Favourites);
     public static readonly ChannelFilter Recent = new(FilterKind.Recent);
+    /// <summary>Films and episodes left part-way, newest first.</summary>
+    public static readonly ChannelFilter Continue = new(FilterKind.Continue);
     public static readonly ChannelFilter Hidden = new(FilterKind.Hidden);
     public static ChannelFilter InGroup(string group) => new(FilterKind.Group, group);
 }
@@ -163,9 +165,15 @@ public sealed class Library
         CREATE TABLE resume(key TEXT PRIMARY KEY, position REAL NOT NULL, updated INTEGER NOT NULL);
         """;
 
+    // Version 6: favourites keep the order the user gives them.
+    private const string FavouriteOrderSchema = """
+        ALTER TABLE favourite ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;
+        UPDATE favourite SET sort=rowid;
+        """;
+
     private const int RecentLimit = 100;
     private const int SearchLimit = 200;
-    private const int SchemaVersion = 5;
+    private const int SchemaVersion = 6;
     private readonly string _connection;
     private readonly Secrets _secrets;
 
@@ -184,6 +192,7 @@ public sealed class Library
         if (version < 3) Command(db, SearchSchema).ExecuteNonQuery();
         if (version < 4) Command(db, CategorySchema).ExecuteNonQuery();
         if (version < 5) Command(db, ResumeSchema).ExecuteNonQuery();
+        if (version < 6) Command(db, FavouriteOrderSchema).ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -260,6 +269,7 @@ public sealed class Library
             LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
             LEFT JOIN hidden_group g ON g.playlist_id=c.playlist_id AND g.grp=c.grp
             {(filter.Kind == FilterKind.Recent ? "JOIN history w ON w.playlist_id=c.playlist_id AND w.key=c.key" : "")}
+            {(filter.Kind == FilterKind.Continue ? "JOIN resume s ON s.key=resume_key(c.url)" : "")}
             WHERE {(filter.Kind == FilterKind.Group ? "" : "+")}c.playlist_id=$p0
             """);
         sql.Append(filter.Kind switch
@@ -268,12 +278,19 @@ public sealed class Library
             FilterKind.Favourites => $" AND f.key IS NOT NULL AND NOT {isHidden}",
             FilterKind.Hidden => $" AND {isHidden}",
             FilterKind.Group => " AND c.grp=$p2 AND h.key IS NULL",
+            FilterKind.Continue => $" AND NOT {isHidden}",
             _ => "",
         });
         if (section != Section.All) sql.Append(" AND c.vod=$p3");
         var term = string.IsNullOrWhiteSpace(search) ? null : TextFold.Fold(search.Trim());
         if (term is not null) sql.Append(" AND instr(c.search, $p1) > 0");
-        sql.Append(filter.Kind == FilterKind.Recent ? $" ORDER BY w.watched DESC, c.id LIMIT {RecentLimit}" : " ORDER BY c.id");
+        sql.Append(filter.Kind switch
+        {
+            FilterKind.Recent => $" ORDER BY w.watched DESC, c.id LIMIT {RecentLimit}",
+            FilterKind.Continue => $" ORDER BY s.updated DESC, c.id LIMIT {RecentLimit}",
+            FilterKind.Favourites => " ORDER BY f.sort, c.id", // the user's own order
+            _ => SortByName ? " ORDER BY c.search, c.id" : " ORDER BY c.id",
+        });
 
         return Query(sql.ToString(),
             r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6), Text(r, 7), (ChannelKind)r.GetInt32(8), r.GetBoolean(9)),
@@ -313,7 +330,68 @@ public sealed class Library
         },
         channelId).FirstOrDefault();
 
-    public void SetFavourite(long playlistId, string key, bool on) => Flag("favourite", "key", playlistId, key, on);
+    public void SetFavourite(long playlistId, string key, bool on) => Execute(on
+        ? "INSERT OR IGNORE INTO favourite(playlist_id, key, sort) VALUES($p0, $p1, (SELECT IFNULL(MAX(sort), 0) + 1 FROM favourite))"
+        : "DELETE FROM favourite WHERE playlist_id=$p0 AND key=$p1", playlistId, key);
+
+    /// <summary>Moves a favourite one place up (-1) or down (+1).</summary>
+    public void MoveFavourite(long playlistId, string key, int by)
+    {
+        var keys = FavouriteKeys(playlistId).ToList();
+        var from = keys.IndexOf(key);
+        var to = from + by;
+        if (from < 0 || to < 0 || to >= keys.Count) return;
+        (keys[from], keys[to]) = (keys[to], keys[from]);
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        for (var i = 0; i < keys.Count; i++)
+            Command(db, "UPDATE favourite SET sort=$p2 WHERE playlist_id=$p0 AND key=$p1", playlistId, keys[i], i).ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    /// <summary>Order of the All and category lists: by name, or as the playlist has them.</summary>
+    public bool SortByName { get; set; }
+
+    /// <summary>Hours added to every programme time, for guides that are off.</summary>
+    public int GuideOffsetHours { get; set; }
+
+    private long Offset => GuideOffsetHours * 3600L;
+
+    // ---- Backup ----
+
+    public IReadOnlyList<string> FavouriteKeys(long playlistId) =>
+        Query("SELECT key FROM favourite WHERE playlist_id=$p0 ORDER BY sort, rowid", r => r.GetString(0), playlistId);
+
+    public IReadOnlyList<string> HiddenKeys(long playlistId) =>
+        Query("SELECT key FROM hidden WHERE playlist_id=$p0", r => r.GetString(0), playlistId);
+
+    public IReadOnlyList<string> HiddenGroupNames(long playlistId) =>
+        Query("SELECT grp FROM hidden_group WHERE playlist_id=$p0", r => r.GetString(0), playlistId);
+
+    public IReadOnlyList<(string Key, string XmltvId)> ManualMappings(long playlistId) =>
+        Query("SELECT key, xmltv_id FROM epg_map WHERE playlist_id=$p0 AND manual=1", r => (r.GetString(0), r.GetString(1)), playlistId);
+
+    /// <summary>The user's renames and moves: of a whole category (by its playlist name) or of one channel (by key).</summary>
+    public IReadOnlyList<(string Source, string? Name, int? Kind)> GroupEdits(long playlistId) =>
+        Query("SELECT source_grp, name, vod FROM group_edit WHERE playlist_id=$p0", Edited, playlistId);
+
+    public IReadOnlyList<(string Source, string? Name, int? Kind)> ChannelEdits(long playlistId) =>
+        Query("SELECT key, grp, vod FROM channel_edit WHERE playlist_id=$p0", Edited, playlistId);
+
+    private static (string, string?, int?) Edited(SqliteDataReader r) =>
+        (r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2));
+
+    /// <summary>Puts a backed-up edit back. It takes effect on channels already here and on the next import.</summary>
+    public void RestoreEdit(long playlistId, bool wholeGroup, string source, string? name, int? kind) => Edit(playlistId, db => Command(db,
+        wholeGroup
+            ? "INSERT OR REPLACE INTO group_edit(playlist_id, source_grp, name, vod) VALUES($p0,$p1,$p2,$p3)"
+            : "INSERT OR REPLACE INTO channel_edit(playlist_id, key, grp, vod) VALUES($p0,$p1,$p2,$p3)",
+        playlistId, source, name, kind).ExecuteNonQuery());
+
+    /// <summary>A guide channel chosen by hand, restored before the guide itself has been downloaded.</summary>
+    public void RestoreMapping(long playlistId, string key, string xmltvId) =>
+        Execute("INSERT OR REPLACE INTO epg_map(playlist_id, key, xmltv_id, manual) VALUES($p0,$p1,$p2,1)", playlistId, key, xmltvId);
+
     public void SetHidden(long playlistId, string key, bool on) => Flag("hidden", "key", playlistId, key, on);
     public void SetGroupHidden(long playlistId, string group, bool on) => Flag("hidden_group", "grp", playlistId, group, on);
 
@@ -431,8 +509,8 @@ public sealed class Library
 
     // The channel row supplies the time shift, in hours, that the playlist asks for. It is looked up per mapped
     // channel, so one channel's programmes do not cost a pass over the whole playlist.
-    private const string AiringSource = """
-        FROM (SELECT key, xmltv_id, IFNULL((SELECT CAST(shift * 3600 AS INTEGER) FROM channel
+    private string AiringSource => $"""
+        FROM (SELECT key, xmltv_id, {Offset} + IFNULL((SELECT CAST(shift * 3600 AS INTEGER) FROM channel
                   WHERE channel.playlist_id=$p0 AND channel.key=epg_map.key LIMIT 1), 0) AS shift
               FROM epg_map WHERE playlist_id=$p0) m
         JOIN programme p ON p.playlist_id=$p0 AND p.channel=m.xmltv_id
@@ -455,7 +533,7 @@ public sealed class Library
         var result = new Dictionary<string, Airing>();
         foreach (var sameShift in mapped.GroupBy(m => m.Shift))
         {
-            var shift = sameShift.Key;
+            var shift = sameShift.Key + Offset;
             var playing = new Dictionary<string, Airing>();
             foreach (var (guide, airing) in Query(
                 "SELECT channel, start, stop, title FROM programme WHERE playlist_id=$p0 AND start<=$p1 AND stop>$p1",
@@ -525,13 +603,13 @@ public sealed class Library
             """,
             r =>
             {
-                var shift = r.GetInt64(3);
+                var shift = r.GetInt64(3) + Offset;
                 var airing = new Airing(DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(4) + shift),
                     DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5) + shift), r.GetString(6),
                     Text(r, 7), Text(r, 8), Text(r, 9), Text(r, 10));
                 return new ProgrammeHit(r.GetInt64(0), r.GetString(1), r.GetString(2), airing);
             },
-            playlistId, query, notEndedBy.ToUnixTimeSeconds(), SearchLimit);
+            playlistId, query, notEndedBy.ToUnixTimeSeconds() - Offset, SearchLimit);
     }
 
     private static DateTimeOffset Time(SqliteDataReader r, int i) => DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(i));
@@ -664,6 +742,7 @@ public sealed class Library
     {
         var db = new SqliteConnection(_connection);
         db.Open();
+        db.CreateFunction("resume_key", (string url) => ResumeKey(url), isDeterministic: true);
         return db;
     }
 

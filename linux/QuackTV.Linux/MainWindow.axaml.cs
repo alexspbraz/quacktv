@@ -168,6 +168,7 @@ public sealed partial class MainWindow : Window
         Logo.Cache = _settings.ShowLogos ? _paths.Logos : null;
         Topmost = _settings.AlwaysOnTop;
         _player.ApplySettings();
+        _ = _library.ApplySettingsAsync(_settings);
         SaveSettingsFile();
     }
 
@@ -230,6 +231,11 @@ public sealed partial class MainWindow : Window
             Item(row.Favourite ? L.T("Remove from favourites") : L.T("Add to favourites"), () => _ = _library.ToggleFavouriteAsync(row)),
             Item(row.Hidden ? L.T("Unhide channel") : L.T("Hide channel"), () => _ = _library.ToggleHiddenAsync(row)),
         };
+        if (_library.ShowingFavourites)
+        {
+            items.Add(Item(L.T("Move up"), () => _ = _library.MoveFavouriteAsync(row, -1)));
+            items.Add(Item(L.T("Move down"), () => _ = _library.MoveFavouriteAsync(row, 1)));
+        }
         if (row.Group.Length > 0 && _library.IsGroupHidden(row.Group))
             items.Add(Item(L.F("Unhide group \"{0}\"", row.Group), () => _ = _library.SetGroupHiddenAsync(row.Group, false)));
         items.Add(Item(L.T("Choose guide channel…"), () => ChooseGuideChannel(row)));

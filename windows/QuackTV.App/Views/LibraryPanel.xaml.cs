@@ -100,6 +100,11 @@ public partial class LibraryPanel : UserControl
         menu.Items.Add(Item(L.T("Play"), () => Model.Play(row)));
         menu.Items.Add(Item(row.Favourite ? L.T("Remove from favourites") : L.T("Add to favourites"), () => _ = Model.ToggleFavouriteAsync(row)));
         menu.Items.Add(Item(row.Hidden ? L.T("Unhide channel") : L.T("Hide channel"), () => _ = Model.ToggleHiddenAsync(row)));
+        if (Model.ShowingFavourites)
+        {
+            menu.Items.Add(Item(L.T("Move up"), () => _ = Model.MoveFavouriteAsync(row, -1)));
+            menu.Items.Add(Item(L.T("Move down"), () => _ = Model.MoveFavouriteAsync(row, 1)));
+        }
         if (row.Group.Length > 0 && Model.IsGroupHidden(row.Group))
             menu.Items.Add(Item(L.F("Unhide group \"{0}\"", row.Group), () => _ = Model.SetGroupHiddenAsync(row.Group, false)));
         menu.Items.Add(Item(L.T("Choose guide channel…"), () => ChooseGuideChannel(row)));

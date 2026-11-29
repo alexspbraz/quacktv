@@ -45,6 +45,10 @@
                     <ComboBoxItem Tag="10" Content="{l:T '10 seconds'}" />
                 </ComboBox>
 
+                <CheckBox x:Name="ReconnectBox" Content="{l:T 'Reconnect automatically'}" Margin="0,6,0,0" />
+                <Label Content="{l:T 'Guide time correction'}" Target="{Binding ElementName=OffsetBox}" />
+                <ComboBox x:Name="OffsetBox" DisplayMemberPath="Key" SelectedValuePath="Value" AutomationProperties.Name="{l:T 'Guide time correction'}" />
+
                 <TextBlock Style="{StaticResource Heading}" Text="{l:T 'Languages and subtitles'}" />
                 <Label Content="{l:T 'Preferred _audio languages'}" Target="{Binding ElementName=AudioLanguageBox}" />
                 <TextBox x:Name="AudioLanguageBox" AutomationProperties.Name="{l:T 'Preferred audio languages'}" />
@@ -52,6 +56,8 @@
                 <TextBox x:Name="SubtitleLanguageBox" AutomationProperties.Name="{l:T 'Preferred subtitle languages'}" />
                 <TextBlock Style="{StaticResource Note}" Text="{l:T 'Language codes in order of preference, such as por,pt,eng.'}" />
                 <CheckBox x:Name="SubtitlesOffBox" Content="{l:T 'Start with subtitles _off'}" />
+                <Label Content="{l:T 'Subtitle size'}" Target="{Binding ElementName=SizeBox}" />
+                <ComboBox x:Name="SizeBox" DisplayMemberPath="Key" SelectedValuePath="Value" AutomationProperties.Name="{l:T 'Subtitle size'}" />
 
                 <TextBlock Style="{StaticResource Heading}" Text="{l:T 'Appearance and start-up'}" />
                 <!-- Each language is named in itself, so it can be found from any other. -->
@@ -65,11 +71,20 @@
                     <ComboBoxItem Tag="System" Content="{l:T 'Same as Windows'}" />
                 </ComboBox>
                 <TextBlock Style="{StaticResource Note}" Text="{l:T 'A new theme appears the next time QuackTV starts.'}" />
+                <CheckBox x:Name="SortBox" Content="{l:T 'Sort channels by name'}" />
                 <CheckBox x:Name="LogosBox" Content="{l:T 'Show channel _logos (downloaded from the addresses in your playlist)'}" />
                 <CheckBox x:Name="PlayLastBox" Content="{l:T '_Play the last watched channel on start'}" />
                 <CheckBox x:Name="FullscreenBox" Content="{l:T 'Start in _fullscreen'}" />
                 <CheckBox x:Name="TopmostBox" Content="{l:T '_Keep the window on top'}" />
                 <TextBlock Style="{StaticResource Note}" Text="{l:T 'Each playlist has its own addresses and update times. Change them with the edit button in the sidebar.'}" />
+
+                <TextBlock Style="{StaticResource Heading}" Text="{l:T 'Backup'}" />
+                <TextBlock Style="{StaticResource Note}" Text="{l:T 'Playlist addresses often contain your password.'}" />
+                <CheckBox x:Name="AddressesBox" Content="{l:T 'Include the addresses (keep the file private)'}" />
+                <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="ExportButton" Content="{l:T 'Export backup…'}" Click="OnExport" Margin="0,0,8,8" />
+                    <Button x:Name="RestoreButton" Content="{l:T 'Restore backup…'}" Click="OnRestore" Margin="0,0,8,8" />
+                </WrapPanel>
 
                 <TextBlock Style="{StaticResource Heading}" Text="{l:T 'Data and diagnostics'}" />
                 <WrapPanel>

@@ -43,7 +43,11 @@ public sealed class App : Application
             catch (CultureNotFoundException) { } // an unusual file name
         RequestedThemeVariant = settings.Theme switch { "Light" => ThemeVariant.Light, "System" => ThemeVariant.Default, _ => ThemeVariant.Dark };
 
-        var library = new Library(Path.Combine(data, "quacktv.db"));
+        var library = new Library(Path.Combine(data, "quacktv.db"))
+        {
+            SortByName = settings.SortByName,
+            GuideOffsetHours = settings.GuideOffsetHours,
+        };
         var http = Downloader.CreateHttpClient();
         var temp = Path.Combine(data, "temp");
         AppPaths.RemoveLeftovers(temp);

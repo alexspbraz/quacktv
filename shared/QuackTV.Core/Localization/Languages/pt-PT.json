@@ -264,6 +264,22 @@
     "QuackTV could not start: {0}": "O QuackTV não conseguiu arrancar: {0}",
     "Same as the system": "Igual ao sistema",
     "System default": "Predefinição do sistema",
-    "Guide updated: 1 channel has programmes.": "Guia atualizado: 1 canal tem programação."
+    "Guide updated: 1 channel has programmes.": "Guia atualizado: 1 canal tem programação.",
+    "This is not a QuackTV backup.": "Isto não é uma cópia de segurança do QuackTV.",
+    "Continue watching": "Continuar a ver",
+    "Move up": "Mover para cima",
+    "Move down": "Mover para baixo",
+    "Sort channels by name": "Ordenar os canais por nome",
+    "Reconnect automatically": "Voltar a ligar automaticamente",
+    "Subtitle size": "Tamanho das legendas",
+    "Guide time correction": "Correção da hora do guia",
+    "{0} h": "{0} h",
+    "Backup": "Cópia de segurança",
+    "Include the addresses (keep the file private)": "Incluir os endereços (guarde o ficheiro em privado)",
+    "Playlist addresses often contain your password.": "Os endereços das listas contêm muitas vezes a sua palavra-passe.",
+    "Export backup…": "Exportar cópia de segurança…",
+    "Restore backup…": "Restaurar cópia de segurança…",
+    "Backup saved.": "Cópia de segurança guardada.",
+    "Restored {0} playlists.": "Foram restauradas {0} listas."
   }
 }

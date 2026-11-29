@@ -264,6 +264,22 @@
     "QuackTV could not start: {0}": "",
     "Same as the system": "",
     "System default": "",
-    "Guide updated: 1 channel has programmes.": ""
+    "Guide updated: 1 channel has programmes.": "",
+    "This is not a QuackTV backup.": "",
+    "Continue watching": "",
+    "Move up": "",
+    "Move down": "",
+    "Sort channels by name": "",
+    "Reconnect automatically": "",
+    "Subtitle size": "",
+    "Guide time correction": "",
+    "{0} h": "",
+    "Backup": "",
+    "Include the addresses (keep the file private)": "",
+    "Playlist addresses often contain your password.": "",
+    "Export backup…": "",
+    "Restore backup…": "",
+    "Backup saved.": "",
+    "Restored {0} playlists.": ""
   }
 }

@@ -72,6 +72,7 @@ public partial class MainWindow : Window
         Controls.Logo.Cache = _settings.ShowLogos ? _paths.Logos : null;
         Topmost = _settings.AlwaysOnTop;
         _player.ApplySettings();
+        _ = _library.ApplySettingsAsync(_settings);
         try
         {
             _settings.Save(_paths.SettingsFile);

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using QuackTV.Core.Epg;
 using QuackTV.Core.Logging;
 using QuackTV.Core.Playlists;
+using QuackTV.Core.Settings;
 using QuackTV.Core.Storage;
 
 namespace QuackTV.Core.ViewModels;
@@ -262,6 +263,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             new(L.T("All channels"), ChannelFilter.All),
             new(L.T("Favourites"), ChannelFilter.Favourites),
             new(L.T("Recently watched"), ChannelFilter.Recent),
+            new(L.T("Continue watching"), ChannelFilter.Continue),
             new(L.T("Hidden"), ChannelFilter.Hidden),
         };
         items.AddRange(groups.Where(g => !g.Hidden)
@@ -355,6 +357,37 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
     public Task ToggleFavouriteAsync(ChannelRow row) =>
         WriteAsync(id => _library.SetFavourite(id, row.Key, !row.Favourite));
+
+    /// <summary>Whether the listed channels are the favourites, which the user can put in order.</summary>
+    public bool ShowingFavourites => _selectedFilter?.Filter.Kind == FilterKind.Favourites;
+
+    public async Task MoveFavouriteAsync(ChannelRow row, int by)
+    {
+        await WriteAsync(id => _library.MoveFavourite(id, row.Key, by));
+        SelectedChannel = Channels.FirstOrDefault(c => c.Id == row.Id);
+    }
+
+    /// <summary>Takes up list order and guide time after the settings changed.</summary>
+    public async Task ApplySettingsAsync(AppSettings settings)
+    {
+        (_library.SortByName, _library.GuideOffsetHours) = (settings.SortByName, settings.GuideOffsetHours);
+        await LoadChannelsAsync();
+    }
+
+    public Task<string> ExportBackupAsync(AppSettings settings, bool includeAddresses) =>
+        Task.Run(() => Backup.Export(_library, settings, includeAddresses));
+
+    /// <summary>Adds the playlists of a backup, then downloads them.</summary>
+    /// <returns>How many playlists were added.</returns>
+    public async Task<int> ImportBackupAsync(string json, AppSettings settings)
+    {
+        var added = await Task.Run(() => Backup.Import(_library, settings, json));
+        await ApplySettingsAsync(settings);
+        ReloadPlaylists(added.FirstOrDefault() is var first && first > 0 ? first : null);
+        await ShowPlaylistAsync();
+        foreach (var id in added) await RefreshAsync(id);
+        return added.Count;
+    }
 
     public Task ToggleHiddenAsync(ChannelRow row) =>
         WriteAsync(id => _library.SetHidden(id, row.Key, !row.Hidden));

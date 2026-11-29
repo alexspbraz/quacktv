@@ -200,7 +200,7 @@ public sealed class GuideTests : IDisposable
             db.Open();
             var command = db.CreateCommand();
             command.CommandText = """
-                DROP TABLE resume; DROP TABLE group_edit; DROP TABLE channel_edit; ALTER TABLE channel DROP COLUMN source_grp;
+                ALTER TABLE favourite DROP COLUMN sort; DROP TABLE resume; DROP TABLE group_edit; DROP TABLE channel_edit; ALTER TABLE channel DROP COLUMN source_grp;
                 ALTER TABLE channel DROP COLUMN detected_vod; ALTER TABLE channel DROP COLUMN vod; ALTER TABLE channel DROP COLUMN protected;
                 DROP TABLE programme_search; DROP INDEX programme_by_start; DROP TABLE epg_map; DROP TABLE programme; DROP TABLE epg_channel;
                 ALTER TABLE playlist DROP COLUMN epg_user; ALTER TABLE playlist DROP COLUMN epg_hours;

@@ -27,6 +27,10 @@ public sealed class AppSettings
     public string SubtitleLanguage { get; set; } = "";
     public bool SubtitlesOff { get; set; }
     public bool ShowLogos { get; set; } = true;
+    public int SubtitlePercent { get; set; } = 100;
+    public bool AutoReconnect { get; set; } = true;
+    public bool SortByName { get; set; }
+    public int GuideOffsetHours { get; set; }
     public bool PlayLastOnStart { get; set; }
     public bool StartFullscreen { get; set; }
 
@@ -45,6 +49,8 @@ public sealed class AppSettings
         if (AudioLanguage.Length > 0) options["alang"] = AudioLanguage;
         if (SubtitleLanguage.Length > 0) options["slang"] = SubtitleLanguage;
         if (SubtitlesOff) options["sid"] = "no";
+        if (SubtitlePercent != 100)
+            options["sub-scale"] = (Math.Clamp(SubtitlePercent, 50, 300) / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
         return options;
     }
     public double? WindowLeft { get; set; }

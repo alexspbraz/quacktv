@@ -40,7 +40,11 @@ public partial class App : Application
             var settings = AppSettings.Load(Path.Combine(data, "settings.json"));
             ApplyLanguage(settings.Language);
             ApplyTheme(settings.Theme);
-            var library = new Library(Path.Combine(data, "quacktv.db"));
+            var library = new Library(Path.Combine(data, "quacktv.db"))
+            {
+                SortByName = settings.SortByName,
+                GuideOffsetHours = settings.GuideOffsetHours,
+            };
             var http = Downloader.CreateHttpClient();
             var temp = Path.Combine(data, "temp");
             AppPaths.RemoveLeftovers(temp);

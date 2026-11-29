@@ -356,7 +356,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _brokeAt = CanSeek && failed ? _position : 0;
         if (CanSeek && _last is { } done) SaveResume?.Invoke(done.Url, failed ? _position : _duration, _duration);
         ForgetProgress();
-        if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.Kind == ChannelKind.Vod) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
+        if (_settings.AutoReconnect && _last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.Kind == ChannelKind.Vod) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {
             _player?.Command("stop");
             Status = L.F("Reconnecting in {0} s (attempt {1} of {2})", (int)delay.TotalSeconds, _reconnect.Attempt, ReconnectPolicy.MaxAttempts);

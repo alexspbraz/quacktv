@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using QuackTV.Core.ViewModels;
 using QuackTV.Core.Logging;
 using QuackTV.Core.Playback;
@@ -23,7 +24,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         (_settings, _paths, _player, _library) = (settings, paths, player, library);
-        HistoryButton.IsEnabled = library is not null;
+        HistoryButton.IsEnabled = ExportButton.IsEnabled = RestoreButton.IsEnabled = library is not null;
 
         HwdecBox.SelectedValue = settings.Hwdec;
         Fill(AdapterBox, L.T("Chosen by Windows"), GraphicsCards().Select(n => KeyValuePair.Create(n, n)), settings.Adapter);
@@ -42,6 +43,16 @@ public partial class SettingsWindow : Window
         PlayLastBox.IsChecked = settings.PlayLastOnStart;
         FullscreenBox.IsChecked = settings.StartFullscreen;
         TopmostBox.IsChecked = settings.AlwaysOnTop;
+        ReconnectBox.IsChecked = settings.AutoReconnect;
+        SortBox.IsChecked = settings.SortByName;
+        Choose(SizeBox, new[] { 75, 100, 125, 150, 200 }, settings.SubtitlePercent, v => $"{v} %");
+        Choose(OffsetBox, Enumerable.Range(-12, 25), settings.GuideOffsetHours, v => L.F("{0} h", v > 0 ? $"+{v}" : $"{v}"));
+    }
+
+    private static void Choose(ComboBox box, IEnumerable<int> values, int current, Func<int, string> label)
+    {
+        box.ItemsSource = values.Append(current).Distinct().Order().Select(v => KeyValuePair.Create(label(v), v)).ToList();
+        box.SelectedValue = current;
     }
 
     private static void Fill(ComboBox box, string automatic, IEnumerable<KeyValuePair<string, string>> choices, string current)
@@ -68,7 +79,52 @@ public partial class SettingsWindow : Window
         _settings.PlayLastOnStart = PlayLastBox.IsChecked == true;
         _settings.StartFullscreen = FullscreenBox.IsChecked == true;
         _settings.AlwaysOnTop = TopmostBox.IsChecked == true;
+        _settings.AutoReconnect = ReconnectBox.IsChecked == true;
+        _settings.SortByName = SortBox.IsChecked == true;
+        _settings.SubtitlePercent = SizeBox.SelectedValue is int size ? size : 100;
+        _settings.GuideOffsetHours = OffsetBox.SelectedValue is int offset ? offset : 0;
         DialogResult = true;
+    }
+
+    /// <summary>True after a restore: the settings in memory are newer than what this window shows.</summary>
+    public bool Restored { get; private set; }
+
+    private async void OnExport(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { FileName = "quacktv-backup.json", Filter = "JSON|*.json" };
+        if (_library is null || dialog.ShowDialog(this) != true) return;
+        try
+        {
+            await File.WriteAllTextAsync(dialog.FileName, await _library.ExportBackupAsync(_settings, AddressesBox.IsChecked == true));
+            Result.Text = L.T("Backup saved.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Result.Text = ex.Message;
+        }
+    }
+
+    private async void OnRestore(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = $"JSON|*.json|{L.T("All files")}|*.*" };
+        if (_library is null || dialog.ShowDialog(this) != true) return;
+        IsEnabled = false;
+        try
+        {
+            if (new FileInfo(dialog.FileName).Length > 8 * 1024 * 1024) throw new InvalidDataException(L.T("This is not a QuackTV backup."));
+            var added = await _library.ImportBackupAsync(await File.ReadAllTextAsync(dialog.FileName), _settings);
+            Restored = true;
+            MessageBox.Show(this, L.F("Restored {0} playlists.", added), "QuackTV");
+            DialogResult = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Result.Text = ex.Message;
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
     }
 
     private void OnOpenData(object sender, RoutedEventArgs e) => OpenFolder(_paths.Data);
