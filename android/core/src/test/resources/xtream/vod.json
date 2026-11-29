@@ -1,0 +1,26 @@
+[
+ {
+  "num": 1,
+  "name": "Film 00001",
+  "stream_id": 201,
+  "stream_icon": "/poster.png",
+  "category_id": "10",
+  "container_extension": "mp4"
+ },
+ {
+  "num": 2,
+  "name": "Film 00002",
+  "stream_id": 202,
+  "stream_icon": "/poster.png",
+  "category_id": "11",
+  "container_extension": "mp4"
+ },
+ {
+  "num": 3,
+  "name": "Film 00003",
+  "stream_id": 203,
+  "stream_icon": "/poster.png",
+  "category_id": "10",
+  "container_extension": "mp4"
+ }
+]

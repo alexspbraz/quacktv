@@ -8,7 +8,10 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
+import app.quacktv.core.ChannelEntry
 import app.quacktv.core.ChannelMatcher
+import app.quacktv.core.XtreamAccount
+import app.quacktv.core.XtreamReader
 import app.quacktv.core.EpgChannel
 import app.quacktv.core.M3uParser
 import app.quacktv.core.MatchChannel
@@ -175,33 +178,69 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
             val playlist = dao.playlist(id) ?: throw PlaylistException(tr("That playlist no longer exists."))
             val source = Vault.open(playlist.source)
             if (source.isEmpty()) throw PlaylistException(tr("The playlist address could not be read. Enter it again."))
-            if (UrlPolicy.isRemote(source)) {
+            val account = XtreamAccount.parse(source)
+            if (account != null) {
+                refreshXtream(id, account, progress)
+            } else if (UrlPolicy.isRemote(source)) {
                 // Downloaded in full first so the database is write-locked only while parsing.
                 withTemp { temp ->
                     val download = fetch(source, temp, 500L * 1024 * 1024)
-                    temp.inputStream().use { import(id, it, UrlSource.REMOTE_PLAYLIST, download.finalAddress, progress) }
+                    temp.inputStream().use { importM3u(id, it, UrlSource.REMOTE_PLAYLIST, download.finalAddress, progress) }
                 }
             } else {
-                openLocal(source).use { import(id, it, UrlSource.LOCAL_PLAYLIST, null, progress) }
+                openLocal(source).use { importM3u(id, it, UrlSource.LOCAL_PLAYLIST, null, progress) }
             }
         }.also { matchGuide(id) }
     }
 
-    /** Swaps in a new channel list atomically. An empty or failing source leaves the old one in place. */
-    private suspend fun import(id: Long, input: InputStream, source: UrlSource, base: String?, progress: (Int) -> Unit): ImportResult {
+    private suspend fun importM3u(id: Long, input: InputStream, source: UrlSource, base: String?, progress: (Int) -> Unit): ImportResult {
         val parser = M3uParser(source, base)
+        val count = replaceChannels(id, parser.parse(input), { parser.epgUrl }, progress)
+        return ImportResult(count, parser.rejected)
+    }
+
+    private suspend fun refreshXtream(id: Long, account: XtreamAccount, progress: (Int) -> Unit): ImportResult {
+        // Everything is downloaded before anything is written, like a playlist.
+        val files = ArrayList<File>()
+        fun download(action: String?): File {
+            val temp = File.createTempFile("fetch", ".tmp", context.cacheDir).also(files::add)
+            fetch(account.call(action), temp, 500L * 1024 * 1024)
+            return temp
+        }
+        try {
+            download(null).inputStream().use { XtreamReader.checkLogin(it, now()) }
+            val liveGroups = download("get_live_categories")
+            val live = download("get_live_streams")
+            val filmGroups = download("get_vod_categories")
+            val films = download("get_vod_streams")
+            val liveNames = liveGroups.inputStream().use(XtreamReader::categories)
+            val filmNames = filmGroups.inputStream().use(XtreamReader::categories)
+            val count = live.inputStream().use { liveList ->
+                films.inputStream().use { filmList ->
+                    val entries = XtreamReader.live(account, liveNames, liveList) + XtreamReader.films(account, filmNames, filmList)
+                    replaceChannels(id, entries, { account.guide }, progress)
+                }
+            }
+            return ImportResult(count, 0)
+        } finally {
+            files.forEach { it.delete() }
+        }
+    }
+
+    /** Swaps in a new channel list atomically. An empty or failing source leaves the old one in place. */
+    private suspend fun replaceChannels(id: Long, entries: Sequence<ChannelEntry>, guide: () -> String?, progress: (Int) -> Unit): Int {
         var count = 0
         db.withTransaction {
             dao.deleteChannels(id)
             val digest = MessageDigest.getInstance("SHA-256")
-            for (batch in parser.parse(input).chunked(2000)) {
+            for (batch in entries.chunked(2000)) {
                 kotlin.coroutines.coroutineContext.ensureActive()
                 dao.insertChannels(
                     batch.map { c ->
                         count++
                         Channel(
                             playlistId = id,
-                            key = digest.digest("${c.tvgId ?: ""}\n${c.url}".toByteArray()).take(16).joinToString("") { "%02x".format(it) },
+                            key = c.key ?: digest.digest("${c.tvgId ?: ""}\n${c.url}".toByteArray()).take(16).joinToString("") { "%02x".format(it) },
                             name = c.name, search = fold(c.name), grp = c.group ?: "", url = c.url, tvgId = c.tvgId,
                             tvgName = c.tvgName, logo = c.logo?.takeIf(UrlPolicy::isRemote),
                             number = c.channelNumber?.toIntOrNull() ?: count, shift = c.shift,
@@ -214,9 +253,9 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
             if (count == 0) throw PlaylistException(tr("No playable channels were found."))
             applyEdits(id)
             val playlist = dao.playlist(id) ?: return@withTransaction
-            dao.update(playlist.copy(refreshed = now(), epgUrl = parser.epgUrl?.let(Vault::seal)))
+            dao.update(playlist.copy(refreshed = now(), epgUrl = guide()?.let(Vault::seal)))
         }
-        return ImportResult(count, parser.rejected)
+        return count
     }
 
     /**

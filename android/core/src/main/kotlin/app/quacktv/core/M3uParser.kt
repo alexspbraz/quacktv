@@ -26,6 +26,8 @@ data class ChannelEntry(
     val headers: String? = null,
     /** One of [Kind]. */
     val kind: Int = Kind.LIVE,
+    /** A stable key chosen by the source; null derives one from the address. */
+    val key: String? = null,
 )
 
 /** Where a channel belongs. Stored as these numbers. */

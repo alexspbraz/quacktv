@@ -9,6 +9,7 @@
 | OkHttp and Okio | Apache-2.0 |
 | Coil | Apache-2.0 |
 | [XZ for Java](https://tukaani.org/xz/java.html) | 0BSD |
+| Gson | Apache-2.0 |
 | Guava, through Media3 | Apache-2.0 |
 
 Because of NextLib, a distributed build of QuackTV is covered by the GPL-3.0 (see `LICENSE`), and its source must be

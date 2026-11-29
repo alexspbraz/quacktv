@@ -15,6 +15,7 @@ Get the APK from [Releases](https://github.com/alexspbraz/quacktv/releases/lates
 
 - M3U and extended M3U playlists from a web address or a file, several at once, refreshed automatically
 - Categories you can hide, rename and move (single channels too), favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
+- Xtream Codes login (server, username, password) as well as M3U addresses and files
 - XMLTV guides (plain, gzip or xz), up to five per playlist, the first one winning for a channel: automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
 - Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection

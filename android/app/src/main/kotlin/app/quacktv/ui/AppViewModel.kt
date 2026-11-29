@@ -24,6 +24,7 @@ import app.quacktv.data.Filter
 import app.quacktv.data.GuideChannel
 import app.quacktv.data.GuideResult
 import app.quacktv.core.splitGuides
+import app.quacktv.core.XtreamAccount
 import app.quacktv.data.Playlist
 import app.quacktv.data.Settings
 import app.quacktv.data.Vault
@@ -51,6 +52,11 @@ data class PlaylistForm(
     val guide: String = "",
     val refreshHours: Int = 24,
     val guideHours: Int = 12,
+    /** An Xtream login instead of [source]. */
+    val xtream: Boolean = false,
+    val server: String = "",
+    val user: String = "",
+    val password: String = "",
 )
 
 @OptIn(UnstableApi::class)
@@ -257,13 +263,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Playlists ----
 
-    fun form(p: Playlist) = PlaylistForm(p.id, p.name, Vault.open(p.source), Vault.open(p.epgOverride), p.refreshHours, p.epgHours)
+    fun form(p: Playlist): PlaylistForm {
+        val source = Vault.open(p.source)
+        val form = PlaylistForm(p.id, p.name, source, Vault.open(p.epgOverride), p.refreshHours, p.epgHours)
+        // An Xtream login is edited as its parts: the address would show the password.
+        val account = XtreamAccount.parse(source) ?: return form
+        return form.copy(source = "", xtream = true, server = account.server, user = account.user, password = account.password)
+    }
 
     /** @return false when the address is not usable, with the reason in [status]. */
     fun save(form: PlaylistForm): Boolean {
-        val source = form.source.trim()
+        var source = form.source.trim()
         val guide = form.guide.trim()
-        if (!UrlPolicy.isAllowed(source) || !(source.startsWith("content:") || source.startsWith("file:") || UrlPolicy.isRemote(source))) {
+        if (form.xtream) {
+            source = XtreamAccount.from(form.server, form.user.trim(), form.password)?.source ?: run {
+                status.value = tr("Enter the server, username and password.")
+                return false
+            }
+        } else if (!UrlPolicy.isAllowed(source) || !(source.startsWith("content:") || source.startsWith("file:") || UrlPolicy.isRemote(source))) {
             status.value = tr("Enter an http(s) address or pick a file.")
             return false
         }

@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
@@ -64,6 +66,7 @@ fun Field(
     onDone: (() -> Unit)? = null,
     /** For a box that takes a list, one per line. */
     lines: Int = 1,
+    secret: Boolean = false,
     onChange: (String) -> Unit,
 ) {
     // A list keeps the keyboard's Enter key, to start the next line.
@@ -71,7 +74,10 @@ fun Field(
     val focus = LocalFocusManager.current
     OutlinedTextField(
         value, onChange, label = { Text(label) }, singleLine = lines == 1, maxLines = lines,
-        keyboardOptions = if (address) {
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = if (secret) {
+            KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = action)
+        } else if (address) {
             KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = action)
         } else {
             KeyboardOptions(imeAction = action)
@@ -134,8 +140,15 @@ fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Uni
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(form.name, tr("Name"), Modifier.focusRequester(first)) { form = form.copy(name = it) }
-            Field(form.source, tr("M3U address"), address = true) { form = form.copy(source = it) }
-            Line(tr("Pick a file instead")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            Line(tr("Type"), value = if (form.xtream) "Xtream Codes" else tr("M3U address or file")) { form = form.copy(xtream = !form.xtream) }
+            if (form.xtream) {
+                Field(form.server, tr("Server address"), address = true) { form = form.copy(server = it) }
+                Field(form.user, tr("Username"), address = true) { form = form.copy(user = it) }
+                Field(form.password, tr("Password"), secret = true) { form = form.copy(password = it) }
+            } else {
+                Field(form.source, tr("M3U address"), address = true) { form = form.copy(source = it) }
+                Line(tr("Pick a file instead")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            }
             Field(form.guide, tr("Guide (XMLTV) addresses, optional, one per line"), address = true, lines = 5) { form = form.copy(guide = it) }
             Line(tr("Refresh playlist"), value = hours(form.refreshHours)) { form = form.copy(refreshHours = nextHours(form.refreshHours)) }
             if (initial.id != 0L) {
