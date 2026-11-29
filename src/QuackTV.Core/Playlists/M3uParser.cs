@@ -4,6 +4,9 @@ using System.Text.Json;
 
 namespace QuackTV.Core.Playlists;
 
+/// <summary>The numbers are stored in the library.</summary>
+public enum ChannelKind { Live = 0, Vod = 1, Radio = 2 }
+
 public sealed record ChannelEntry(string Name, string Url)
 {
     public string? TvgId { get; init; }
@@ -18,8 +21,8 @@ public sealed record ChannelEntry(string Name, string Url)
     public string? Referrer { get; init; }
     /// <summary>"Name: value" lines.</summary>
     public string? Headers { get; init; }
-    /// <summary>A film, episode or other recording rather than a live channel.</summary>
-    public bool IsVod { get; init; }
+    /// <summary>Live TV, a recording (film, episode), or radio and music.</summary>
+    public ChannelKind Kind { get; init; }
     /// <summary>The playlist marks it as DRM-protected, which is not supported.</summary>
     public bool IsProtected { get; init; }
 }
@@ -131,7 +134,7 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
             UserAgent = pending.UserAgent,
             Referrer = pending.Referrer,
             Headers = pending.Headers.Count == 0 ? null : string.Join('\n', pending.Headers.Select(h => $"{h.Key}: {h.Value}")),
-            IsVod = IsRecording(url, pending),
+            Kind = Classify(url, pending),
             IsProtected = pending.Protected,
         };
     }
@@ -181,17 +184,21 @@ public sealed class M3uParser(UrlSource source, Uri baseAddress)
 
     private static readonly string[] VideoFiles = [".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".mpg", ".mpeg", ".m4v"];
 
-    // Only signs that mean "recording". A group called "Movies" may well hold live film channels.
-    private static bool IsRecording(string url, Pending pending)
+    private static readonly string[] AudioFiles = [".mp3", ".aac", ".m4a", ".ogg", ".opus", ".flac", ".wma"];
+
+    // Only signs the playlist or address gives. A group called "Movies" may well hold live film channels.
+    private static ChannelKind Classify(string url, Pending pending)
     {
         var a = pending.Attributes;
-        if (string.Equals(Value(a, "radio"), "true", StringComparison.OrdinalIgnoreCase)) return false;
-        var type = Value(a, "tvg-type") ?? Value(a, "type");
-        if (type?.ToLowerInvariant() is "movie" or "movies" or "series" or "vod") return true;
-        if (string.Equals(Value(a, "media"), "true", StringComparison.OrdinalIgnoreCase) || pending.Duration > 0) return true;
+        var type = (Value(a, "tvg-type") ?? Value(a, "type"))?.ToLowerInvariant();
         var path = url.Split('?', '#')[0];
-        return path.Contains("/movie/", StringComparison.OrdinalIgnoreCase) || path.Contains("/series/", StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(Value(a, "radio"), "true", StringComparison.OrdinalIgnoreCase) || type is "radio" or "music"
+            || AudioFiles.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase))) return ChannelKind.Radio;
+        var recording = type is "movie" or "movies" or "series" or "vod"
+            || string.Equals(Value(a, "media"), "true", StringComparison.OrdinalIgnoreCase) || pending.Duration > 0
+            || path.Contains("/movie/", StringComparison.OrdinalIgnoreCase) || path.Contains("/series/", StringComparison.OrdinalIgnoreCase)
             || VideoFiles.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+        return recording ? ChannelKind.Vod : ChannelKind.Live;
     }
 
     private static void ParseVlcOption(string option, Pending pending)

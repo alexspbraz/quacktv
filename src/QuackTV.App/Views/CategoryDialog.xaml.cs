@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using QuackTV.App.ViewModels;
+using QuackTV.Core.Playlists;
 
 namespace QuackTV.App.Views;
 
@@ -25,7 +26,7 @@ public partial class CategoryDialog : Window
         var selected = Categories.SelectedItems.Cast<Item>().Select(i => i.Name).ToHashSet();
         var items = _model.AllGroups()
             .Where(g => g.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase))
-            .Select(g => new Item(g.Name, g.Count, !g.Hidden, g.Vod ? "VOD" : "Live TV"))
+            .Select(g => new Item(g.Name, g.Count, !g.Hidden, g.Kind switch { ChannelKind.Vod => "VOD", ChannelKind.Radio => "Radio", _ => "Live TV" }))
             .ToList();
         Categories.ItemsSource = items;
         foreach (var item in items.Where(i => selected.Contains(i.Name))) Categories.SelectedItems.Add(item);
@@ -59,8 +60,9 @@ public partial class CategoryDialog : Window
 
     private async void OnShow(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsHiddenAsync(n, false));
     private async void OnHide(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsHiddenAsync(n, true));
-    private async void OnVod(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsVodAsync(n, true));
-    private async void OnLive(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsVodAsync(n, false));
+    private async void OnVod(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsKindAsync(n, ChannelKind.Vod));
+    private async void OnLive(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsKindAsync(n, ChannelKind.Live));
+    private async void OnRadio(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsKindAsync(n, ChannelKind.Radio));
 
     private async void OnRename(object sender, RoutedEventArgs e)
     {

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using QuackTV.App.ViewModels;
+using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
 
 namespace QuackTV.App.Views;
@@ -23,13 +24,15 @@ public partial class LibraryPanel : UserControl
         };
     }
 
+    private static readonly (string, ChannelKind)[] Kinds = [("Live TV", ChannelKind.Live), ("VOD", ChannelKind.Vod), ("Radio", ChannelKind.Radio)];
+
     private void ShowSection(Section section) =>
-        (section switch { Section.Live => LiveTab, Section.Vod => VodTab, _ => AllTab }).IsChecked = true;
+        (section switch { Section.Live => LiveTab, Section.Vod => VodTab, Section.Radio => RadioTab, _ => AllTab }).IsChecked = true;
 
     private void OnSection(object sender, RoutedEventArgs e)
     {
         if (DataContext is LibraryViewModel model)
-            model.Section = sender == LiveTab ? Section.Live : sender == VodTab ? Section.Vod : Section.All;
+            model.Section = sender == LiveTab ? Section.Live : sender == VodTab ? Section.Vod : sender == RadioTab ? Section.Radio : Section.All;
     }
 
     private void OnEditCategories(object sender, RoutedEventArgs e)
@@ -101,7 +104,8 @@ public partial class LibraryPanel : UserControl
         menu.Items.Add(Item("Choose guide channel\u2026", () => ChooseGuideChannel(row)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Move to category\u2026", () => MoveToCategory(row)));
-        menu.Items.Add(Item(row.Vod ? "Mark as Live TV" : "Mark as VOD", () => _ = Model.SetChannelVodAsync(row, !row.Vod)));
+        foreach (var (label, kind) in Kinds)
+            if (kind != row.Kind) menu.Items.Add(Item($"Move to {label}", () => _ = Model.SetChannelKindAsync(row, kind)));
         menu.Items.Add(Item("Undo changes to this channel", () => _ = Model.ResetChannelAsync(row)));
     }
 
@@ -116,8 +120,8 @@ public partial class LibraryPanel : UserControl
         }
         menu.Items.Add(Item($"Hide category \"{group}\"", () => _ = Model.SetGroupHiddenAsync(group, true)));
         menu.Items.Add(Item("Rename\u2026", () => Rename(group)));
-        if (Model.Section != Section.Vod) menu.Items.Add(Item("Move to VOD", () => _ = Model.SetGroupsVodAsync([group], true)));
-        if (Model.Section != Section.Live) menu.Items.Add(Item("Move to Live TV", () => _ = Model.SetGroupsVodAsync([group], false)));
+        foreach (var (label, kind) in Kinds)
+            if ((int)Model.Section - 1 != (int)kind) menu.Items.Add(Item($"Move to {label}", () => _ = Model.SetGroupsKindAsync([group], kind)));
     }
 
     private void ChooseGuideChannel(ChannelRow row)

@@ -35,6 +35,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private string _search = "", _message = "";
     private Section _section = Section.All;
     private long? _sectionChosenFor;
+    private bool _hasVod, _hasRadio;
     private IReadOnlyList<Airing> _upcoming = [];
     private Airing? _selectedProgramme;
 
@@ -61,7 +62,11 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public IReadOnlyList<Airing> Upcoming { get => _upcoming; private set => Change(ref _upcoming, value); }
     public Airing? SelectedProgramme { get => _selectedProgramme; set => Change(ref _selectedProgramme, value); }
 
-    /// <summary>Live TV, recordings or both. Filters the groups and the channel list.</summary>
+    /// <summary>The VOD and Radio tabs exist only while there is something to show in them.</summary>
+    public bool HasVod { get => _hasVod; private set => Change(ref _hasVod, value); }
+    public bool HasRadio { get => _hasRadio; private set => Change(ref _hasRadio, value); }
+
+    /// <summary>Live TV, VOD, radio or everything. Filters the groups and the channel list.</summary>
     public Section Section
     {
         get => _section;
@@ -228,16 +233,23 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private async Task LoadFiltersAsync()
     {
         var playlist = _selectedPlaylist;
-        // A playlist with both opens on Live TV; this happens once, then the user's choice stands.
-        if (playlist is not null && _sectionChosenFor != playlist.Id)
+        IReadOnlyList<ChannelKind> kinds = playlist is null ? [] : await Task.Run(() => _library.Kinds(playlist.Id));
+        if (playlist?.Id != _selectedPlaylist?.Id) return;
+        HasVod = kinds.Contains(ChannelKind.Vod);
+        HasRadio = kinds.Contains(ChannelKind.Radio);
+
+        // A playlist with several types opens on Live TV; this happens once, then the user's choice stands.
+        var wanted = _section;
+        if (playlist is not null && _sectionChosenFor != playlist.Id && kinds.Count > 0)
         {
-            var all = await Task.Run(() => (Live: _library.Groups(playlist.Id, Section.Live).Count, Vod: _library.Groups(playlist.Id, Section.Vod).Count));
-            if (all.Live + all.Vod > 0)
-            {
-                _sectionChosenFor = playlist.Id;
-                _section = all is { Live: > 0, Vod: > 0 } ? Section.Live : Section.All;
-                Notify(nameof(Section));
-            }
+            _sectionChosenFor = playlist.Id;
+            wanted = kinds.Count > 1 && kinds.Contains(ChannelKind.Live) ? Section.Live : Section.All;
+        }
+        if (wanted == Section.Vod && !HasVod || wanted == Section.Radio && !HasRadio) wanted = Section.All; // its tab is gone
+        if (wanted != _section)
+        {
+            _section = wanted;
+            Notify(nameof(Section));
         }
         var section = _section;
         var groups = playlist is null ? [] : await Task.Run(() => _library.Groups(playlist.Id, section));
@@ -365,17 +377,17 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         await WriteAsync(id => _library.RenameGroup(id, group, newName));
     }
 
-    public Task SetGroupsVodAsync(IReadOnlyList<string> groups, bool vod) =>
+    public Task SetGroupsKindAsync(IReadOnlyList<string> groups, ChannelKind kind) =>
         WriteAsync(id =>
         {
-            foreach (var group in groups) _library.SetGroupVod(id, group, vod);
+            foreach (var group in groups) _library.SetGroupKind(id, group, kind);
         });
 
     public Task MoveChannelAsync(ChannelRow row, string group) =>
         WriteAsync(id => _library.MoveChannel(id, row.Key, group));
 
-    public Task SetChannelVodAsync(ChannelRow row, bool vod) =>
-        WriteAsync(id => _library.SetChannelVod(id, row.Key, vod));
+    public Task SetChannelKindAsync(ChannelRow row, ChannelKind kind) =>
+        WriteAsync(id => _library.SetChannelKind(id, row.Key, kind));
 
     public Task ResetChannelAsync(ChannelRow row) => WriteAsync(id => _library.ResetChannel(id, row.Key));
 

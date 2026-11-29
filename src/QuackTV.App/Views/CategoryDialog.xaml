@@ -20,6 +20,7 @@
             <Button Content="Re_name…" Click="OnRename" Margin="0,0,8,6" />
             <Button Content="Move to _VOD" Click="OnVod" Margin="0,0,8,6" />
             <Button Content="Move to _Live TV" Click="OnLive" Margin="0,0,8,6" />
+            <Button Content="Move to Ra_dio" Click="OnRadio" Margin="0,0,8,6" />
         </WrapPanel>
         <ListBox x:Name="Categories" Margin="0,8,0,0" SelectionMode="Extended" ItemContainerStyle="{StaticResource CompactItem}"
                  HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Categories">

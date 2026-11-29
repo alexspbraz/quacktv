@@ -156,6 +156,7 @@ public sealed class LibraryViewModelTests : IDisposable
         await _model.OpenPlaylistFileAsync(path);
         await Until(() => Shown.SequenceEqual(["news"]));
         Assert.Equal(Section.Live, _model.Section);
+        Assert.Equal((true, false), (_model.HasVod, _model.HasRadio));
         Assert.DoesNotContain(_model.Filters, f => f.Label == "Films");
 
         _model.Section = Section.Vod;
@@ -163,13 +164,14 @@ public sealed class LibraryViewModelTests : IDisposable
 
         await _model.RenameGroupAsync("Films", "Cinema");
         Assert.Contains(_model.Filters, f => f.Label == "Cinema");
-        await _model.SetGroupsVodAsync(["Cinema"], false);
-        Assert.Empty(Shown);
-        _model.Section = Section.All;
+        await _model.SetGroupsKindAsync(["Cinema"], ChannelKind.Radio);
+        // the VOD tab has nothing left, so it goes and everything is shown
+        Assert.Equal((false, true, Section.All), (_model.HasVod, _model.HasRadio, _model.Section));
         await Until(() => Shown.Length == 2);
         await _model.SetGroupsHiddenAsync(["TV", "Cinema"], true);
         Assert.Empty(Shown);
         Assert.Equal(2, _model.AllGroups().Count(g => g.Hidden));
+        Assert.Equal((false, false), (_model.HasVod, _model.HasRadio));
     }
 
     [Fact]

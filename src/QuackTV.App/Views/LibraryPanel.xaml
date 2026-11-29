@@ -4,6 +4,9 @@
              xmlns:controls="clr-namespace:QuackTV.App.Controls"
              Background="{DynamicResource PanelBrush}"
              TextElement.Foreground="{DynamicResource TextBrush}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="2*" MaxWidth="240" />
@@ -24,7 +27,8 @@
             </WrapPanel>
             <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,6">
                 <RadioButton x:Name="LiveTab" Content="Live TV" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="Live TV" />
-                <RadioButton x:Name="VodTab" Content="VOD" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="VOD" />
+                <RadioButton x:Name="VodTab" Content="VOD" Style="{StaticResource SectionTab}" Checked="OnSection" Visibility="{Binding HasVod, Converter={StaticResource Visible}}" AutomationProperties.Name="VOD" />
+                <RadioButton x:Name="RadioTab" Content="Radio" Style="{StaticResource SectionTab}" Checked="OnSection" Visibility="{Binding HasRadio, Converter={StaticResource Visible}}" ToolTip="Radio and music" AutomationProperties.Name="Radio and music" />
                 <RadioButton x:Name="AllTab" Content="All" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="Everything" />
             </UniformGrid>
             <Button DockPanel.Dock="Bottom" Content="Edit categories…" Click="OnEditCategories" HorizontalAlignment="Stretch" Margin="0,6,0,0" ToolTip="Show, hide, rename or move categories" />

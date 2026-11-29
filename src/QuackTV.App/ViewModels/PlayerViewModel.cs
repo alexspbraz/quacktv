@@ -124,7 +124,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Only for recordings: a live stream played faster runs out of data, and slower falls out of its window.</summary>
-    public bool CanChangeSpeed => _last is not { } last || !ReconnectPolicy.Applies(last.Url, failed: false, last.Channel?.IsVod == true);
+    public bool CanChangeSpeed => _last is not { } last || !ReconnectPolicy.Applies(last.Url, failed: false, last.Channel?.Kind == ChannelKind.Vod);
 
     /// <summary>Playback speed; goes back to normal for the next channel.</summary>
     public double Speed
@@ -225,7 +225,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _stall.Stop();
         if (!Active) return;
         Log.Warn($"stream dropped: {error ?? "ended"}");
-        if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.IsVod == true) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
+        if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.Kind == ChannelKind.Vod) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {
             _player?.Command("stop");
             Status = $"Reconnecting in {delay.TotalSeconds:0} s (attempt {_reconnect.Attempt} of {ReconnectPolicy.MaxAttempts})";

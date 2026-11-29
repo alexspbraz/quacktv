@@ -25,7 +25,7 @@ public sealed class CategoryTests : IDisposable
     }
 
     private static ChannelEntry Channel(string name, string group, bool vod = false) =>
-        new(name, $"http://h/{name}") { Group = group, IsVod = vod };
+        new(name, $"http://h/{name}") { Group = group, Kind = vod ? ChannelKind.Vod : ChannelKind.Live };
 
     private void Load(params ChannelEntry[] channels) => _library.ReplaceChannels(_id, channels, () => null);
 
@@ -47,14 +47,44 @@ public sealed class CategoryTests : IDisposable
     [InlineData("5400", "", "http://h/1", true)]
     [InlineData("-1", "media=\"true\"", "http://h/ep.m3u8", true)]
     [InlineData("-1", "tvg-type=\"movie\"", "http://h/1", true)]
-    [InlineData("-1", "radio=\"true\" media=\"true\"", "http://h/radio.m3u8", false)]
     [InlineData("-1", "group-title=\"Movies\"", "http://h/channel.m3u8", false)] // a live film channel
     public void Tells_recordings_from_live_channels(string duration, string attributes, string url, bool vod)
     {
         var text = $"#EXTINF:{duration} {attributes},A\n{url}\n";
         var parser = new M3uParser(UrlSource.RemotePlaylist, new Uri("http://h/list.m3u"));
 
-        Assert.Equal(vod, parser.Parse(new MemoryStream(Encoding.UTF8.GetBytes(text))).Single().IsVod);
+        Assert.Equal(vod ? ChannelKind.Vod : ChannelKind.Live, parser.Parse(new MemoryStream(Encoding.UTF8.GetBytes(text))).Single().Kind);
+    }
+
+    [Theory]
+    [InlineData("radio=\"true\"", "http://h/radio.m3u8")]
+    [InlineData("radio=\"true\" media=\"true\"", "http://h/radio.m3u8")]
+    [InlineData("tvg-type=\"music\"", "http://h/1")]
+    [InlineData("", "http://h/live/stream.mp3?x=1")]
+    [InlineData("", "http://h/song.flac")]
+    public void Recognises_radio_and_music(string attributes, string url)
+    {
+        var parser = new M3uParser(UrlSource.RemotePlaylist, new Uri("http://h/list.m3u"));
+        var text = $"#EXTINF:-1 {attributes},A\n{url}\n";
+
+        Assert.Equal(ChannelKind.Radio, parser.Parse(new MemoryStream(Encoding.UTF8.GetBytes(text))).Single().Kind);
+    }
+
+    [Fact]
+    public void Radio_is_listed_apart_and_only_visible_types_are_reported()
+    {
+        Load(Channel("news", "TV"), Channel("fm", "Radios") with { Kind = ChannelKind.Radio }, Channel("film", "Films", vod: true));
+
+        Assert.Equal(["fm"], Names(Section.Radio));
+        Assert.Equal([("Radios", 1)], Groups(Section.Radio));
+        Assert.Equal([ChannelKind.Live, ChannelKind.Vod, ChannelKind.Radio], _library.Kinds(_id).Order());
+
+        _library.SetGroupsHidden(_id, ["Radios"], true);
+        _library.SetHidden(_id, Row("film").Key, true);
+        Assert.Equal([ChannelKind.Live], _library.Kinds(_id));
+
+        _library.SetGroupKind(_id, "TV", ChannelKind.Radio);
+        Assert.Equal([ChannelKind.Radio], _library.Kinds(_id));
     }
 
     [Theory]
@@ -84,7 +114,7 @@ public sealed class CategoryTests : IDisposable
         Assert.Equal(["news", "film", "sport"], Names());
         Assert.Equal([("TV", 2)], Groups(Section.Live));
         Assert.Equal([("Films", 1)], Groups(Section.Vod));
-        Assert.True(_library.Get(Row("film").Id)!.IsVod);
+        Assert.Equal(ChannelKind.Vod, _library.Get(Row("film").Id)!.Kind);
     }
 
     [Fact]
@@ -131,14 +161,14 @@ public sealed class CategoryTests : IDisposable
     {
         Load(Channel("a", "Shows"), Channel("b", "Shows"), Channel("c", "News"));
 
-        _library.SetGroupVod(_id, "Shows", true);
-        _library.SetChannelVod(_id, Row("c").Key, true);
+        _library.SetGroupKind(_id, "Shows", ChannelKind.Vod);
+        _library.SetChannelKind(_id, Row("c").Key, ChannelKind.Vod);
         Load(Channel("a", "Shows"), Channel("b", "Shows"), Channel("c", "News"), Channel("d", "Shows"));
 
         Assert.Equal(["a", "b", "c", "d"], Names(Section.Vod));
-        _library.SetChannelVod(_id, Row("a").Key, false); // one channel against its category
+        _library.SetChannelKind(_id, Row("a").Key, ChannelKind.Live); // one channel against its category
         Assert.Equal(["a"], Names(Section.Live));
-        _library.SetGroupVod(_id, "Shows", false); // the whole category again, exceptions forgotten
+        _library.SetGroupKind(_id, "Shows", ChannelKind.Live); // the whole category again, exceptions forgotten
         Assert.Equal(["a", "b", "d"], Names(Section.Live));
     }
 
@@ -162,7 +192,7 @@ public sealed class CategoryTests : IDisposable
     {
         Load(Channel("a", "One"), Channel("b", "Two", vod: true));
         _library.RenameGroup(_id, "One", "Renamed");
-        _library.SetGroupVod(_id, "Two", false);
+        _library.SetGroupKind(_id, "Two", ChannelKind.Live);
 
         _library.ResetCategories(_id);
 

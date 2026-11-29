@@ -27,7 +27,7 @@ public sealed record ProgrammeHit(long ChannelId, string Key, string ChannelName
 
 /// <summary>What the channel list shows; the stream address is fetched only when a channel is played.</summary>
 public sealed class ChannelRow(long id, string key, string name, string group, bool favourite, bool hidden, string? logo,
-    string? number = null, bool vod = false, bool isProtected = false) : INotifyPropertyChanged
+    string? number = null, ChannelKind kind = ChannelKind.Live, bool isProtected = false) : INotifyPropertyChanged
 {
     private Airing? _now;
     private double _progress;
@@ -38,7 +38,7 @@ public sealed class ChannelRow(long id, string key, string name, string group, b
     public string Group { get; } = group;
     public bool Favourite { get; } = favourite;
     public bool Hidden { get; } = hidden;
-    public bool Vod { get; } = vod;
+    public ChannelKind Kind { get; } = kind;
     public bool Protected { get; } = isProtected;
     public string? Logo { get; } = logo;
     /// <summary>The playlist's channel number (tvg-chno).</summary>
@@ -61,11 +61,10 @@ public sealed class ChannelRow(long id, string key, string name, string group, b
     }
 }
 
-/// <param name="Vod">True when everything in the group is a recording.</param>
-public sealed record GroupInfo(string Name, int Count, bool Hidden, bool Vod = false);
+public sealed record GroupInfo(string Name, int Count, bool Hidden, ChannelKind Kind = ChannelKind.Live);
 
-/// <summary>Live channels and recordings are browsed apart.</summary>
-public enum Section { All, Live, Vod }
+/// <summary>Live TV, recordings and radio are browsed apart. After All, one above <see cref="ChannelKind"/>.</summary>
+public enum Section { All, Live, Vod, Radio }
 
 public enum FilterKind { All, Favourites, Recent, Hidden, Group }
 
@@ -141,7 +140,7 @@ public sealed class Library
         """;
     private const string RebuildSearch = "INSERT INTO programme_search(programme_search) VALUES('rebuild')";
 
-    // Version 4: Live / VOD and the user's own categories. grp and vod are what is shown; they are worked out from the
+    // Version 4: channel types and the user's own categories. The vod columns hold a ChannelKind. grp and vod are what is shown; they are worked out from the
     // playlist's values (source_grp, detected_vod) and the edits, which are keyed so a refresh keeps them.
     private const string CategorySchema = """
         ALTER TABLE channel ADD COLUMN source_grp TEXT NOT NULL DEFAULT '';
@@ -223,7 +222,7 @@ public sealed class Library
             object?[] values =
             [
                 playlistId, Key(c), c.Name, TextFold.Fold(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
-                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, c.IsVod, c.IsProtected,
+                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, (int)c.Kind, c.IsProtected,
             ];
             for (var i = 0; i < p.Length; i++) p[i].Value = values[i] ?? DBNull.Value;
             insert.ExecuteNonQuery();
@@ -267,8 +266,8 @@ public sealed class Library
         sql.Append(filter.Kind == FilterKind.Recent ? $" ORDER BY w.watched DESC, c.id LIMIT {RecentLimit}" : " ORDER BY c.id");
 
         return Query(sql.ToString(),
-            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6), Text(r, 7), r.GetBoolean(8), r.GetBoolean(9)),
-            playlistId, term, filter.Group, section == Section.Vod);
+            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6), Text(r, 7), (ChannelKind)r.GetInt32(8), r.GetBoolean(9)),
+            playlistId, term, filter.Group, (int)section - 1);
     }
 
     /// <summary>Named groups in playlist order, with what each holds in the chosen section.</summary>
@@ -279,7 +278,17 @@ public sealed class Library
         WHERE c.playlist_id=$p0 AND c.grp<>''{(section == Section.All ? "" : " AND c.vod=$p1")}
         GROUP BY c.grp ORDER BY MIN(c.id)
         """,
-        r => new GroupInfo(r.GetString(0), r.GetInt32(1), r.GetBoolean(2), r.GetBoolean(3)), playlistId, section == Section.Vod);
+        r => new GroupInfo(r.GetString(0), r.GetInt32(1), r.GetBoolean(2), (ChannelKind)r.GetInt32(3)), playlistId, (int)section - 1);
+
+    /// <summary>The types of channel the playlist has that are not hidden.</summary>
+    public IReadOnlyList<ChannelKind> Kinds(long playlistId) => Query(
+        """
+        SELECT DISTINCT c.vod FROM channel c
+        WHERE c.playlist_id=$p0
+          AND NOT EXISTS(SELECT 1 FROM hidden h WHERE h.playlist_id=$p0 AND h.key=c.key)
+          AND NOT EXISTS(SELECT 1 FROM hidden_group g WHERE g.playlist_id=$p0 AND g.grp=c.grp)
+        """,
+        r => (ChannelKind)r.GetInt32(0), playlistId);
 
     public ChannelEntry? Get(long channelId) => Query(
         """
@@ -290,7 +299,7 @@ public sealed class Library
         {
             TvgId = Text(r, 2), TvgName = Text(r, 3), Logo = Text(r, 4), Group = Text(r, 5), Language = Text(r, 6),
             Country = Text(r, 7), Shift = r.GetDouble(8), ChannelNumber = Text(r, 9), UserAgent = Text(r, 10),
-            Referrer = Text(r, 11), Headers = Text(r, 12), IsVod = r.GetBoolean(13), IsProtected = r.GetBoolean(14),
+            Referrer = Text(r, 11), Headers = Text(r, 12), Kind = (ChannelKind)r.GetInt32(13), IsProtected = r.GetBoolean(14),
         },
         channelId).FirstOrDefault();
 
@@ -564,23 +573,23 @@ public sealed class Library
         });
     }
 
-    /// <summary>Moves a whole category to VOD or Live TV, replacing exceptions made for single channels in it.</summary>
-    public void SetGroupVod(long playlistId, string group, bool vod) => Edit(playlistId, db =>
+    /// <summary>Moves a whole category to another section, replacing exceptions made for single channels in it.</summary>
+    public void SetGroupKind(long playlistId, string group, ChannelKind kind) => Edit(playlistId, db =>
     {
         Command(db, "UPDATE channel_edit SET vod=NULL WHERE playlist_id=$p0 AND key IN (SELECT key FROM channel WHERE playlist_id=$p0 AND grp=$p1)",
             playlistId, group).ExecuteNonQuery();
-        Command(db, SourcesOf + "ON CONFLICT(playlist_id, source_grp) DO UPDATE SET vod=excluded.vod", playlistId, group, null, vod).ExecuteNonQuery();
+        Command(db, SourcesOf + "ON CONFLICT(playlist_id, source_grp) DO UPDATE SET vod=excluded.vod", playlistId, group, null, (int)kind).ExecuteNonQuery();
         // channels the user moved into this category have their own row
-        Command(db, "UPDATE channel_edit SET vod=$p2 WHERE playlist_id=$p0 AND grp=$p1", playlistId, group, vod).ExecuteNonQuery();
+        Command(db, "UPDATE channel_edit SET vod=$p2 WHERE playlist_id=$p0 AND grp=$p1", playlistId, group, (int)kind).ExecuteNonQuery();
     });
 
     public void MoveChannel(long playlistId, string key, string group) => Edit(playlistId, db => Command(db,
         "INSERT INTO channel_edit(playlist_id, key, grp) VALUES($p0,$p1,$p2) ON CONFLICT(playlist_id, key) DO UPDATE SET grp=excluded.grp",
         playlistId, key, group.Trim()).ExecuteNonQuery());
 
-    public void SetChannelVod(long playlistId, string key, bool vod) => Edit(playlistId, db => Command(db,
+    public void SetChannelKind(long playlistId, string key, ChannelKind kind) => Edit(playlistId, db => Command(db,
         "INSERT INTO channel_edit(playlist_id, key, vod) VALUES($p0,$p1,$p2) ON CONFLICT(playlist_id, key) DO UPDATE SET vod=excluded.vod",
-        playlistId, key, vod).ExecuteNonQuery());
+        playlistId, key, (int)kind).ExecuteNonQuery());
 
     public void ResetChannel(long playlistId, string key) => Edit(playlistId, db =>
         Command(db, "DELETE FROM channel_edit WHERE playlist_id=$p0 AND key=$p1", playlistId, key).ExecuteNonQuery());

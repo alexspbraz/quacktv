@@ -64,13 +64,13 @@ Get the latest files from **[Releases](https://github.com/alexspbraz/quacktv/rel
 
 Right-click a channel to favourite, hide or move it, or to correct its guide match. Press **Ctrl+G** for the TV guide.
 
-**Categories:** switch between **Live TV**, **VOD** and **All** above the category list. **Edit categories** shows or hides several at once, renames them (two with the same name merge) and moves them between Live TV and VOD. Your changes survive playlist refreshes. VOD is detected from the playlist's marks and addresses, so move anything it gets wrong.
+**Categories:** switch between **Live TV**, **VOD**, **Radio** and **All** above the category list (VOD and Radio appear only when the playlist has any). **Edit categories** shows or hides several at once, renames them (two with the same name merge) and moves them between Live TV, VOD and Radio. Your changes survive playlist refreshes. The type is detected from the playlist's marks and addresses, so move anything it gets wrong.
 
 ## What's inside
 
 | | |
 |---|---|
-| **Playlists** | several at once, Live TV and VOD apart, editable categories, search, favourites, recently watched, hide what you don't want, automatic refresh |
+| **Playlists** | several at once, Live TV, VOD and radio apart, editable categories, search, favourites, recently watched, hide what you don't want, automatic refresh |
 | **Guide** | automatic channel matching, manual correction, timeline, search, local time zone, automatic updates |
 | **Playback** | audio tracks, subtitles (also from a file), picture shape, hardware decoding, automatic reconnect, network buffer |
 | **Window** | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
