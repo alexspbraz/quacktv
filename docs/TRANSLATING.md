@@ -1,16 +1,16 @@
 # Translating QuackTV
 
-Adding a language is **one file**. No programming, and no need to install anything to write it.
+A language is one file. You don't need to program, or to install anything to write it.
 
 ## Add a language
 
 1. Open [`src/QuackTV.Core/Localization/Languages`](../src/QuackTV.Core/Localization/Languages).
-2. Copy `template.json` and name the copy with your language code: `fr-FR.json`, `de-DE.json`, `es-ES.json`, `pt-BR.json`...
-3. Set `"name"` to the language's name written in that language, such as `"Français (France)"`.
-4. Fill in the empty strings. The text on the left is the English you are translating; write yours on the right.
+2. Copy `template.json` and name the copy with your language code, such as `fr-FR.json`, `de-DE.json`, `es-ES.json` or `pt-BR.json`.
+3. Set `"name"` to the language's own name, such as `"Français (France)"`.
+4. Fill in the empty strings. The left side is the English text; write your translation on the right.
 5. Open a pull request.
 
-On GitHub you can do all of this in the browser: open `template.json`, copy its contents, then use **Add file → Create new file** in the same folder. GitHub offers to open the pull request for you.
+You can do all of this on GitHub in your browser. Open `template.json`, copy it, then use **Add file** and **Create new file** in the same folder. GitHub then offers to open the pull request.
 
 ```json
 {
@@ -24,25 +24,25 @@ On GitHub you can do all of this in the browser: open `template.json`, copy its 
 
 ## Rules
 
-- **Keep `{0}`, `{1}`, `{0:N0}`** exactly. They are replaced with names and numbers; you may move them within the sentence.
-- **`_` marks a keyboard shortcut letter** (Alt+letter), as in `_Save`. Put it before a letter of your word, and try not to use the same letter twice in one window.
-- Keep `\n`, `…` and key names such as `Ctrl+F` as they are.
-- Leave a string empty if unsure. It shows in English, so a partly finished translation is welcome.
+- Keep `{0}`, `{1}` and `{0:N0}` exactly as written. They are replaced with names and numbers, and you can move them within the sentence.
+- `_` marks a keyboard shortcut letter (Alt and that letter), as in `_Save`. Put it before a letter of your word, and try not to use one letter twice in the same window.
+- Keep `\n`, `…` and key names such as `Ctrl+F`.
+- If you're unsure of a line, leave it empty. It shows in English, and a partly finished translation is welcome.
 - Keep labels short. Tabs and buttons have little room.
-- Do not change the English text on the left.
+- Don't change the English on the left.
 
-## Try it before sending it
+## Try it first
 
-Put your file in a folder named `languages` next to `QuackTV.exe`, start the app, choose your language under **Settings → Language / Idioma**, and start it again. A file with the same code as a built-in language replaces it, so this also works for corrections.
+Put your file in a folder called `languages` beside `QuackTV.exe`. Start the app, choose your language under **Settings**, **Language / Idioma**, then start the app again. A file with the same code as a built-in language replaces it, so you can test corrections this way too.
 
 ## Checks
 
-A pull request is checked automatically (or run `dotnet test --filter LocalizationTests`): the file must be valid JSON, be named with a real language code, contain only texts the app has, and keep every placeholder.
+GitHub checks each pull request. The file must be valid JSON, be named with a real language code, contain only text the app has, and keep every placeholder. To run the same check yourself: `dotnet test --filter LocalizationTests`.
 
-## Improving an existing translation
+## Fixing a translation
 
 Edit the file and open a pull request. Say briefly what sounded wrong.
 
-## For developers: adding or changing text
+## For developers
 
-Write English in the code as `L.T("...")`, `L.F("... {0}", value)` or in XAML as `{l:T '...'}`. Then add the same key to `template.json` (empty) and to `pt-PT.json`. The tests fail until both match. Other languages show the English until someone translates it.
+Write English in code as `L.T("...")` or `L.F("... {0}", value)`, and in XAML as `{l:T '...'}`. Add the same key to `template.json` (left empty) and to `pt-PT.json`. The tests fail until both match. Other languages show the English until someone translates it.

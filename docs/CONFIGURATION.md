@@ -1,54 +1,56 @@
 # Configuration
 
-## Where data lives
+## Where data is stored
 
-| Situation | Folder |
+| How you run QuackTV | Folder |
 |---|---|
-| Installed, or run from source | `%LOCALAPPDATA%\QuackTV` |
-| A `portable.txt` beside `QuackTV.exe` (the zip downloads) | `data\` beside the program |
-| Environment variable `QUACKTV_DATA` set | that folder (overrides both) |
+| Installed, or from source | `%LOCALAPPDATA%\QuackTV` |
+| From a zip, or with a `portable.txt` beside `QuackTV.exe` | `data\` beside the program |
+| With the `QUACKTV_DATA` environment variable set | the folder it names (this wins over both) |
 
 | File | Contents |
 |---|---|
-| `quacktv.db` | playlists, channels, favourites, hidden items, history, programme guide |
+| `quacktv.db` | playlists, channels, your category changes, favourites, hidden items, history, resume positions, programme guide |
 | `settings.json` | everything in the Settings window, window position, volume |
-| `logs\` | one file a day, kept 7 days |
+| `logs\` | one file a day, kept for 7 days |
 | `logos\` | cached channel logos |
 | `temp\` | downloads in progress |
 
-To move or back up a library, copy the whole folder while QuackTV is closed. Playlist and guide addresses are encrypted for your Windows account, so after moving to another PC or account you have to enter them again (edit each playlist). Stream addresses inside the database are **not** encrypted.
+To move or back up your library, close QuackTV and copy the whole folder. Playlist and guide addresses are encrypted for your Windows account, so on another PC or account you have to enter them again (edit each playlist). Stream addresses inside the database are not encrypted.
 
 ## Per playlist (the edit button)
 
 | Setting | Meaning |
 |---|---|
-| Address or file | an `http(s)` M3U address or a local file |
-| Automatic refresh | never, 6, 12 or 24 hours |
-| Programme guide | XMLTV address or file, plain or `.gz`; empty uses the one the playlist advertises |
-| Guide update | only when asked, 6, 12 or 24 hours |
+| Address or file | an `http` or `https` M3U address, or a local file |
+| Automatic refresh | never, or every 6, 12 or 24 hours |
+| Programme guide | XMLTV address or file, plain or `.gz`; empty uses the one the playlist names |
+| Guide update | only when asked, or every 6, 12 or 24 hours |
 
 ## settings.json
 
-Edit only while QuackTV is closed. A damaged file is replaced by the defaults.
+Edit it only while QuackTV is closed. If the file is damaged, QuackTV starts with the defaults.
 
 | Key | Values (default first) |
 |---|---|
-| `Language` | `System`, `en`, `pt-PT` |
+| `Language` | `System`, `en`, or a translation's code such as `pt-PT` |
 | `Theme` | `Dark`, `Light`, `System` |
 | `Hwdec` | `auto-safe`, `d3d11va`, `nvdec`, `d3d11va-copy`, `auto-copy`, `no` |
-| `Adapter` | `""` or the start of a graphics card's name |
-| `AudioDevice` | `""` or an mpv audio device name |
-| `AudioLanguage`, `SubtitleLanguage` | `""` or codes such as `por,pt,eng` |
+| `Adapter` | `""`, or the start of a graphics card's name |
+| `AudioDevice` | `""`, or an mpv audio device name |
+| `AudioLanguage`, `SubtitleLanguage` | `""`, or codes such as `por,pt,eng` |
 | `SubtitlesOff` | `false` |
 | `BufferSeconds` | `0` (automatic), `2`, `5`, `10` |
 | `ShowLogos` | `true` |
 | `PlayLastOnStart`, `StartFullscreen`, `AlwaysOnTop` | `false` |
 | `Volume`, `Muted` | `100`, `false` |
-| `WindowLeft`, `WindowTop`, `WindowWidth`, `WindowHeight`, `Maximized`, `LibraryWidth` | written on exit |
+| `WindowLeft`, `WindowTop`, `WindowWidth`, `WindowHeight`, `Maximized`, `LibraryWidth` | written when you close the app |
 
-## What playlists may set
+## What a playlist can set
 
-Per channel: `User-Agent`, `Referer`, `Origin`, `Cookie` (from `#EXTVLCOPT`, `#EXTHTTP` or `address|User-Agent=...`). Everything else in `#EXTVLCOPT` and `#KODIPROP` is ignored. Remote playlists can only name network streams; a local playlist file may also name files on a local drive. No playlist can name a network share.
+For each channel: `User-Agent`, `Referer`, `Origin` and `Cookie`, from `#EXTVLCOPT`, `#EXTHTTP` or `address|User-Agent=...`. Everything else in `#EXTVLCOPT` is ignored. `#KODIPROP` is only read to tell whether a channel is DRM-protected.
+
+A playlist from the web can only name network streams. A local playlist file can also name files on a local drive. No playlist can name a network share.
 
 ## Command line
 

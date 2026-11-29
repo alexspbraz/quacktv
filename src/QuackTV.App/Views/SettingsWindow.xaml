@@ -69,7 +69,7 @@
                 <CheckBox x:Name="PlayLastBox" Content="{l:T '_Play the last watched channel on start'}" />
                 <CheckBox x:Name="FullscreenBox" Content="{l:T 'Start in _fullscreen'}" />
                 <CheckBox x:Name="TopmostBox" Content="{l:T '_Keep the window on top'}" />
-                <TextBlock Style="{StaticResource Note}" Text="{l:T 'Playlist and guide addresses and update times are set per playlist: use the edit button in the sidebar.'}" />
+                <TextBlock Style="{StaticResource Note}" Text="{l:T 'Each playlist has its own addresses and update times. Change them with the edit button in the sidebar.'}" />
 
                 <TextBlock Style="{StaticResource Heading}" Text="{l:T 'Data and diagnostics'}" />
                 <WrapPanel>
@@ -80,7 +80,7 @@
                     <Button x:Name="HistoryButton" Content="{l:T 'Clear watch history'}" Click="OnClearHistory" Margin="0,0,8,8" />
                 </WrapPanel>
                 <TextBlock x:Name="Result" Style="{StaticResource Note}" />
-                <TextBlock Style="{StaticResource Note}" Margin="0,8,0,16" Text="{l:T 'Logs stay on this PC for a week, with passwords and addresses removed. Nothing is sent anywhere.'}" />
+                <TextBlock Style="{StaticResource Note}" Margin="0,8,0,16" Text="{l:T 'Logs are kept on this PC for a week. Passwords are removed, and addresses are shortened to the server name and file type.'}" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

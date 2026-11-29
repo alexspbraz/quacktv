@@ -24,20 +24,7 @@ public sealed class LibraryViewModelTests : IDisposable
     public void Dispose()
     {
         _model.HistorySaved.Wait(TimeSpan.FromSeconds(10));
-        // Background reads the model started (guide, upcoming list) may still hold the file for a moment.
-        for (var attempt = 0; ; attempt++)
-        {
-            SqliteConnection.ClearAllPools();
-            try
-            {
-                Directory.Delete(_dir, recursive: true);
-                return;
-            }
-            catch (IOException) when (attempt < 50)
-            {
-                Thread.Sleep(100);
-            }
-        }
+        TestFolder.Delete(_dir);
     }
 
     private string WriteList(string name, params string[] channels)

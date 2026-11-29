@@ -9,14 +9,13 @@
 | SQLitePCLRaw (SQLite itself is public domain) | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
 | xUnit (tests only) | Apache-2.0 | https://github.com/xunit |
 
-`libmpv-2.dll` is dynamically loaded and can be replaced by any compatible build.
-The build's maintainer does not guarantee that every LGPL-incompatible component is disabled;
-verify before redistributing outside personal or open-source use.
+QuackTV loads `libmpv-2.dll` at run time, so you can replace it with any compatible build.
 
-The license texts for libmpv and FFmpeg are in `licenses/`. The library is built from
-mpv commit `1eab28e7b5`; its build scripts and the exact source revisions of everything linked
-into it are published at https://github.com/zhongfly/mpv-winbuild (release `2026-11-28-1eab28e7b5`).
-The self-contained download also includes the .NET runtime (MIT).
+The license texts for libmpv and FFmpeg are in `licenses/`. This project's `libmpv-2026-11-28` release keeps a copy of the
+exact binary, with the mpv (`1eab28e7b5`) and FFmpeg (`67240ca40`) source it was built from. The build scripts, and the
+sources of the other libraries linked into it, are at https://github.com/zhongfly/mpv-winbuild (release `2026-11-28-1eab28e7b5`).
 
-A copy of the exact binary archive, with the mpv (`1eab28e7b5`) and FFmpeg (`67240ca40`) source it was built from, is kept in this project's `libmpv-2026-11-28` release.
-The other libraries linked into the build are listed with their sources in the upstream build scripts.
+The person who maintains that build does not guarantee that every part incompatible with the LGPL is switched off. Check this
+before you redistribute it in anything other than a personal or open-source project.
+
+The standalone download also includes the .NET runtime (MIT).

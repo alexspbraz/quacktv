@@ -1,9 +1,11 @@
 # Contributing
 
-Thanks for helping.
+Help is welcome.
 
-- **Translations:** see [docs/TRANSLATING.md](docs/TRANSLATING.md). One JSON file, no programming needed.
-- **Bugs:** open an issue with what you did, what you expected and what happened. Settings → **Copy diagnostics** helps. Never paste your playlist address: it often contains your password.
-- **Code:** build and test as described in the [README](README.md#build-from-source). Keep changes small and include a test for new logic.
+To translate QuackTV, follow [docs/TRANSLATING.md](docs/TRANSLATING.md). It is one JSON file and needs no programming.
 
-QuackTV does not accept features that bypass DRM or a provider's restrictions, or that supply channels or content.
+To report a bug, open an issue that says what you did, what you expected and what happened. The details from **Settings**, **Copy diagnostics** help. Don't paste your playlist address, because it often contains your password.
+
+To change the code, build and test as the [README](README.md#build-from-source) describes. Keep each change small and add a test for new logic.
+
+Features that bypass DRM or a provider's restrictions, or that supply channels or content, will not be accepted.

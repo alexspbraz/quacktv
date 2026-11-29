@@ -28,8 +28,8 @@ Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
 [CustomMessages]
 english.DesktopIcon=Create a desktop shortcut
 portuguese.DesktopIcon=Criar um atalho no ambiente de trabalho
-english.Associate=Offer QuackTV when opening .m3u playlists
-portuguese.Associate=Sugerir o QuackTV para abrir listas .m3u
+english.Associate=Add QuackTV to "Open with" for .m3u files
+portuguese.Associate=Adicionar o QuackTV a "Abrir com" nos ficheiros .m3u
 english.StartNow=Start QuackTV
 portuguese.StartNow=Iniciar o QuackTV
 

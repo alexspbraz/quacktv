@@ -33,8 +33,7 @@ public sealed class TimelineViewModelTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
-        Directory.Delete(_dir, recursive: true);
+        TestFolder.Delete(_dir);
     }
 
     [Fact]

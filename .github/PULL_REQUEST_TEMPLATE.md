@@ -1,12 +1,12 @@
 ## What does this change?
 
 
-## Translation?
+## If it is a translation
 
 - [ ] The file is named with the language code (for example `fr-FR.json`)
-- [ ] `{0}` placeholders are kept
-- [ ] I read it as a speaker of this language (not only machine translation)
+- [ ] Every `{0}`-style placeholder is still there
+- [ ] Someone who speaks the language has read it (not only machine translation)
 
-## Checks
+## Before you send it
 
-- [ ] No playlist addresses, passwords or personal data are included
+- [ ] It contains no playlist addresses, passwords or personal data
