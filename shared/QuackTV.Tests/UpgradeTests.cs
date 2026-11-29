@@ -50,7 +50,15 @@ public sealed class UpgradeTests : IDisposable
         Assert.Equal(["news.old"], library.GuideChannels(id).Select(c => c.Id));
         Assert.Single(library.SearchProgrammes(id, "kept", _at));
 
+        // Episodes already stored are grouped without waiting for a refresh; radio never is.
+        var show = library.Shows(id, null).Single();
+        Assert.Equal("Old Show", show.Name);
+        Assert.Equal(["Season 1"], library.Seasons(id, show).Select(s => s.Name));
+        Assert.Equal(["Old Show S01E02"], library.Episodes(id, show, 1).Select(c => c.Name));
+
         SqliteConnection.ClearAllPools();
+        Assert.Equal(2L, Scalar(path, "SELECT episode FROM channel WHERE series='Old Show'"));
+        Assert.Equal(1L, Scalar(path, "SELECT COUNT(*) FROM channel WHERE series IS NOT NULL"));
         Assert.Equal(7L, Scalar(path, "PRAGMA user_version"));
         Assert.Null(Scalar(path, "PRAGMA foreign_key_check"));
         Assert.Equal("ok", Scalar(path, "PRAGMA integrity_check"));

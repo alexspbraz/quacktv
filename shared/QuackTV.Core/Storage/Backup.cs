@@ -42,7 +42,7 @@ public static class Backup
             {
                 ["buffer"] = settings.BufferSeconds, ["reconnect"] = settings.AutoReconnect,
                 ["subtitleLanguage"] = settings.SubtitleLanguage, ["subtitleSize"] = settings.SubtitlePercent,
-                ["light"] = settings.Theme == "Light", ["logos"] = settings.ShowLogos, ["sortByName"] = settings.SortByName,
+                ["light"] = settings.Theme == "Light", ["logos"] = settings.ShowLogos, ["posterGrid"] = settings.PosterGrid, ["sortByName"] = settings.SortByName,
                 ["startOnLast"] = settings.PlayLastOnStart, ["guideOffset"] = settings.GuideOffsetHours,
                 ["language"] = settings.Language == "System" ? "" : settings.Language,
             },
@@ -120,6 +120,7 @@ public static class Backup
         if (Number(s, "subtitleSize") is { } size) settings.SubtitlePercent = Math.Clamp(size, 50, 300);
         if (Flag(s, "light") is { } light) settings.Theme = light ? "Light" : "Dark";
         if (Flag(s, "logos") is { } logos) settings.ShowLogos = logos;
+        if (Flag(s, "posterGrid") is { } grid) settings.PosterGrid = grid;
         if (Flag(s, "sortByName") is { } byName) settings.SortByName = byName;
         if (Flag(s, "startOnLast") is { } last) settings.PlayLastOnStart = last;
         if (Number(s, "guideOffset") is { } offset) settings.GuideOffsetHours = Math.Clamp(offset, -12, 12);

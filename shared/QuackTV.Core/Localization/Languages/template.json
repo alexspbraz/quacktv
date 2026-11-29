@@ -302,6 +302,9 @@
     "Password": "",
     "Enter the server, username and password.": "",
     "Playlist type": "",
-    "Browse for a playlist file": ""
+    "Browse for a playlist file": "",
+    "Season {0}": "",
+    "No episodes here.": "",
+    "Could not update the episodes of: {0}": ""
   }
 }

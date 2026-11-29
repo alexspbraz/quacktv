@@ -302,6 +302,9 @@
     "Password": "Palavra-passe",
     "Enter the server, username and password.": "Indique o servidor, o nome de utilizador e a palavra-passe.",
     "Playlist type": "Tipo de lista",
-    "Browse for a playlist file": "Procurar um ficheiro de lista"
+    "Browse for a playlist file": "Procurar um ficheiro de lista",
+    "Season {0}": "Temporada {0}",
+    "No episodes here.": "Não há episódios aqui.",
+    "Could not update the episodes of: {0}": "Não foi possível atualizar os episódios de: {0}"
   }
 }

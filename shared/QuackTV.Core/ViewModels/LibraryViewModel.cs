@@ -39,6 +39,12 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private bool _hasVod, _hasRadio;
     private IReadOnlyList<Airing> _upcoming = [];
     private Airing? _selectedProgramme;
+    private bool _hasSeries, _seriesView, _posterGrid = true, _posterImages = true;
+    private int _posterColumns = 1;
+    private IReadOnlyList<IReadOnlyList<ChannelRow>> _posterRows = [];
+    // The show and season being looked into, if any.
+    private ChannelRow? _show;
+    private int? _season;
 
     public LibraryViewModel(Library library, PlaylistService service, EpgService epg, Action<ChannelEntry> play)
     {
@@ -48,7 +54,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         _searchDelay.Tick += async () =>
         {
             _searchDelay.Stop();
-            await LoadChannelsAsync();
+            await (Loading = LoadChannelsAsync());
         };
         _autoRefresh.Tick += () => RefreshDue();
     }
@@ -57,7 +63,146 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<Playlist> Playlists { get => _playlists; private set => Change(ref _playlists, value); }
     public IReadOnlyList<FilterItem> Filters { get => _filters; private set => Change(ref _filters, value); }
-    public IReadOnlyList<ChannelRow> Channels { get => _channels; private set => Change(ref _channels, value); }
+    public IReadOnlyList<ChannelRow> Channels
+    {
+        get => _channels;
+        private set
+        {
+            if (Change(ref _channels, value)) ShowPosters();
+        }
+    }
+
+    /// <summary>Completes when the list asked for last is shown.</summary>
+    public Task Loading { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The playlist has shows, so VOD is split into Films and Series.</summary>
+    public bool HasSeries { get => _hasSeries; private set => Change(ref _hasSeries, value); }
+
+    public bool SeriesView
+    {
+        get => _seriesView;
+        set
+        {
+            if (!Change(ref _seriesView, value)) return;
+            LeaveShow();
+            _selectedFilter = null; // films and series have their own categories
+            Loading = ShowPlaylistAsync();
+        }
+    }
+
+    public bool CanGoBack => _show is not null;
+    public string SeriesPath => _show is null ? "" : _season is { } n ? $"{_show.Name} › {L.F("Season {0}", n)}" : _show.Name;
+
+    /// <summary>The user's Grid or List choice for films and series.</summary>
+    public bool PosterGrid
+    {
+        get => _posterGrid;
+        set
+        {
+            if (Change(ref _posterGrid, value)) ShowPosters();
+        }
+    }
+
+    /// <summary>False when logos are switched off: posters are then titles only.</summary>
+    public bool PosterImages { get => _posterImages; set => Change(ref _posterImages, value); }
+
+    /// <summary>Whether the grid is on screen: VOD, but not inside a show, where a list reads better.</summary>
+    public bool ShowGrid => _posterGrid && _section == Section.Vod && _show is null;
+
+    /// <summary>How many posters fit across; the view sets it from its width.</summary>
+    public int PosterColumns
+    {
+        get => _posterColumns;
+        set
+        {
+            if (Change(ref _posterColumns, Math.Max(1, value))) ShowPosters();
+        }
+    }
+
+    /// <summary>The grid as rows, so an ordinary virtualizing list can show it.</summary>
+    public IReadOnlyList<IReadOnlyList<ChannelRow>> PosterRows { get => _posterRows; private set => Change(ref _posterRows, value); }
+
+    private void ShowPosters()
+    {
+        PosterRows = ShowGrid ? _channels.Chunk(_posterColumns).ToList() : [];
+        Notify(nameof(ShowGrid));
+    }
+
+    /// <summary>The arrow keys in the grid: selects and returns the poster that way, staying inside the list.</summary>
+    public ChannelRow? MoveInGrid(int across, int down)
+    {
+        var count = _channels.Count;
+        if (count == 0) return null;
+        var at = -1;
+        for (var i = 0; i < count && at < 0; i++)
+            if (_channels[i] == _selectedChannel) at = i;
+        var to = at < 0 ? 0 : (int)Math.Clamp(at + across + (long)down * _posterColumns, int.MinValue, int.MaxValue);
+        if (at >= 0 && down < 0 && to < 0) to = at % _posterColumns;
+        else if (at >= 0 && down > 0 && to >= count) to = at / _posterColumns < (count - 1) / _posterColumns ? count - 1 : at;
+        return SelectedChannel = _channels[Math.Clamp(to, 0, count - 1)];
+    }
+
+    private void LeaveShow()
+    {
+        if (_show is null) return;
+        (_show, _season) = (null, null);
+        NotifyPath();
+    }
+
+    private void NotifyPath()
+    {
+        Notify(nameof(CanGoBack));
+        Notify(nameof(SeriesPath));
+    }
+
+    /// <summary>From a season to its show, from a show to the list.</summary>
+    public async Task BackAsync()
+    {
+        if (_show is not { } show) return;
+        var left = _season is { } n ? L.F("Season {0}", n) : show.Name;
+        if (_season is null) _show = null;
+        else _season = null;
+        NotifyPath();
+        await (Loading = LoadChannelsAsync());
+        SelectedChannel = Channels.FirstOrDefault(c => c.IsFolder && c.Name == left) ?? SelectedChannel;
+    }
+
+    private async Task OpenFolderAsync(ChannelRow folder)
+    {
+        if (_selectedPlaylist is not { } playlist) return;
+        if (folder.Season is { } season) _season = season;
+        else
+        {
+            // From a mixed list (all, favourites, search) the view moves to Series first.
+            if (_section != Section.Vod || !_seriesView)
+            {
+                (_section, _seriesView, _selectedFilter) = (Section.Vod, true, null);
+                Notify(nameof(Section));
+                Notify(nameof(SeriesView));
+                await LoadFiltersAsync();
+            }
+            (_show, _season) = (folder, null);
+        }
+        NotifyPath();
+        string? failure = null;
+        // An Xtream show's episodes are asked for the first time it is opened.
+        if (folder.Season is null && folder.ShowId is { } id && (await Task.Run(() => _library.Seasons(playlist.Id, folder))).Count == 0)
+        {
+            Channels = [];
+            Message = L.F("Loading {0}…", folder.Name);
+            try
+            {
+                await _service.LoadEpisodesAsync(playlist.Id, id);
+            }
+            catch (Exception ex) // the UI boundary
+            {
+                failure = $"{folder.Name}: {ex.Message}";
+                Log.Warn($"playlist {playlist.Id}, show {id} failed: {ex.Message}");
+            }
+        }
+        await LoadChannelsAsync();
+        if (failure is not null && _show == folder) Message = failure;
+    }
     public string Message { get => _message; private set => Change(ref _message, value); }
     /// <summary>Current and following programmes of the selected channel.</summary>
     public IReadOnlyList<Airing> Upcoming { get => _upcoming; private set => Change(ref _upcoming, value); }
@@ -73,7 +218,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         get => _section;
         set
         {
-            if (Change(ref _section, value)) _ = ShowPlaylistAsync();
+            if (!Change(ref _section, value)) return;
+            LeaveShow();
+            Loading = ShowPlaylistAsync();
         }
     }
 
@@ -82,7 +229,11 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         get => _selectedChannel;
         set
         {
-            if (Change(ref _selectedChannel, value)) _ = ShowUpcomingAsync();
+            var old = _selectedChannel;
+            if (!Change(ref _selectedChannel, value)) return;
+            if (old is not null) old.IsSelected = false;
+            if (value is not null) value.IsSelected = true;
+            _ = ShowUpcomingAsync();
         }
     }
 
@@ -94,7 +245,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         {
             if (value is null || value.Id == _selectedPlaylist?.Id) return;
             Change(ref _selectedPlaylist, value);
-            _ = ShowPlaylistAsync();
+            LeaveShow();
+            Loading = ShowPlaylistAsync();
         }
     }
 
@@ -105,7 +257,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         {
             if (value is null || value.Filter == _selectedFilter?.Filter) return;
             Change(ref _selectedFilter, value);
-            _ = LoadChannelsAsync();
+            LeaveShow();
+            Loading = LoadChannelsAsync();
         }
     }
 
@@ -115,6 +268,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         set
         {
             if (!Change(ref _search, value)) return;
+            LeaveShow();
             _searchDelay.Stop();
             _searchDelay.Start();
         }
@@ -243,7 +397,10 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         var playlist = _selectedPlaylist;
         IReadOnlyList<ChannelKind> kinds = playlist is null ? [] : await Task.Run(() => _library.Kinds(playlist.Id));
         if (playlist?.Id != _selectedPlaylist?.Id) return;
+        var hasSeries = playlist is not null && await Task.Run(() => _library.HasSeries(playlist.Id));
+        if (playlist?.Id != _selectedPlaylist?.Id) return;
         HasVod = kinds.Contains(ChannelKind.Vod);
+        HasSeries = hasSeries;
         HasRadio = kinds.Contains(ChannelKind.Radio);
 
         // A playlist with several types opens on Live TV; this happens once, then the user's choice stands.
@@ -259,9 +416,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             _section = wanted;
             Notify(nameof(Section));
         }
-        var section = _section;
-        var groups = playlist is null ? [] : await Task.Run(() => _library.Groups(playlist.Id, section));
-        if (playlist?.Id != _selectedPlaylist?.Id || section != _section) return;
+        var (section, part) = (_section, Part);
+        var groups = playlist is null ? [] : await Task.Run(() => _library.Groups(playlist.Id, section, part));
+        if (playlist?.Id != _selectedPlaylist?.Id || section != _section || part != Part) return;
 
         var items = new List<FilterItem>
         {
@@ -279,11 +436,25 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         Notify(nameof(SelectedFilter));
     }
 
+    private VodPart Part => _section != Section.Vod || !_hasSeries ? VodPart.Any : _seriesView ? VodPart.Series : VodPart.Films;
+
     private async Task LoadChannelsAsync()
     {
         var version = ++_version;
         var (playlist, filter, search, section) = (_selectedPlaylist, _selectedFilter?.Filter ?? ChannelFilter.All, _search, _section);
-        var rows = playlist is null ? [] : await Task.Run(() => _library.Channels(playlist.Id, filter, search, section));
+        var (part, show, season) = (Part, _show, _season);
+        var rows = playlist is null ? [] : await Task.Run(() =>
+        {
+            if (show is not null)
+                return season is { } n ? _library.Episodes(playlist.Id, show, n) : _library.Seasons(playlist.Id, show);
+            // Favourites, history and the rest are plain lists of whatever was marked, films and episodes alike.
+            var whole = filter.Kind is FilterKind.All or FilterKind.Group;
+            var searching = !string.IsNullOrWhiteSpace(search);
+            if (part == VodPart.Series && whole && !searching) return _library.Shows(playlist.Id, filter.Group);
+            // A search among the films still finds episodes.
+            return _library.Channels(playlist.Id, filter, search, section,
+                !whole || part == VodPart.Films && searching ? VodPart.Any : part);
+        });
         if (version != _version) return; // a newer search or filter has overtaken this one
 
         var selected = _selectedChannel?.Id;
@@ -292,6 +463,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (playlist is not null && !_refreshing.ContainsKey(playlist.Id))
             Message = rows.Count switch
             {
+                0 when show is not null => L.T("No episodes here."),
+                > 0 when rows.All(r => r.IsFolder) => "",
                 0 => L.T("No channels here."),
                 1 => L.T("1 channel"),
                 _ => L.F("{0:N0} channels", rows.Count),
@@ -304,6 +477,11 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
     public void Play(ChannelRow row)
     {
+        if (row.IsFolder)
+        {
+            Loading = OpenFolderAsync(row);
+            return;
+        }
         var playlist = _selectedPlaylist;
         var channel = _library.Get(row.Id);
         if (playlist is null || channel is null) return;
@@ -317,18 +495,23 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     /// <summary>The channel after (+1) or before (-1) the one playing, in the listed order, wrapping round.</summary>
     public void Zap(int direction)
     {
-        if (Channels.Count == 0) return;
+        var playable = Playable();
+        if (playable.Count == 0) return;
         var current = IndexOf(_playing) ?? IndexOf(SelectedChannel?.Id);
-        var next = current is { } i ? (i + direction + Channels.Count) % Channels.Count : 0;
-        Play(Channels[next]);
+        var next = current is { } i ? (i + direction + playable.Count) % playable.Count : 0;
+        Play(playable[next]);
+
+        int? IndexOf(long? id)
+        {
+            for (var i = 0; i < playable.Count; i++)
+                if (playable[i].Id == id) return i;
+            return null;
+        }
     }
 
-    private int? IndexOf(long? id)
-    {
-        for (var i = 0; i < Channels.Count; i++)
-            if (Channels[i].Id == id) return i;
-        return null;
-    }
+    // Shows and seasons are not channels: zapping and typed numbers pass over them.
+    private IReadOnlyList<ChannelRow> Playable() =>
+        Channels.Any(c => c.IsFolder) ? Channels.Where(c => !c.IsFolder).ToList() : Channels;
 
     /// <summary>A digit of a channel number; the channel is chosen shortly after the last one.</summary>
     /// <returns>The number typed so far.</returns>
@@ -350,8 +533,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         var typed = _number;
         _number = "";
         if (typed.Length == 0) return;
-        var row = Channels.FirstOrDefault(c => c.Number == typed)
-            ?? (int.TryParse(typed, out var position) && position >= 1 && position <= Channels.Count ? Channels[position - 1] : null);
+        var playable = Playable();
+        var row = playable.FirstOrDefault(c => c.Number == typed)
+            ?? (int.TryParse(typed, out var position) && position >= 1 && position <= playable.Count ? playable[position - 1] : null);
         if (row is not null) Play(row);
         else
         {
@@ -361,7 +545,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     }
 
     public Task ToggleFavouriteAsync(ChannelRow row) =>
-        WriteAsync(id => _library.SetFavourite(id, row.Key, !row.Favourite));
+        row.CanMark ? WriteAsync(id => _library.SetFavourite(id, row.Key, !row.Favourite)) : Task.CompletedTask;
 
     /// <summary>Whether the listed channels are the favourites, which the user can put in order.</summary>
     public bool ShowingFavourites => _selectedFilter?.Filter.Kind == FilterKind.Favourites;
@@ -376,6 +560,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public async Task ApplySettingsAsync(AppSettings settings)
     {
         (_library.SortByName, _library.GuideOffsetHours) = (settings.SortByName, settings.GuideOffsetHours);
+        (PosterGrid, PosterImages) = (settings.PosterGrid, settings.ShowLogos);
         await LoadChannelsAsync();
     }
 
@@ -485,6 +670,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         _selectedPlaylist = null;
         _selectedFilter = null;
         _sectionChosenFor = null;
+        LeaveShow();
         ReloadPlaylists(null);
         await ShowPlaylistAsync();
     }
@@ -501,6 +687,11 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             var result = await _service.RefreshAsync(id, cancel.Token);
             Log.Info($"playlist {id}: {result.Channels} channels, {result.Rejected} rejected");
             if (result.Rejected > 0) outcome = L.F("{0:N0} channels, {1:N0} unsafe addresses skipped", result.Channels, result.Rejected);
+            if (result.FailedShows.Count > 0)
+            {
+                outcome = L.F("Could not update the episodes of: {0}", string.Join(", ", result.FailedShows));
+                Log.Warn($"playlist {id}: {result.FailedShows.Count} shows failed");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -517,6 +708,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
 
         ReloadPlaylists(null);
+        if (id == _selectedPlaylist?.Id) LeaveShow(); // the episodes being listed may have gone
         await ShowPlaylistAsync();
         if (outcome is not null) Message = outcome;
         await UpdateGuideIfDueAsync(id);

@@ -203,6 +203,7 @@ public sealed class GuideTests : IDisposable
             command.CommandText = """
                 DROP TABLE epg_source; ALTER TABLE favourite DROP COLUMN sort; DROP TABLE resume; DROP TABLE group_edit; DROP TABLE channel_edit; ALTER TABLE channel DROP COLUMN source_grp;
                 ALTER TABLE channel DROP COLUMN detected_vod; ALTER TABLE channel DROP COLUMN vod; ALTER TABLE channel DROP COLUMN protected; ALTER TABLE channel DROP COLUMN resume_as;
+                ALTER TABLE channel DROP COLUMN series; ALTER TABLE channel DROP COLUMN season; ALTER TABLE channel DROP COLUMN episode; ALTER TABLE channel DROP COLUMN series_id;
                 DROP TABLE programme_search; DROP INDEX programme_by_start; DROP TABLE epg_map; DROP TABLE programme; DROP TABLE epg_channel;
                 ALTER TABLE playlist DROP COLUMN epg_user; ALTER TABLE playlist DROP COLUMN epg_hours;
                 ALTER TABLE playlist DROP COLUMN epg_etag; ALTER TABLE playlist DROP COLUMN epg_modified;

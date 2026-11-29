@@ -30,6 +30,7 @@ public sealed record ProgrammeHit(long ChannelId, string Key, string ChannelName
 public sealed class ChannelRow(long id, string key, string name, string group, bool favourite, bool hidden, string? logo,
     string? number = null, ChannelKind kind = ChannelKind.Live, bool isProtected = false) : INotifyPropertyChanged
 {
+    private bool _selected;
     private Airing? _now;
     private double _progress;
 
@@ -50,6 +51,27 @@ public sealed class ChannelRow(long id, string key, string name, string group, b
     /// <summary>How far through <see cref="Now"/> we are, 0 to 1.</summary>
     public double Progress => _progress;
 
+    /// <summary>A show or a season: opening it lists what is inside, it cannot be played.</summary>
+    public bool IsFolder { get; init; }
+    /// <summary>The Xtream series id; null for shows worked out from M3U names.</summary>
+    public string? ShowId { get; init; }
+    /// <summary>Set on a season folder.</summary>
+    public int? Season { get; init; }
+    /// <summary>Whether favourite and hidden can be set: not on seasons or on shows that are only a name.</summary>
+    public bool CanMark => !IsFolder || ShowId is not null && Season is null;
+
+    /// <summary>The selected one, kept here so the poster grid can mark it.</summary>
+    public bool IsSelected
+    {
+        get => _selected;
+        set
+        {
+            if (value == _selected) return;
+            _selected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+        }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Show(Airing? now, DateTimeOffset at)
@@ -66,6 +88,9 @@ public sealed record GroupInfo(string Name, int Count, bool Hidden, ChannelKind 
 
 /// <summary>Live TV, recordings and radio are browsed apart. After All, one above <see cref="ChannelKind"/>.</summary>
 public enum Section { All, Live, Vod, Radio }
+
+/// <summary>The two halves of VOD: recordings that are films, and those that are episodes of a show.</summary>
+public enum VodPart { Any, Films, Series }
 
 public enum FilterKind { All, Favourites, Recent, Hidden, Group, Continue }
 
@@ -184,6 +209,11 @@ public sealed class Library
         DROP TABLE epg_channel;
         ALTER TABLE epg_channel_new RENAME TO epg_channel;
         ALTER TABLE channel ADD COLUMN resume_as TEXT;
+        -- series is the show's name. series_id is an Xtream show's id; its own row has no episode.
+        ALTER TABLE channel ADD COLUMN series TEXT;
+        ALTER TABLE channel ADD COLUMN season INTEGER;
+        ALTER TABLE channel ADD COLUMN episode INTEGER;
+        ALTER TABLE channel ADD COLUMN series_id TEXT;
         """;
 
     private const int RecentLimit = 100;
@@ -208,7 +238,11 @@ public sealed class Library
         if (version < 4) Command(db, CategorySchema).ExecuteNonQuery();
         if (version < 5) Command(db, ResumeSchema).ExecuteNonQuery();
         if (version < 6) Command(db, FavouriteOrderSchema).ExecuteNonQuery();
-        if (version < 7) Command(db, Version7Schema).ExecuteNonQuery();
+        if (version < 7)
+        {
+            Command(db, Version7Schema).ExecuteNonQuery();
+            Command(db, GroupEpisodes("1")).ExecuteNonQuery(); // episodes already stored
+        }
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -235,34 +269,17 @@ public sealed class Library
     public void RemovePlaylist(long id) => Execute($"DELETE FROM playlist WHERE id=$p0; {RebuildSearch}", id);
 
     /// <summary>Swaps in a new channel list atomically. An empty or failing source leaves the old one in place.</summary>
-    public int ReplaceChannels(long playlistId, IEnumerable<ChannelEntry> channels, Func<string?> epgUrl, CancellationToken cancel = default)
+    /// <param name="keepShows">Xtream shows whose stored episodes stay, because they could not be fetched again.</param>
+    public int ReplaceChannels(long playlistId, IEnumerable<ChannelEntry> channels, Func<string?> epgUrl, CancellationToken cancel = default,
+        IReadOnlyList<string>? keepShows = null)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
-        Command(db, "DELETE FROM channel WHERE playlist_id=$p0", playlistId).ExecuteNonQuery();
+        var kept = keepShows is null or [] ? ""
+            : $" AND NOT (episode IS NOT NULL AND IFNULL(series_id, '') IN ({string.Join(',', keepShows.Select((_, i) => $"$p{i + 1}"))}))";
+        Command(db, "DELETE FROM channel WHERE playlist_id=$p0" + kept, [playlistId, .. keepShows ?? []]).ExecuteNonQuery();
 
-        var insert = db.CreateCommand();
-        insert.CommandText = """
-            INSERT INTO channel(playlist_id, key, name, search, grp, url, tvg_id, tvg_name, logo, language, country,
-                                shift, chno, user_agent, referrer, headers, source_grp, detected_vod, vod, protected, resume_as)
-            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14,$p15,$p4,$p16,$p16,$p17,$p18)
-            """;
-        var p = new SqliteParameter[19];
-        for (var i = 0; i < p.Length; i++) p[i] = insert.Parameters.Add(new SqliteParameter { ParameterName = $"$p{i}" });
-
-        var count = 0;
-        foreach (var c in channels)
-        {
-            if (count % 1000 == 0) cancel.ThrowIfCancellationRequested();
-            object?[] values =
-            [
-                playlistId, Key(c), c.Name, TextFold.Fold(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
-                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, (int)c.Kind, c.IsProtected, c.ResumeAs,
-            ];
-            for (var i = 0; i < p.Length; i++) p[i].Value = values[i] ?? DBNull.Value;
-            insert.ExecuteNonQuery();
-            count++;
-        }
+        var count = Insert(db, playlistId, channels, cancel);
         if (count == 0) throw new InvalidDataException(L.T("No playable channels were found."));
         ApplyEdits(db, playlistId);
 
@@ -273,13 +290,43 @@ public sealed class Library
         return count;
     }
 
-    public IReadOnlyList<ChannelRow> Channels(long playlistId, ChannelFilter filter, string? search, Section section = Section.All)
+    private static int Insert(SqliteConnection db, long playlistId, IEnumerable<ChannelEntry> channels, CancellationToken cancel)
+    {
+        var insert = db.CreateCommand();
+        insert.CommandText = """
+            INSERT INTO channel(playlist_id, key, name, search, grp, url, tvg_id, tvg_name, logo, language, country,
+                                shift, chno, user_agent, referrer, headers, source_grp, detected_vod, vod, protected, resume_as,
+                                series, season, episode, series_id)
+            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14,$p15,$p4,$p16,$p16,$p17,$p18,$p19,$p20,$p21,$p22)
+            """;
+        var p = new SqliteParameter[23];
+        for (var i = 0; i < p.Length; i++) p[i] = insert.Parameters.Add(new SqliteParameter { ParameterName = $"$p{i}" });
+
+        var count = 0;
+        foreach (var c in channels)
+        {
+            if (count % 1000 == 0) cancel.ThrowIfCancellationRequested();
+            object?[] values =
+            [
+                playlistId, Key(c), c.Name, TextFold.Fold(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
+                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, (int)c.Kind, c.IsProtected, c.ResumeAs,
+                c.Series, c.Season, c.Episode, c.SeriesId,
+            ];
+            for (var i = 0; i < p.Length; i++) p[i].Value = values[i] ?? DBNull.Value;
+            insert.ExecuteNonQuery();
+            count++;
+        }
+        return count;
+    }
+
+    public IReadOnlyList<ChannelRow> Channels(long playlistId, ChannelFilter filter, string? search, Section section = Section.All,
+        VodPart part = VodPart.Any)
     {
         const string isHidden = "(h.key IS NOT NULL OR g.grp IS NOT NULL)";
         // The unary + stops SQLite picking an index for whole-playlist views: scanning in id order avoids
         // 50,000 random row lookups plus a sort.
         var sql = new StringBuilder($"""
-            SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL, c.logo, c.chno, c.vod, c.protected
+            SELECT {RowColumns}
             FROM channel c
             LEFT JOIN favourite f ON f.playlist_id=c.playlist_id AND f.key=c.key
             LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
@@ -300,6 +347,9 @@ public sealed class Library
         if (section != Section.All) sql.Append(" AND c.vod=$p3");
         var term = string.IsNullOrWhiteSpace(search) ? null : TextFold.Fold(search.Trim());
         if (term is not null) sql.Append(" AND instr(c.search, $p1) > 0");
+        // Fetched Xtream episodes are reached through their show or by search; they do not crowd the plain lists.
+        else if (filter.Kind is FilterKind.All or FilterKind.Group) sql.Append($" AND NOT {XtreamEpisode}");
+        sql.Append(part switch { VodPart.Films => " AND c.series IS NULL", VodPart.Series => " AND c.series IS NOT NULL", _ => "" });
         sql.Append(filter.Kind switch
         {
             FilterKind.Recent => $" ORDER BY w.watched DESC, c.id LIMIT {RecentLimit}",
@@ -308,20 +358,102 @@ public sealed class Library
             _ => SortByName ? " ORDER BY c.search, c.id" : " ORDER BY c.id",
         });
 
-        return Query(sql.ToString(),
-            r => new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5), Text(r, 6), Text(r, 7), (ChannelKind)r.GetInt32(8), r.GetBoolean(9)),
-            playlistId, term, filter.Group, (int)section - 1);
+        return Query(sql.ToString(), Row, playlistId, term, filter.Group, (int)section - 1);
     }
 
-    /// <summary>Named groups in playlist order, with what each holds in the chosen section.</summary>
-    public IReadOnlyList<GroupInfo> Groups(long playlistId, Section section = Section.All) => Query(
+    private const string RowColumns =
+        "c.id, c.key, c.name, c.grp, f.key IS NOT NULL, h.key IS NOT NULL, c.logo, c.chno, c.vod, c.protected, c.series_id, c.episode";
+    private const string XtreamEpisode = "(c.series_id IS NOT NULL AND c.episode IS NOT NULL)";
+
+    private static ChannelRow Row(SqliteDataReader r)
+    {
+        var show = !r.IsDBNull(10) && r.IsDBNull(11); // an Xtream show: a series id and no episode
+        return new ChannelRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), r.GetBoolean(5),
+            Text(r, 6), Text(r, 7), (ChannelKind)r.GetInt32(8), r.GetBoolean(9)) { IsFolder = show, ShowId = show ? r.GetString(10) : null };
+    }
+
+    /// <summary>Named groups in playlist order, with what each holds in the chosen section. Under Series, shows are counted.</summary>
+    public IReadOnlyList<GroupInfo> Groups(long playlistId, Section section = Section.All, VodPart part = VodPart.Any) => Query(
         $"""
-        SELECT c.grp, COUNT(*), g.grp IS NOT NULL, MIN(c.vod) FROM channel c
+        SELECT c.grp, COUNT({(part == VodPart.Series ? "DISTINCT " + ShowOf : "*")}), g.grp IS NOT NULL, MIN(c.vod) FROM channel c
         LEFT JOIN hidden_group g ON g.playlist_id=c.playlist_id AND g.grp=c.grp
-        WHERE c.playlist_id=$p0 AND c.grp<>''{(section == Section.All ? "" : " AND c.vod=$p1")}
+        WHERE c.playlist_id=$p0 AND c.grp<>''{(section == Section.All ? "" : " AND c.vod=$p1")} AND NOT {XtreamEpisode}
+          {part switch { VodPart.Films => "AND c.series IS NULL", VodPart.Series => "AND c.series IS NOT NULL", _ => "" }}
         GROUP BY c.grp ORDER BY MIN(c.id)
         """,
         r => new GroupInfo(r.GetString(0), r.GetInt32(1), r.GetBoolean(2), (ChannelKind)r.GetInt32(3)), playlistId, (int)section - 1);
+
+    // ---- Series ----
+
+    // One value per show: its Xtream id, or its name as M3U entries spell it, whatever the case.
+    private const string ShowOf = "CASE WHEN c.series_id IS NULL THEN 'n' || fold(c.series) ELSE 'i' || c.series_id END";
+
+    private const string Marked = """
+        FROM channel c
+        LEFT JOIN favourite f ON f.playlist_id=c.playlist_id AND f.key=c.key
+        LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
+        LEFT JOIN hidden_group g ON g.playlist_id=c.playlist_id AND g.grp=c.grp
+        WHERE c.playlist_id=$p0 AND h.key IS NULL AND g.grp IS NULL
+        """;
+
+    public bool HasSeries(long playlistId) =>
+        Query("SELECT 1 FROM channel WHERE playlist_id=$p0 AND vod=1 AND series IS NOT NULL LIMIT 1", r => true, playlistId).Count > 0;
+
+    /// <summary>The shows, one folder row each. M3U shows get a negative id, so they never pass for a channel.</summary>
+    public IReadOnlyList<ChannelRow> Shows(long playlistId, string? group) => Query(
+        // With one MIN() SQLite takes the other columns from that same row: the show's first entry.
+        $"""
+        SELECT MIN(c.id), c.key, c.series, c.grp, f.key IS NOT NULL, c.logo, c.series_id {Marked}
+          AND c.vod=1 AND c.series IS NOT NULL AND NOT {XtreamEpisode}{(group is null ? "" : " AND c.grp=$p1")}
+        GROUP BY {ShowOf} ORDER BY {(SortByName ? "fold(c.series), " : "")}MIN(c.id)
+        """,
+        r =>
+        {
+            var id = Text(r, 6);
+            var name = r.GetString(2);
+            return new ChannelRow(id is null ? -r.GetInt64(0) : r.GetInt64(0), id is null ? "show:" + TextFold.Fold(name) : r.GetString(1),
+                name, r.GetString(3), id is not null && r.GetBoolean(4), false, Text(r, 5), kind: ChannelKind.Vod) { IsFolder = true, ShowId = id };
+        },
+        playlistId, group);
+
+    private static string InShow(ChannelRow show) =>
+        show.ShowId is null ? "c.series_id IS NULL AND c.vod=1 AND fold(c.series)=fold($p1)" : "c.series_id=$p1";
+
+    public IReadOnlyList<ChannelRow> Seasons(long playlistId, ChannelRow show) => Query(
+        $"SELECT DISTINCT c.season {Marked} AND {InShow(show)} AND c.episode IS NOT NULL ORDER BY c.season",
+        r =>
+        {
+            var season = r.GetInt32(0);
+            return new ChannelRow(-1 - season, $"season:{season}", L.F("Season {0}", season), show.Group, false, false, show.Logo,
+                kind: ChannelKind.Vod) { IsFolder = true, ShowId = show.ShowId, Season = season };
+        },
+        playlistId, show.ShowId ?? show.Name);
+
+    public IReadOnlyList<ChannelRow> Episodes(long playlistId, ChannelRow show, int season) => Query(
+        $"SELECT {RowColumns} {Marked} AND {InShow(show)} AND c.episode IS NOT NULL AND c.season=$p2 ORDER BY c.episode, c.id",
+        Row, playlistId, show.ShowId ?? show.Name, season);
+
+    /// <summary>The stored row of an Xtream show: what its episodes take their group and picture from.</summary>
+    public (string Name, string Group, string? Logo)? XtreamShow(long playlistId, string showId) => Query(
+        "SELECT name, source_grp, logo FROM channel WHERE playlist_id=$p0 AND series_id=$p1 AND episode IS NULL LIMIT 1",
+        r => ((string, string, string?)?)(r.GetString(0), r.GetString(1), Text(r, 2)), playlistId, showId).FirstOrDefault();
+
+    /// <summary>Replaces the stored episodes of one Xtream show.</summary>
+    public void StoreEpisodes(long playlistId, string showId, IEnumerable<ChannelEntry> episodes) => Edit(playlistId, db =>
+    {
+        Command(db, "DELETE FROM channel WHERE playlist_id=$p0 AND series_id=$p1 AND episode IS NOT NULL", playlistId, showId).ExecuteNonQuery();
+        Insert(db, playlistId, episodes, default);
+    });
+
+    /// <summary>Xtream shows the user cares about: a favourite, something watched, or something left part-way.</summary>
+    public IReadOnlyList<string> ShowsInUse(long playlistId) => Query(
+        """
+        SELECT DISTINCT c.series_id FROM channel c WHERE c.playlist_id=$p0 AND c.series_id IS NOT NULL AND (
+            EXISTS(SELECT 1 FROM favourite f WHERE f.playlist_id=$p0 AND f.key=c.key)
+            OR EXISTS(SELECT 1 FROM history w WHERE w.playlist_id=$p0 AND w.key=c.key)
+            OR (c.episode IS NOT NULL AND EXISTS(SELECT 1 FROM resume s WHERE s.key=resume_key(IFNULL(c.resume_as, c.url)))))
+        """,
+        r => r.GetString(0), playlistId);
 
     /// <summary>The types of channel the playlist has that are not hidden.</summary>
     public IReadOnlyList<ChannelKind> Kinds(long playlistId) => Query(
@@ -576,7 +708,7 @@ public sealed class Library
     {
         var guide = Query("SELECT xmltv_id, names FROM epg_channel WHERE playlist_id=$p0",
             r => new EpgChannel(r.GetString(0), r.GetString(1).Split('\n'), null), playlistId);
-        var channels = Query("SELECT key, tvg_id, tvg_name, name FROM channel WHERE playlist_id=$p0",
+        var channels = Query("SELECT key, tvg_id, tvg_name, name FROM channel WHERE playlist_id=$p0 AND series_id IS NULL",
             r => new MatchChannel(r.GetString(0), Text(r, 1), Text(r, 2), r.GetString(3)), playlistId);
         var matches = ChannelMatcher.Match(channels, guide);
 
@@ -827,13 +959,20 @@ public sealed class Library
         transaction.Commit();
     }
 
+    // M3U shows follow what is shown as VOD. Xtream rows are left alone: films have resume_as, shows a series_id.
+    private static string GroupEpisodes(string where) => $"""
+        UPDATE channel SET series=CASE WHEN vod=1 THEN ep_show(name) END, season=CASE WHEN vod=1 THEN ep_season(name) END,
+            episode=CASE WHEN vod=1 THEN ep_number(name) END
+        WHERE {where} AND series_id IS NULL AND resume_as IS NULL AND (vod=1 OR series IS NOT NULL)
+        """;
+
     private static void ApplyEdits(SqliteConnection db, long playlistId) => Command(db, """
         UPDATE channel SET grp=source_grp, vod=detected_vod WHERE playlist_id=$p0 AND (grp<>source_grp OR vod<>detected_vod);
         UPDATE channel SET grp=COALESCE(e.name, channel.grp), vod=COALESCE(e.vod, channel.vod) FROM group_edit e
             WHERE channel.playlist_id=$p0 AND e.playlist_id=$p0 AND e.source_grp=channel.source_grp;
         UPDATE channel SET grp=COALESCE(e.grp, channel.grp), vod=COALESCE(e.vod, channel.vod) FROM channel_edit e
             WHERE channel.playlist_id=$p0 AND e.playlist_id=$p0 AND e.key=channel.key;
-        """, playlistId).ExecuteNonQuery();
+        """ + GroupEpisodes("playlist_id=$p0"), playlistId).ExecuteNonQuery();
 
     private void Flag(string table, string column, long playlistId, string value, bool on) => Execute(on
         ? $"INSERT OR IGNORE INTO {table}(playlist_id, {column}) VALUES($p0, $p1)"
@@ -847,6 +986,10 @@ public sealed class Library
         var db = new SqliteConnection(_connection);
         db.Open();
         db.CreateFunction("resume_key", (string url) => ResumeKey(url), isDeterministic: true);
+        db.CreateFunction("fold", (string? text) => text is null ? null : TextFold.Fold(text), isDeterministic: true);
+        db.CreateFunction("ep_show", (string name) => EpisodeName.Parse(name)?.Show, isDeterministic: true);
+        db.CreateFunction("ep_season", (string name) => EpisodeName.Parse(name)?.Season, isDeterministic: true);
+        db.CreateFunction("ep_number", (string name) => EpisodeName.Parse(name)?.Episode, isDeterministic: true);
         return db;
     }
 

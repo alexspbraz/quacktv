@@ -110,6 +110,60 @@ public static class XtreamReader
                 };
     }
 
+    /// <summary>One row per show; its episodes are asked for only when needed.</summary>
+    public static IEnumerable<ChannelEntry> Shows(XtreamAccount account, Dictionary<string, string> categories, string file)
+    {
+        foreach (var item in List(file))
+            if (Id(item, "series_id") is { } id)
+            {
+                var show = Entry(account, categories, item, id, "", ChannelKind.Vod);
+                yield return show with
+                {
+                    Logo = Picture(account, item, "cover"), ChannelNumber = null,
+                    Series = show.Name, SeriesId = id, Key = account.Key("series", id),
+                };
+            }
+    }
+
+    /// <summary>
+    /// The episodes in a get_series_info answer. "episodes" is an object keyed by season, or sometimes a list; a show
+    /// without any may send [] or nothing.
+    /// </summary>
+    public static List<ChannelEntry> Episodes(XtreamAccount account, string showId, string show, string group, string? logo, Stream answer)
+    {
+        JsonDocument document;
+        try { document = JsonDocument.Parse(answer); }
+        catch (JsonException) { throw Unreadable(); }
+        using (document)
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object) throw Unreadable();
+            var seasons = Property(document.RootElement, "episodes") switch
+            {
+                { ValueKind: JsonValueKind.Object } e => e.EnumerateObject().Select(p => (Season: p.Name, List: p.Value)),
+                { ValueKind: JsonValueKind.Array } e => e.EnumerateArray().Select(v => (Season: "", List: v)),
+                _ => [],
+            };
+            var result = new List<ChannelEntry>();
+            foreach (var (key, list) in seasons)
+                foreach (var item in list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().ToArray() : [list])
+                {
+                    if (Id(item, "id") is not { } id) continue;
+                    var season = Property(item, "season") is not null ? Int(item, "season")
+                        : int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
+                    var number = Int(item, "episode_num");
+                    var extension = Id(item, "container_extension") ?? "mp4";
+                    result.Add(new ChannelEntry(Text(item, "title") ?? $"{show} - S{season:00}E{number:00}", account.Recording("series", id, extension))
+                    {
+                        Logo = (Property(item, "info") is { } info ? Picture(account, info, "movie_image") : null) ?? logo,
+                        Group = group, Kind = ChannelKind.Vod, Key = account.Key("episode", id),
+                        ResumeAs = account.ResumeAs("series", id, extension),
+                        Series = show, SeriesId = showId, Season = season, Episode = number,
+                    });
+                }
+            return result;
+        }
+    }
+
     public static IEnumerable<ChannelEntry> Films(XtreamAccount account, Dictionary<string, string> categories, string file)
     {
         foreach (var item in List(file))
