@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -185,12 +186,21 @@ private fun Home(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, Strin
 private fun Filters(vm: AppViewModel) {
     val browse by vm.browse.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val vod = browse.kind == Kind.VOD
     LazyRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // One row for everything: a second would leave little room for the posters on a small phone.
+        if (vod) {
+            item { FilterChip(!browse.series, { vm.showSeries(false) }, { Text(tr("Films")) }) }
+            item { FilterChip(browse.series, { vm.showSeries(true) }, { Text(tr("Series")) }) }
+            item { AssistChip({ vm.update { it.copy(posterGrid = !it.posterGrid) } }, { Text(if (settings.posterGrid) tr("List view") else tr("Grid view")) }) }
+        }
         items(listOf(Filter.ALL to tr("All"), Filter.RECENT to tr("Recent"), Filter.HIDDEN to tr("Hidden"))) { (filter, name) ->
             FilterChip(browse.filter == filter, { vm.show(filter) }, { Text(name) })
         }
         items(groups.filter { !it.hidden }, key = { it.grp }) { g ->
-            FilterChip(browse.filter == Filter.GROUP && browse.group == g.grp, { vm.show(Filter.GROUP, g.grp) }, { Text("${g.grp} (${g.count})") })
+            val count = if (!vod) g.count else if (browse.series) g.shows else g.films
+            FilterChip(browse.filter == Filter.GROUP && browse.group == g.grp, { vm.show(Filter.GROUP, g.grp) }, { Text("${g.grp} ($count)") })
         }
     }
 }
@@ -201,10 +211,16 @@ private fun Channels(vm: AppViewModel, modifier: Modifier, watch: (Long) -> Unit
     val browse by vm.browse.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf<ChannelRow?>(null) }
     menu?.let { ChannelMenu(vm, it) { menu = null } }
+    val settings by vm.settings.collectAsStateWithLifecycle()
     Column(modifier) {
-        Field(browse.search, if (browse.kind == Kind.LIVE) tr("Search channels") else tr("Search %s", sectionName(browse.kind).lowercase()), Modifier.padding(horizontal = 12.dp)) { vm.browse.value = browse.copy(search = it) }
-        Filters(vm)
-        LazyColumn(Modifier.fillMaxSize().testTag("channels")) {
+        // An open show has its own heading; searching and categories belong to the list it came from.
+        if (browse.show == null) {
+            Field(browse.search, if (browse.kind == Kind.LIVE) tr("Search channels") else tr("Search %s", sectionName(browse.kind).lowercase()), Modifier.padding(horizontal = 12.dp)) { vm.browse.value = browse.copy(search = it) }
+            Filters(vm)
+        }
+        if (browse.kind == Kind.VOD) {
+            Titles(vm, Modifier.fillMaxSize(), grid = settings.posterGrid, remote = false, onPlay = watch)
+        } else LazyColumn(Modifier.fillMaxSize().testTag("channels")) {
             items(channels.itemCount) { index ->
                 val row = channels[index]
                 ChannelLine(
@@ -227,8 +243,14 @@ private fun Live(vm: AppViewModel, fullscreen: () -> Unit) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { fullscreen() }) })
         }
     }
+    val browse by vm.browse.collectAsStateWithLifecycle()
+    val player by vm.player.collectAsStateWithLifecycle()
+    val films = browse.kind == Kind.VOD
     // Choosing a channel here keeps the list on screen.
-    if (landscape) {
+    if (films && player.channel == null) {
+        // Nothing plays: the posters get the whole screen.
+        Channels(vm, Modifier.fillMaxSize()) { vm.play(it) }
+    } else if (landscape) {
         Row(Modifier.fillMaxSize()) {
             Channels(vm, Modifier.width(340.dp).fillMaxHeight()) { vm.play(it) }
             Column(Modifier.weight(1f)) {
@@ -240,7 +262,8 @@ private fun Live(vm: AppViewModel, fullscreen: () -> Unit) {
         // Split screen and very small phones: leave the channel list room to be used.
         val height = LocalConfiguration.current.screenHeightDp
         Column(Modifier.fillMaxSize()) {
-            if (height >= 600) {
+            // Posters need more room than lines.
+            if (height >= if (films) 800 else 600) {
                 picture(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                 NowPlaying(vm)
             } else {

@@ -159,6 +159,17 @@ fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Uni
     }
 }
 
+@Composable
+fun CategoryChooser(names: List<String>, onDismiss: () -> Unit, onChoose: (Int) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Sheet(tr("Category"), onDismiss) {
+        LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            items(names.size) { Line(names[it], if (it == 0) Modifier.focusRequester(first) else Modifier) { onChoose(it) } }
+        }
+    }
+}
+
 /** Everything that can be done with one channel. */
 @Composable
 fun ChannelMenu(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Unit) {
@@ -533,6 +544,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
         toggle(tr("Keep audio playing in background"), s.backgroundAudio) { v -> s.copy(backgroundAudio = v) },
         toggle(tr("Light theme (phone and tablet)"), s.lightTheme) { v -> s.copy(lightTheme = v) },
         toggle(tr("Channel logos"), s.showLogos) { v -> s.copy(showLogos = v) },
+        toggle(tr("Poster grid for films and series"), s.posterGrid) { v -> s.copy(posterGrid = v) },
         toggle(tr("Sort channels by name"), s.sortByName) { v -> s.copy(sortByName = v) },
         toggle(tr("TV edge margin (overscan)"), s.overscan) { v -> s.copy(overscan = v) },
         SettingItem(tr("Interface"), listOf(tr("Automatic"), tr("TV"), tr("Phone/tablet"))[s.interfaceMode]) { vm.update { it.copy(interfaceMode = (it.interfaceMode + 1) % 3) } },

@@ -1,4 +1,13 @@
 {
+  "Films": "Filmes",
+  "Series": "Séries",
+  "Grid view": "Ver em grelha",
+  "List view": "Ver em lista",
+  "Season %s": "Temporada %s",
+  "No episodes found.": "Não foram encontrados episódios.",
+  "Loading episodes…": "A carregar episódios…",
+  "Poster grid for films and series": "Grelha de cartazes para filmes e séries",
+  "Category": "Categoria",
   "_name": "Português (Portugal)",
   "Home": "Início",
   "Live TV": "TV em direto",
