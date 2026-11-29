@@ -1,3 +1,4 @@
+using QuackTV.Core.Epg;
 using QuackTV.Core.Localization;
 using System.IO;
 using System.Windows;
@@ -35,8 +36,9 @@ public partial class PlaylistDialog : Window
 
     private void OnBrowseGuide(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = $"{L.T("XMLTV guides")}|*.xml;*.gz|{L.T("All files")}|*.*" };
-        if (dialog.ShowDialog(this) == true) EpgBox.Text = dialog.FileName;
+        var dialog = new OpenFileDialog { Filter = $"{L.T("XMLTV guides")}|*.xml;*.gz;*.xz|{L.T("All files")}|*.*" };
+        if (dialog.ShowDialog(this) == true) // added on a line of its own
+            EpgBox.Text = EpgBox.Text.Trim().Length == 0 ? dialog.FileName : EpgBox.Text.TrimEnd() + Environment.NewLine + dialog.FileName;
     }
 
     private void OnSave(object sender, RoutedEventArgs e)
@@ -50,12 +52,18 @@ public partial class PlaylistDialog : Window
             Error.Text = L.T("Enter an http or https address, or choose an existing file.");
             return;
         }
-        EpgAddress = EpgBox.Text.Trim().Trim('"');
-        if (EpgAddress.Length > 0 && !(PlaylistService.IsRemote(EpgAddress)
-                ? Uri.TryCreate(EpgAddress, UriKind.Absolute, out _)
-                : Path.IsPathFullyQualified(EpgAddress) && File.Exists(EpgAddress)))
+        EpgAddress = EpgBox.Text.Trim().Trim('"').ReplaceLineEndings("\n");
+        var guides = GuideList.Split(EpgAddress, int.MaxValue);
+        if (guides.Count > GuideList.Max)
         {
-            Error.Text = L.T("The guide must be an http or https address, or an existing file.");
+            Error.Text = L.F("Use at most {0} guide addresses.", GuideList.Max);
+            return;
+        }
+        if (!guides.All(g => PlaylistService.IsRemote(g)
+                ? Uri.TryCreate(g, UriKind.Absolute, out _)
+                : Path.IsPathFullyQualified(g) && File.Exists(g)))
+        {
+            Error.Text = L.T("Each guide must be an http or https address, or an existing file.");
             return;
         }
         EpgHours = int.Parse((string?)EpgHoursBox.SelectedValue ?? "12");

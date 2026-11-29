@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using QuackTV.Core.Epg;
 using QuackTV.Core.Localization;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
@@ -23,7 +24,12 @@ public sealed partial class PlaylistDialog : Window
         Select(EpgHoursBox, existing?.EpgHours ?? 12);
 
         BrowseSource.Click += async (_, _) => SourceBox.Text = await Pick(L.T("Playlists"), "*.m3u", "*.m3u8") ?? SourceBox.Text;
-        BrowseGuide.Click += async (_, _) => EpgBox.Text = await Pick(L.T("XMLTV guides"), "*.xml", "*.gz") ?? EpgBox.Text;
+        BrowseGuide.Click += async (_, _) =>
+        {
+            if (await Pick(L.T("XMLTV guides"), "*.xml", "*.gz", "*.xz") is not { } file) return;
+            var typed = (EpgBox.Text ?? "").TrimEnd();
+            EpgBox.Text = typed.Length == 0 ? file : typed + "\n" + file; // on a line of its own
+        };
         SaveButton.Click += (_, _) => Save();
         CancelButton.Click += (_, _) => Close(null);
         Opened += (_, _) => (existing is null ? SourceBox : NameBox).Focus();
@@ -50,10 +56,16 @@ public sealed partial class PlaylistDialog : Window
             Error.Text = L.T("Enter an http or https address, or choose an existing file.");
             return;
         }
-        var epg = (EpgBox.Text ?? "").Trim().Trim('"', '\'');
-        if (epg.Length > 0 && !Valid(epg))
+        var epg = (EpgBox.Text ?? "").Trim().Trim('"', '\'').ReplaceLineEndings("\n");
+        var guides = GuideList.Split(epg, int.MaxValue);
+        if (guides.Count > GuideList.Max)
         {
-            Error.Text = L.T("The guide must be an http or https address, or an existing file.");
+            Error.Text = L.F("Use at most {0} guide addresses.", GuideList.Max);
+            return;
+        }
+        if (!guides.All(Valid))
+        {
+            Error.Text = L.T("Each guide must be an http or https address, or an existing file.");
             return;
         }
         var name = (NameBox.Text ?? "").Trim();

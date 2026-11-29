@@ -22,10 +22,10 @@
             <ComboBoxItem Tag="24" Content="{l:T 'Every day'}" />
         </ComboBox>
 
-        <TextBlock Text="{l:T 'Guide address or file'}" Margin="0,8,0,0" />
+        <TextBlock Text="{l:T 'Guide addresses or files (one per line, up to 5)'}" Margin="0,8,0,0" TextWrapping="Wrap" />
         <DockPanel>
-            <Button x:Name="BrowseGuide" DockPanel.Dock="Right" Margin="8,0,0,0"><PathIcon Data="{StaticResource OpenIcon}" Width="14" Height="14" /></Button>
-            <TextBox x:Name="EpgBox" PlaceholderText="{l:T 'Leave empty to use the playlist\'s own'}" AutomationProperties.Name="{l:T 'Guide address or file'}" />
+            <Button x:Name="BrowseGuide" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" AutomationProperties.Name="{l:T 'Browse for a guide file'}"><PathIcon Data="{StaticResource OpenIcon}" Width="14" Height="14" /></Button>
+            <TextBox x:Name="EpgBox" AcceptsReturn="True" MinHeight="52" MaxHeight="110" PlaceholderText="{l:T 'Leave empty to use the playlist\'s own'}" AutomationProperties.Name="{l:T 'Guide addresses or files'}" />
         </DockPanel>
 
         <TextBlock Text="{l:T 'Guide update'}" Margin="0,8,0,0" />

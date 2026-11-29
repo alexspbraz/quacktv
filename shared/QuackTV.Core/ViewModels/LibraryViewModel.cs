@@ -173,7 +173,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public async Task UpdateGuideAsync(long id, bool force)
     {
         if (Playlists.FirstOrDefault(p => p.Id == id) is not { } playlist) return;
-        if (EpgService.Source(playlist) is null)
+        if (EpgService.Sources(playlist).Count == 0)
         {
             if (force) Message = L.T("No guide address. Edit the playlist to add one.");
             return;
@@ -188,6 +188,11 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
             outcome = result.NotModified ? L.T("The guide is up to date.")
                 : result.Matched == 1 ? L.T("Guide updated: 1 channel has programmes.")
                 : L.F("Guide updated: {0:N0} channels have programmes.", result.Matched);
+            foreach (var failure in result.Failures)
+            {
+                outcome += " " + L.F("Guide {0}: {1}", failure.Position, failure.Message);
+                Log.Warn($"guide {id}, number {failure.Position} failed: {failure.Message}");
+            }
         }
         catch (Exception ex) // the UI boundary: the stored guide stays
         {

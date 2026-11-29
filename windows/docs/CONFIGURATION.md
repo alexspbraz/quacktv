@@ -24,7 +24,7 @@ To move or back up your library, close QuackTV and copy the whole folder. Playli
 |---|---|
 | Address or file | an `http` or `https` M3U address, or a local file |
 | Automatic refresh | never, or every 6, 12 or 24 hours |
-| Programme guide | XMLTV address or file, plain or `.gz`; empty uses the one the playlist names |
+| Guide addresses or files | up to five XMLTV addresses or files, one a line, plain, `.gz` or `.xz`; for a channel in more than one, the first wins; empty uses the ones the playlist names |
 | Guide update | only when asked, or every 6, 12 or 24 hours |
 
 ## settings.json

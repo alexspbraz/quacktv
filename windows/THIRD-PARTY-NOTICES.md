@@ -8,6 +8,7 @@ The Android app has [its own list](../android/THIRD-PARTY-NOTICES.md).
 | FFmpeg (statically linked into libmpv) | LGPL-3.0 | https://ffmpeg.org |
 | .NET 10 runtime and WPF | MIT | https://github.com/dotnet |
 | Microsoft.Data.Sqlite, System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet |
+| SharpCompress (XZ compressed guides) | MIT | https://github.com/adamhathcock/sharpcompress |
 | SQLitePCLRaw (SQLite itself is public domain) | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
 | xUnit (tests only) | Apache-2.0 | https://github.com/xunit |
 

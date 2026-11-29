@@ -1,4 +1,5 @@
 using QuackTV.Core.Localization;
+using SharpCompress.Compressors.Xz;
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
@@ -11,7 +12,7 @@ public sealed record EpgChannel(string Id, IReadOnlyList<string> Names, string? 
 /// <summary>Times are UTC Unix seconds. Stop is 0 when the file gives none.</summary>
 public sealed record Programme(string Channel, long Start, long Stop, string Title, string? SubTitle, string? Description, string? Category, string? Episode);
 
-/// <summary>Streams an XMLTV file (plain or gzip) one element at a time. The file is untrusted.</summary>
+/// <summary>Streams an XMLTV file (plain, gzip or xz) one element at a time. The file is untrusted.</summary>
 public static class XmltvReader
 {
     private const long DefaultMaxBytes = 2L * 1024 * 1024 * 1024;
@@ -120,8 +121,54 @@ public static class XmltvReader
         input.Position -= read;
         if (read >= 2 && magic[0] == 0x1F && magic[1] == 0x8B) return new GZipStream(input, CompressionMode.Decompress);
         if (read >= 6 && magic.SequenceEqual(new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00 }))
-            throw new InvalidDataException(L.T("XZ compressed guides are not supported. Use a .gz or plain XML address."));
+        {
+            CheckDictionary(input);
+            return new XZStream(input);
+        }
         return input;
+    }
+
+    private const uint MaxDictionary = 64u * 1024 * 1024; // what "xz -9" uses
+
+    // SharpCompress has no memory limit, so the size the first block asks for is checked here.
+    // shortcut: later blocks are not looked at; xz and pixz give every block the same size.
+    private static void CheckDictionary(Stream input)
+    {
+        var start = input.Position;
+        var header = new byte[12 + 1024]; // stream header, then the largest block header
+        var read = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+        input.Position = start;
+
+        var at = 14; // block header size, then flags
+        if (read < at) return; // broken: the decoder will say so
+        var flags = header[13];
+        if ((flags & 0x40) != 0) Number(); // compressed size
+        if ((flags & 0x80) != 0) Number(); // uncompressed size
+        for (var filter = 0; filter <= (flags & 3) && at < read; filter++)
+        {
+            var id = Number();
+            var size = Number();
+            if (id == 0x21 && size == 1 && at < read)
+            {
+                var bits = header[at] & 0x3F;
+                if (bits >= 40 || (2u | (uint)(bits & 1)) << (bits / 2 + 11) > MaxDictionary)
+                    throw new InvalidDataException(L.T("This XZ guide needs more than 64 MB of memory to unpack."));
+            }
+            at += (int)Math.Min(size, 1024);
+        }
+
+        // xz's variable-length number: seven bits a byte, the high bit says there is more.
+        ulong Number()
+        {
+            ulong value = 0;
+            for (var shift = 0; at < read && shift < 63; shift += 7)
+            {
+                var next = header[at++];
+                value |= (ulong)(next & 0x7F) << shift;
+                if ((next & 0x80) == 0) break;
+            }
+            return value;
+        }
     }
 
     /// <summary>Fails once more than the limit has been read, which also stops decompression bombs.</summary>

@@ -18,8 +18,12 @@ public sealed class SecretsTests : IDisposable
         Assert.Equal(address, Assert.Single(new Library(db).Playlists()).Source);
         foreach (var file in Directory.GetFiles(_dir))
         {
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            Assert.DoesNotContain("hunter2", new StreamReader(stream).ReadToEnd());
+            try
+            {
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                Assert.DoesNotContain("hunter2", new StreamReader(stream).ReadToEnd());
+            }
+            catch (FileNotFoundException) { } // SQLite's side files go when another test empties the connection pool
         }
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(_dir, "secret.key")));

@@ -171,9 +171,23 @@ public sealed class Library
         UPDATE favourite SET sort=rowid;
         """;
 
+    // Version 7: several guides per playlist. src is the epg_source the rows came from; 0 is a guide stored before.
+    private const string MultiGuideSchema = """
+        CREATE TABLE epg_source(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+            key TEXT NOT NULL, etag TEXT, modified INTEGER, shadowed TEXT NOT NULL DEFAULT '', UNIQUE(playlist_id, key));
+        ALTER TABLE programme ADD COLUMN src INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE epg_channel_new(
+            playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE, xmltv_id TEXT NOT NULL,
+            src INTEGER NOT NULL DEFAULT 0, names TEXT NOT NULL, icon TEXT, PRIMARY KEY(playlist_id, xmltv_id, src));
+        INSERT INTO epg_channel_new(playlist_id, xmltv_id, names, icon) SELECT playlist_id, xmltv_id, names, icon FROM epg_channel;
+        DROP TABLE epg_channel;
+        ALTER TABLE epg_channel_new RENAME TO epg_channel;
+        """;
+
     private const int RecentLimit = 100;
     private const int SearchLimit = 200;
-    private const int SchemaVersion = 6;
+    private const int SchemaVersion = 7;
     private readonly string _connection;
     private readonly Secrets _secrets;
 
@@ -193,6 +207,7 @@ public sealed class Library
         if (version < 4) Command(db, CategorySchema).ExecuteNonQuery();
         if (version < 5) Command(db, ResumeSchema).ExecuteNonQuery();
         if (version < 6) Command(db, FavouriteOrderSchema).ExecuteNonQuery();
+        if (version < 7) Command(db, MultiGuideSchema).ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -410,34 +425,68 @@ public sealed class Library
         if (old is null) return;
         var value = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
         Execute("UPDATE playlist SET epg_user=$p1, epg_hours=$p2 WHERE id=$p0", playlistId, value is null ? null : _secrets.Protect(value), hours);
-        // A different address must be downloaded, whatever the old one's validators say.
-        if (old.EpgOverride != value)
-            Execute("UPDATE playlist SET epg_etag=NULL, epg_modified=NULL, epg_updated=NULL WHERE id=$p0", playlistId);
+        // A changed list is due at once. Validators are kept per address, so only new ones are downloaded in full.
+        if (old.EpgOverride != value) Execute("UPDATE playlist SET epg_updated=NULL WHERE id=$p0", playlistId);
     }
 
-    public (string? ETag, DateTimeOffset? Modified) EpgValidators(long playlistId) => Query(
-        "SELECT epg_etag, epg_modified FROM playlist WHERE id=$p0",
+    /// <summary>What the server said about this guide last time.</summary>
+    public (string? ETag, DateTimeOffset? Modified) EpgValidators(long playlistId, string source) => Query(
+        "SELECT etag, modified FROM epg_source WHERE playlist_id=$p0 AND key=$p1",
         r => (Text(r, 0), r.IsDBNull(1) ? (DateTimeOffset?)null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1))),
-        playlistId).FirstOrDefault();
+        playlistId, source).FirstOrDefault();
 
-    public void TouchGuide(long playlistId) =>
-        Execute("UPDATE playlist SET epg_updated=$p1 WHERE id=$p0", playlistId, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-
-    /// <summary>Swaps in a new guide atomically, keeping programmes that overlap the window.</summary>
-    /// <param name="items">What <see cref="XmltvReader"/> yields.</param>
-    public int ReplaceGuide(long playlistId, IEnumerable<object> items, DateTimeOffset from, DateTimeOffset to,
-        string? etag = null, DateTimeOffset? modified = null, CancellationToken cancel = default)
+    /// <summary>Whether the guide at <paramref name="index"/> left out channels that no earlier guide holds any more.</summary>
+    public bool GuideNeedsRefetch(long playlistId, IReadOnlyList<string> sources, int index)
     {
         using var db = Open();
-        using var transaction = db.BeginTransaction();
-        Command(db, "DELETE FROM programme WHERE playlist_id=$p0", playlistId).ExecuteNonQuery();
-        Command(db, "DELETE FROM epg_channel WHERE playlist_id=$p0", playlistId).ExecuteNonQuery();
+        var shadowed = Command(db, "SELECT shadowed FROM epg_source WHERE playlist_id=$p0 AND key=$p1", playlistId, sources[index])
+            .ExecuteScalar() as string;
+        if (string.IsNullOrEmpty(shadowed)) return false;
+        var earlier = SourceIds(db, playlistId, sources.Take(index));
+        var held = Prepare(db, $"SELECT 1 FROM programme WHERE playlist_id=$p0 AND channel=$p1 AND src IN ({In(earlier)}) LIMIT 1", 2);
+        return shadowed.Split('\n').Any(channel =>
+        {
+            held.Parameters[0].Value = playlistId;
+            held.Parameters[1].Value = channel;
+            return held.ExecuteScalar() is null;
+        });
+    }
 
-        var channel = Prepare(db, "INSERT OR REPLACE INTO epg_channel(playlist_id, xmltv_id, names, icon) VALUES($p0,$p1,$p2,$p3)", 4);
+    private static string In(IReadOnlyList<long> ids) => ids.Count == 0 ? "NULL" : string.Join(',', ids);
+
+    private static List<long> SourceIds(SqliteConnection db, long playlistId, IEnumerable<string> keys)
+    {
+        var ids = new List<long>();
+        foreach (var key in keys)
+            if (Command(db, "SELECT id FROM epg_source WHERE playlist_id=$p0 AND key=$p1", playlistId, key).ExecuteScalar() is long id)
+                ids.Add(id);
+        return ids;
+    }
+
+    /// <summary>
+    /// Swaps in one guide of the playlist atomically, keeping programmes that overlap the window. A channel that an
+    /// earlier guide holds is left to it; later guides give up theirs.
+    /// </summary>
+    /// <param name="items">What <see cref="XmltvReader"/> yields.</param>
+    /// <param name="sources">The playlist's guides in order, as opaque keys.</param>
+    public int ReplaceGuide(long playlistId, IEnumerable<object> items, DateTimeOffset from, DateTimeOffset to,
+        string? etag = null, DateTimeOffset? modified = null, CancellationToken cancel = default,
+        IReadOnlyList<string>? sources = null, int index = 0, bool reindex = true)
+    {
+        sources ??= [""];
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        Command(db, "INSERT OR IGNORE INTO epg_source(playlist_id, key) VALUES($p0,$p1)", playlistId, sources[index]).ExecuteNonQuery();
+        var source = SourceIds(db, playlistId, [sources[index]])[0];
+        Command(db, "DELETE FROM programme WHERE playlist_id=$p0 AND src=$p1", playlistId, source).ExecuteNonQuery();
+        Command(db, "DELETE FROM epg_channel WHERE playlist_id=$p0 AND src=$p1", playlistId, source).ExecuteNonQuery();
+        Command(db, "UPDATE epg_source SET shadowed='' WHERE id=$p0", source).ExecuteNonQuery(); // worked out afresh below
+
+        var channel = Prepare(db, "INSERT OR REPLACE INTO epg_channel(playlist_id, xmltv_id, src, names, icon) VALUES($p0,$p1,$p2,$p3,$p4)", 5);
         var programme = Prepare(db, """
-            INSERT INTO programme(playlist_id, channel, start, stop, title, sub_title, descr, category, episode)
-            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8)
-            """, 9);
+            INSERT INTO programme(playlist_id, channel, start, stop, title, sub_title, descr, category, episode, src)
+            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9)
+            """, 10);
         long lower = from.ToUnixTimeSeconds(), upper = to.ToUnixTimeSeconds();
         var count = 0;
         var seen = 0;
@@ -445,10 +494,10 @@ public sealed class Library
         {
             if (seen++ % 1000 == 0) cancel.ThrowIfCancellationRequested();
             if (item is EpgChannel c)
-                Run(channel, playlistId, c.Id, string.Join('\n', c.Names), c.Icon);
+                Run(channel, playlistId, c.Id, source, string.Join('\n', c.Names), c.Icon);
             else if (item is Programme p && p.Start < upper && (p.Stop == 0 ? p.Start : p.Stop) > lower)
             {
-                Run(programme, playlistId, p.Channel, p.Start, p.Stop, p.Title, p.SubTitle, p.Description, p.Category, p.Episode);
+                Run(programme, playlistId, p.Channel, p.Start, p.Stop, p.Title, p.SubTitle, p.Description, p.Category, p.Episode, source);
                 count++;
             }
         }
@@ -457,14 +506,66 @@ public sealed class Library
         // No stop time: it lasts until the next programme starts, or an hour.
         Command(db, """
             UPDATE programme SET stop=COALESCE((SELECT MIN(n.start) FROM programme n
-                WHERE n.playlist_id=programme.playlist_id AND n.channel=programme.channel AND n.start>programme.start), start+3600)
-            WHERE playlist_id=$p0 AND stop=0
-            """, playlistId).ExecuteNonQuery();
-        Command(db, "UPDATE playlist SET epg_etag=$p1, epg_modified=$p2, epg_updated=$p3 WHERE id=$p0",
-            playlistId, etag, modified?.ToUnixTimeSeconds(), DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteNonQuery();
-        Command(db, RebuildSearch).ExecuteNonQuery();
+                WHERE n.playlist_id=programme.playlist_id AND n.channel=programme.channel AND n.src=programme.src AND n.start>programme.start), start+3600)
+            WHERE playlist_id=$p0 AND src=$p1 AND stop=0
+            """, playlistId, source).ExecuteNonQuery();
+
+        // The first guide with a channel wins. What a guide gives up is remembered, to fetch it again if needed.
+        var earlier = SourceIds(db, playlistId, sources.Take(index));
+        if (earlier.Count > 0) GiveUp(db, playlistId, source, In(earlier));
+        foreach (var later in SourceIds(db, playlistId, sources.Skip(index + 1))) GiveUp(db, playlistId, later, $"{source}");
+        // Guides no longer listed (or stored before there were several) give way too.
+        var listed = SourceIds(db, playlistId, sources);
+        Command(db, $"""
+            DELETE FROM programme WHERE playlist_id=$p0 AND src NOT IN ({In(listed)})
+              AND channel IN (SELECT DISTINCT channel FROM programme WHERE playlist_id=$p0 AND src=$p1)
+            """, playlistId, source).ExecuteNonQuery();
+
+        Command(db, "UPDATE epg_source SET etag=$p1, modified=$p2 WHERE id=$p0", source, etag, modified?.ToUnixTimeSeconds()).ExecuteNonQuery();
+        Command(db, "UPDATE playlist SET epg_updated=$p1 WHERE id=$p0", playlistId, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteNonQuery();
+        if (reindex) Command(db, RebuildSearch).ExecuteNonQuery();
         transaction.Commit();
         return count;
+    }
+
+    /// <summary>Removes from <paramref name="source"/> the channels the winners hold, and remembers them.</summary>
+    private static void GiveUp(SqliteConnection db, long playlistId, long source, string winners)
+    {
+        var lost = new HashSet<string>(((string)Command(db, "SELECT shadowed FROM epg_source WHERE id=$p0", source).ExecuteScalar()!)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        using (var reader = Command(db, $"""
+            SELECT DISTINCT channel FROM programme WHERE playlist_id=$p0 AND src=$p1
+              AND channel IN (SELECT DISTINCT channel FROM programme WHERE playlist_id=$p0 AND src IN ({winners}))
+            """, playlistId, source).ExecuteReader())
+            while (reader.Read()) lost.Add(reader.GetString(0));
+        Command(db, $"""
+            DELETE FROM programme WHERE playlist_id=$p0 AND src=$p1
+              AND channel IN (SELECT DISTINCT channel FROM programme WHERE playlist_id=$p0 AND src IN ({winners}))
+            """, playlistId, source).ExecuteNonQuery();
+        Command(db, "UPDATE epg_source SET shadowed=$p1 WHERE id=$p0", source, string.Join('\n', lost)).ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Marks the guide as checked now, drops what unlisted addresses left behind if asked, and rebuilds the search
+    /// index once for the whole list.
+    /// </summary>
+    /// <returns>Whether anything was dropped.</returns>
+    public bool FinishGuide(long playlistId, IReadOnlyList<string> sources, bool removeUnlisted, bool imported)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        var removed = 0;
+        if (removeUnlisted)
+        {
+            var listed = In(SourceIds(db, playlistId, sources));
+            removed = Command(db, $"DELETE FROM programme WHERE playlist_id=$p0 AND src NOT IN ({listed})", playlistId).ExecuteNonQuery();
+            removed += Command(db, $"DELETE FROM epg_channel WHERE playlist_id=$p0 AND src NOT IN ({listed})", playlistId).ExecuteNonQuery();
+            Command(db, $"DELETE FROM epg_source WHERE playlist_id=$p0 AND id NOT IN ({listed})", playlistId).ExecuteNonQuery();
+        }
+        if (imported || removed > 0) Command(db, RebuildSearch).ExecuteNonQuery();
+        Command(db, "UPDATE playlist SET epg_updated=$p1 WHERE id=$p0", playlistId, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteNonQuery();
+        transaction.Commit();
+        return removed > 0;
     }
 
     /// <summary>Recomputes automatic channel-to-guide pairs. Manual choices stay.</summary>
@@ -503,7 +604,8 @@ public sealed class Library
     }
 
     public IReadOnlyList<GuideChannel> GuideChannels(long playlistId) => Query(
-        "SELECT xmltv_id, names FROM epg_channel WHERE playlist_id=$p0 ORDER BY names COLLATE NOCASE",
+        // Two guides may both declare a channel: it is listed once.
+        "SELECT xmltv_id, MIN(names) AS names FROM epg_channel WHERE playlist_id=$p0 GROUP BY xmltv_id ORDER BY names COLLATE NOCASE",
         r => new GuideChannel(r.GetString(0), r.GetString(1).Split('\n')[0] is { Length: > 0 } name ? name : r.GetString(0)),
         playlistId);
 

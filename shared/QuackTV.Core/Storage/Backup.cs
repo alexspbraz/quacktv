@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using QuackTV.Core.Epg;
 using QuackTV.Core.Localization;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Settings;
@@ -79,8 +80,11 @@ public static class Backup
                 if (!Web(source) || library.Playlists().Any(p => p.Source == source)) continue; // already here
                 var name = Text(entry, "name") is { Length: > 0 } given ? given : new Uri(source).Host;
                 var id = library.AddPlaylist(name, source, Math.Clamp(Number(entry, "refreshHours") ?? 24, 0, 168));
-                var epg = Text(entry, "epg");
-                library.SetGuideSettings(id, epg is not null && Web(epg) ? epg : null, Math.Clamp(Number(entry, "epgHours") ?? 12, 0, 168));
+                // Several guides, one a line. Only web addresses are taken; the text is kept as typed if all are.
+                var epg = Text(entry, "epg")?.Trim();
+                var guides = GuideList.Split(epg);
+                var web = guides.Where(Web).ToArray();
+                library.SetGuideSettings(id, web.Length == 0 ? null : web.Length == guides.Count ? epg : string.Join('\n', web), Math.Clamp(Number(entry, "epgHours") ?? 12, 0, 168));
 
                 // Android writes channel keys in lower case, this app in upper case.
                 foreach (var key in Strings(entry, "favourites")) library.SetFavourite(id, key.ToUpperInvariant(), true);

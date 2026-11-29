@@ -22,12 +22,13 @@
             <ComboBoxItem Tag="24" Content="{l:T 'Every day'}" />
         </ComboBox>
 
-        <Label Content="{l:T 'Programme _guide (XMLTV address or file)'}" Target="{Binding ElementName=EpgBox}" Padding="0,12,0,4" />
+        <Label Content="{l:T '_Guide addresses or files (one per line, up to 5)'}" Target="{Binding ElementName=EpgBox}" Padding="0,12,0,4" />
         <DockPanel>
-            <Button DockPanel.Dock="Right" Content="{l:T 'Br_owse…'}" Click="OnBrowseGuide" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="{l:T 'Br_owse…'}" Click="OnBrowseGuide" Margin="8,0,0,0" VerticalAlignment="Top" />
             <Grid>
-                <TextBox x:Name="EpgBox" AutomationProperties.Name="{l:T 'Guide address or file'}" />
-                <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=EpgBox}" Text="{l:T 'Leave empty to use the playlist\'s own'}" />
+                <TextBox x:Name="EpgBox" AcceptsReturn="True" MinLines="2" MaxLines="5" VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{l:T 'Guide addresses or files'}" />
+                <TextBlock Style="{StaticResource Placeholder}" VerticalAlignment="Top" Margin="12,7" Tag="{Binding ElementName=EpgBox}" Text="{l:T 'Leave empty to use the playlist\'s own'}" />
             </Grid>
         </DockPanel>
 

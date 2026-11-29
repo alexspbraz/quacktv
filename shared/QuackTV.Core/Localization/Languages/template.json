@@ -129,7 +129,6 @@
     "This playlist has no guide address.": "",
     "The guide file was not found.": "",
     "This is not an XMLTV guide.": "",
-    "XZ compressed guides are not supported. Use a .gz or plain XML address.": "",
     "The guide is too large.": "",
     "The guide has no programmes for the coming days.": "",
     "The address is not valid.": "",
@@ -195,9 +194,7 @@
     "Every 6 hours": "",
     "Every 12 hours": "",
     "Every day": "",
-    "Programme _guide (XMLTV address or file)": "",
     "Br_owse…": "",
-    "Guide address or file": "",
     "Leave empty to use the playlist's own": "",
     "Guide _update": "",
     "Guide update": "",
@@ -206,7 +203,6 @@
     "Playlists": "",
     "XMLTV guides": "",
     "Enter an http or https address, or choose an existing file.": "",
-    "The guide must be an http or https address, or an existing file.": "",
     "Playback": "",
     "_Hardware decoding": "",
     "Hardware decoding": "",
@@ -281,6 +277,14 @@
     "Restore backup…": "",
     "Backup saved.": "",
     "Playlists restored: {0}": "",
-    "VA-API (AMD, Intel)": ""
+    "VA-API (AMD, Intel)": "",
+    "Guide {0}: {1}": "",
+    "This XZ guide needs more than 64 MB of memory to unpack.": "",
+    "_Guide addresses or files (one per line, up to 5)": "",
+    "Guide addresses or files (one per line, up to 5)": "",
+    "Guide addresses or files": "",
+    "Use at most {0} guide addresses.": "",
+    "Each guide must be an http or https address, or an existing file.": "",
+    "Browse for a guide file": ""
   }
 }
