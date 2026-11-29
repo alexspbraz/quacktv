@@ -50,8 +50,11 @@ public class M3uParserTests
     public void Resolves_relative_addresses_against_the_playlist()
     {
         Assert.Equal("http://host/lists/a/1.ts", Parse("#EXTINF:-1,A\na/1.ts").Channels[0].Url);
-        var local = Parse("#EXTINF:-1,A\nsub\\clip.mkv", UrlSource.LocalPlaylist, "file:///C:/tv/list.m3u");
-        Assert.Equal(@"C:\tv\sub\clip.mkv", local.Channels[0].Url);
+        var (entry, playlist, expected) = OperatingSystem.IsWindows()
+            ? (@"sub\clip.mkv", "file:///C:/tv/list.m3u", @"C:\tv\sub\clip.mkv")
+            : ("sub/clip.mkv", "file:///home/tv/list.m3u", "/home/tv/sub/clip.mkv");
+        var local = Parse("#EXTINF:-1,A\n" + entry, UrlSource.LocalPlaylist, playlist);
+        Assert.Equal(expected, local.Channels[0].Url);
     }
 
     [Fact]
