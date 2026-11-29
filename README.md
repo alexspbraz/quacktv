@@ -14,7 +14,7 @@ An IPTV player with a TV guide. You bring the playlist.
 
 </div>
 
-QuackTV is free, needs no account and sends no telemetry. It comes with no channels or content.
+QuackTV is free, needs no account and sends no telemetry. It comes with no channels or content. It reads M3U playlists and Xtream Codes logins, shows a TV guide with programme reminders, and groups films and series with their posters.
 
 | Platform | Folder | State |
 |---|---|---|

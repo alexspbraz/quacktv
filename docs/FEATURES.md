@@ -10,7 +10,10 @@ This table says what is built. What has been tested differs per app: see the [Wi
 |---|---|---|---|
 | Several M3U playlists, from an address or a file, refreshed automatically | yes | yes | yes |
 | Play a single stream or video address without a playlist | yes | yes | yes |
+| Xtream Codes login (server, username, password) | yes | yes | yes |
 | Live TV, films (VOD) and radio kept apart | yes | yes | yes |
+| Series grouped into shows, seasons and episodes | yes | yes | yes |
+| Films and series as a poster grid, or a list | yes | yes | yes |
 | Search, favourites, recently watched, hidden channels | yes | yes | yes |
 | Put favourites in your own order | yes | yes | yes |
 | Sort channels by name | yes | yes | yes |
@@ -25,6 +28,8 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | XMLTV guide, now and next, timeline, programme search | yes | yes | yes |
 | Choose a channel's guide match by hand | yes | yes | yes |
 | Guide time correction | yes | yes | yes |
+| Compressed guides (`.gz`, `.xz`), up to five guides per playlist | yes | yes | yes |
+| Programme reminders | while the app runs | while the app runs | yes (can be a little late while the device sleeps) |
 
 ## Playback
 
