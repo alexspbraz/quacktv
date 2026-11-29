@@ -11,6 +11,7 @@ import app.quacktv.data.AppDb
 import app.quacktv.data.ChannelQuery
 import app.quacktv.data.Filter
 import app.quacktv.data.Repository
+import app.quacktv.data.ResumePoint
 import app.quacktv.data.VodView
 import app.quacktv.data.idsSql
 import app.quacktv.data.rowsSql
@@ -116,5 +117,14 @@ class SeriesImportTest {
         repo.refreshPlaylist(id)
         assertEquals(3, rows(vod(id, show = "300")).size)
         assertEquals(listOf("The Fake Show - S01E02"), rows(ChannelQuery(id, Filter.FAVOURITES)).map { it.name })
+        // Watching, or leaving part way through, keeps them too.
+        db.dao().removeFavourite(id, rows(vod(id, show = "300"))[1].key)
+        db.dao().addHistory(id, rows(vod(id, show = "300"))[0].key)
+        repo.refreshPlaylist(id)
+        assertEquals(3, rows(vod(id, show = "300")).size)
+        db.dao().clearHistory()
+        db.dao().insert(ResumePoint(id, rows(vod(id, show = "300"))[2].key, 5000))
+        repo.refreshPlaylist(id)
+        assertEquals(3, rows(vod(id, show = "300")).size)
     }
 }
