@@ -368,7 +368,7 @@ private fun Banner(vm: AppViewModel, modifier: Modifier) {
     Row(modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.8f)).padding(horizontal = 48.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo(row?.logo, channel.name, settings.showLogos, 72.dp)
         Column(Modifier.padding(start = 20.dp).weight(1f)) {
-            Text("${channel.number}  ${channel.name}", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text(if (channel.playlistId == 0L) channel.name else "${channel.number}  ${channel.name}", color = Color.White, style = MaterialTheme.typography.headlineSmall)
             val now = airings.firstOrNull()?.takeIf { it.start <= minute }
             if (now != null) {
                 Text("${timeText(now.start)} – ${timeText(now.stop)}  ${now.title}", color = Color.White, maxLines = 1)

@@ -471,6 +471,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
                 // Each language is shown under its own name; only "System default" is translated.
                 (listOf("" to tr("System default")) + Language.choices).forEach { (tag, name) ->
                     Line(name, selected = s.language == tag) {
+                        vm.status.value = null // it holds text already translated
                         vm.update { it.copy(language = tag) }
                         dialog = null
                     }
