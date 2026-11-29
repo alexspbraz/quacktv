@@ -2,7 +2,7 @@
 
 An IPTV player with a TV guide. You bring the playlist; it comes with no channels or content.
 
-It does what the Windows app does: playlists (M3U or an Xtream Codes login), categories, favourites, the TV guide with a timeline (XMLTV, plain, `.gz` or `.xz`, up to five guides per playlist), a settings window, a mini player and backup. The [feature table](../docs/FEATURES.md) compares the three apps.
+It does what the Windows app does: playlists (M3U or an Xtream Codes login), films as a poster grid or a list, series by show and season (Backspace goes back), categories, favourites, the TV guide with a timeline (XMLTV, plain, `.gz` or `.xz`, up to five guides per playlist), a settings window, a mini player and backup. The [feature table](../docs/FEATURES.md) compares the three apps.
 
 ## Install
 

@@ -21,6 +21,7 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 | | |
 |---|---|
 | Playlists | M3U and M3U8 from a web address or a file, or an Xtream Codes login, several at once, automatic refresh |
+| Films and series | a poster grid or a list; series grouped into shows, seasons and episodes |
 | Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites in your own order, recently watched, continue watching, sort by name |
 | TV guide | XMLTV (plain, `.gz` or `.xz`), up to five guides per playlist, what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
 | Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films |
@@ -75,6 +76,8 @@ Right-click a channel to favourite it, hide it, move it or fix its guide match. 
 
 The tabs above the categories separate **Live TV**, **VOD**, **Radio** and **All**. VOD and Radio appear only if the playlist has some. In **Edit categories** you can untick what you don't want to see, rename categories (two with the same name merge) and move them between tabs. Your changes stay after a playlist refresh. QuackTV guesses the type from the playlist, so move anything it gets wrong.
 
+**VOD** shows posters; **Grid** and **List** switch the view, and with logos turned off the posters are titles only. A playlist with series also has **Films** and **Series**. In Series, open a show, then a season, then an episode; the arrow button (or Backspace) goes back. In an M3U playlist, entries named like `Show S01E02` are grouped into that show. An Xtream show's episodes are downloaded when you first open it, and downloaded again at each refresh if you have a favourite, a watched episode or a film position in it. Search finds episodes already downloaded.
+
 <details>
 <summary>Keyboard and mouse</summary>
 
@@ -88,6 +91,8 @@ Main window, when not typing in a box:
 | + / - | Volume |
 | Left / Right | Back or forward 10 seconds (films and files) |
 | Home | Start the film again (when not in a list) |
+| Arrows, Page Up / Down, Home, End, Enter | In the poster grid: move between posters and open one |
+| Backspace | In a show or season list: go back |
 | Up / Down | Previous or next channel (inside a list they move the selection) |
 | Page Up / Page Down | Previous or next channel |
 | 0-9 | Go to a channel number: the playlist's number, otherwise the position in the list |
