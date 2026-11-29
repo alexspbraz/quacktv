@@ -1,0 +1,32 @@
+# Troubleshooting
+
+**"This channel is protected (DRM)"** The stream is encrypted. QuackTV does not play protected streams.
+
+**"This stream's format is not supported"** WMV/ASF and MMS are not supported. Other formats depend on the device:
+see Settings → Diagnostics.
+
+**"Cannot reach the stream" / "The server refused the stream"** The address is down, blocked in your country, or needs
+headers the playlist does not provide. The app retries 5 times (1, 2, 4, 8, 8 s).
+
+**Picture but no sound with a receiver** Turn off Settings → Audio passthrough.
+
+**Guide is empty** The playlist may not name a guide, or only an `.xz` one (not supported). Add the XMLTV address
+under Playlists → your playlist → Edit, then "Refresh guide now". Match single channels with a long press on a
+channel → Choose guide channel.
+
+**Guide times are shifted** Settings → Guide time correction.
+
+**Multicast does not play** Needs a network that carries multicast; many Wi-Fi routers filter it.
+
+**"Pick a file" does nothing useful on TV** Many boxes have no file picker. Use a web address.
+
+**Reporting a problem** Settings → Export log. Addresses and passwords are removed from it.
+
+## Developers
+
+**"adb server version doesn't match", emulators go offline** Another old `adb.exe` is on PATH (Intel Platform Flash
+Tool ships one). The emulator calls whichever comes first. Windows puts the **system** PATH before the user PATH, so
+adding `platform-tools` to the user PATH does not help: reorder the system PATH or remove the other tool (needs admin),
+or start the emulator from a shell whose PATH has `platform-tools` first.
+
+**Random playback or parse errors against a local test server in the emulator** Use `adb reverse`, not `10.0.2.2`.
