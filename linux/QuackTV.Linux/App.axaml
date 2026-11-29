@@ -23,7 +23,7 @@
     <Application.Styles>
         <FluentTheme />
         <Style Selector="Button.icon">
-            <Setter Property="Padding" Value="8" />
+            <Setter Property="Padding" Value="5,6" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Button.icon PathIcon">

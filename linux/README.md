@@ -9,17 +9,19 @@ The Linux app is being built. It runs, but it is not ready to use as your player
 - Playing channels and stream addresses, typing channel numbers, next channel
 - Seeking in a film with the slider and arrow keys, picture shape
 - The protected-channel message, fullscreen with the controls below the video
+- Programme details under the video, from an XMLTV guide
+- The settings window: theme, keep on top, copying diagnostics, clearing the watch history
 - English and Portuguese (Portugal), following the system language or the `Language` setting
 
 This was on Ubuntu 26.04 under WSL and on a virtual display, with test streams. No real Linux desktop, graphics card decoding or other distribution has been tried.
 
 ## Built but not tried yet
 
-Audio tracks and subtitles, playback speed, network buffer, hiding channels and categories, the VOD and Radio tabs, programme guide updates, and the file picker.
+Audio tracks and subtitles, playback speed, network buffer, hiding channels and categories, the VOD and Radio tabs, the file picker, and the other settings (audio output, preferred languages, start-up options, opening the data and log folders).
 
 ## Not there yet
 
-The TV guide, the programme details under the video, the settings window, editing many categories at once, choosing a channel's guide match, the mini player and downloads.
+The full-screen TV guide, editing many categories at once, choosing a channel's guide match, the mini player and downloads.
 
 ## Run it from source
 
