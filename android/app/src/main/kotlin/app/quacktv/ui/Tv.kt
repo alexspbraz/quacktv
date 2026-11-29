@@ -5,6 +5,7 @@ import android.app.Activity
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -40,7 +41,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
@@ -293,6 +296,7 @@ private fun TvButton(text: String, modifier: Modifier = Modifier, selected: Bool
 
 /** The films screen: a switch and a category chooser above the posters. */
 @Composable
+@kotlin.OptIn(ExperimentalComposeUiApi::class)
 private fun TvFilms(vm: AppViewModel, watch: (Long) -> Unit) {
     val browse by vm.browse.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
@@ -314,7 +318,8 @@ private fun TvFilms(vm: AppViewModel, watch: (Long) -> Unit) {
             choosing = false
         }
     }
-    Column(Modifier.fillMaxSize()) {
+    // Down on the last row stays there; without this it jumps to a menu item lower on the screen.
+    Column(Modifier.fillMaxSize().focusProperties { exit = { if (it == FocusDirection.Down) FocusRequester.Cancel else FocusRequester.Default } }.focusGroup()) {
         if (browse.show == null) {
             Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(tr("Films"), Modifier.focusRequester(first), selected = !browse.series) { vm.showSeries(false) }
