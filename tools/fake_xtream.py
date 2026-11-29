@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A pretend Xtream Codes provider for testing. No real service is involved.
 
-    python tools/fake_xtream.py --port 8790 --fixtures android/fixtures
+    python tools/fake_xtream.py --port 8795 --fixtures android/fixtures
 
 Log in with demo / demo. expired / demo is an expired account; anything else is refused.
 Answers are untidy on purpose, as real panels are: numbers as strings, nulls, missing fields, "info": [].
@@ -139,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8790)
+    parser.add_argument("--port", type=int, default=8795)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--fixtures", default="android/fixtures")
     parser.add_argument("--films", type=int, default=3, help="use 20000 to try a big library")
