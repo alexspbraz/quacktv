@@ -1,0 +1,21 @@
+name: Linux
+
+on:
+  push:
+    branches: [linux]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y libmpv2
+      - run: dotnet test tests/QuackTV.Tests --blame-hang-timeout 180s --blame-hang-dump-type none

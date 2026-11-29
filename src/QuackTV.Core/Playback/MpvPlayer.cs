@@ -16,7 +16,7 @@ public sealed class MpvPlayer : IDisposable
     {
         ("config", "no"), ("load-scripts", "no"), ("ytdl", "no"), ("osc", "no"), ("terminal", "no"),
         ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-cursor", "no"),
-        ("idle", "yes"), ("vo", "gpu-next"), ("gpu-api", "d3d11"), ("hwdec", "auto-safe"),
+        ("idle", "yes"), ("vo", "gpu-next"), ("hwdec", "auto-safe"),
         ("cache", "yes"), ("network-timeout", "15"),
         // Live TV needs read-ahead but no rewind (no timeshift), so keep both buffers bounded.
         ("demuxer-max-bytes", "32MiB"), ("demuxer-max-back-bytes", "2MiB"),
@@ -35,13 +35,14 @@ public sealed class MpvPlayer : IDisposable
     /// <summary>Playback finished: null on a normal end of stream, otherwise mpv's error text.</summary>
     public event Action<string?>? Ended;
 
-    /// <param name="window">HWND to render into, or 0 for none.</param>
+    /// <param name="window">Native window (HWND or X11 id) to render into, or 0 for none.</param>
     public MpvPlayer(nint window, IReadOnlyDictionary<string, string>? overrides = null)
     {
         _ctx = mpv_create();
         if (_ctx == 0) throw new InvalidOperationException(L.T("libmpv could not be created."));
 
         foreach (var (name, value) in Options) mpv_set_option_string(_ctx, name, value);
+        if (OperatingSystem.IsWindows()) mpv_set_option_string(_ctx, "gpu-api", "d3d11");
         if (window != 0) mpv_set_option_string(_ctx, "wid", ((long)window).ToString());
         if (overrides != null)
             foreach (var (name, value) in overrides) mpv_set_option_string(_ctx, name, value);

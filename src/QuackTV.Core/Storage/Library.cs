@@ -167,9 +167,11 @@ public sealed class Library
     private const int SearchLimit = 200;
     private const int SchemaVersion = 5;
     private readonly string _connection;
+    private readonly Secrets _secrets;
 
     public Library(string path)
     {
+        _secrets = new Secrets(Path.GetDirectoryName(Path.GetFullPath(path))!);
         _connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString();
         using var db = Open();
         Command(db, "PRAGMA journal_mode=WAL").ExecuteNonQuery(); // not allowed inside a transaction
@@ -188,10 +190,10 @@ public sealed class Library
 
     public IReadOnlyList<Playlist> Playlists() => Query(
         "SELECT id, name, source, refresh_hours, refreshed, epg_url, epg_user, epg_hours, epg_updated FROM playlist ORDER BY id",
-        r => new Playlist(r.GetInt64(0), r.GetString(1), Reveal(r.GetString(2)), r.GetInt32(3),
+        r => new Playlist(r.GetInt64(0), r.GetString(1), _secrets.Reveal(r.GetString(2)), r.GetInt32(3),
             r.IsDBNull(4) ? null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(4)),
-            r.IsDBNull(5) ? null : Reveal(r.GetString(5)),
-            r.IsDBNull(6) ? null : Reveal(r.GetString(6)),
+            r.IsDBNull(5) ? null : _secrets.Reveal(r.GetString(5)),
+            r.IsDBNull(6) ? null : _secrets.Reveal(r.GetString(6)),
             r.GetInt32(7),
             r.IsDBNull(8) ? null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(8))));
 
@@ -199,11 +201,11 @@ public sealed class Library
     {
         using var db = Open();
         return (long)Command(db, "INSERT INTO playlist(name, source, refresh_hours) VALUES($p0, $p1, $p2) RETURNING id",
-            name, Protect(source), refreshHours).ExecuteScalar()!;
+            name, _secrets.Protect(source), refreshHours).ExecuteScalar()!;
     }
 
     public void UpdatePlaylist(long id, string name, string source, int refreshHours) =>
-        Execute("UPDATE playlist SET name=$p1, source=$p2, refresh_hours=$p3 WHERE id=$p0", id, name, Protect(source), refreshHours);
+        Execute("UPDATE playlist SET name=$p1, source=$p2, refresh_hours=$p3 WHERE id=$p0", id, name, _secrets.Protect(source), refreshHours);
 
     public void RemovePlaylist(long id) => Execute($"DELETE FROM playlist WHERE id=$p0; {RebuildSearch}", id);
 
@@ -241,7 +243,7 @@ public sealed class Library
 
         var epg = epgUrl(); // read after enumeration: the parser learns it from the header line
         Command(db, "UPDATE playlist SET refreshed=$p1, epg_url=$p2 WHERE id=$p0",
-            playlistId, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), epg is null ? null : Protect(epg)).ExecuteNonQuery();
+            playlistId, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), epg is null ? null : _secrets.Protect(epg)).ExecuteNonQuery();
         transaction.Commit();
         return count;
     }
@@ -329,7 +331,7 @@ public sealed class Library
         var old = Playlists().FirstOrDefault(p => p.Id == playlistId);
         if (old is null) return;
         var value = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
-        Execute("UPDATE playlist SET epg_user=$p1, epg_hours=$p2 WHERE id=$p0", playlistId, value is null ? null : Protect(value), hours);
+        Execute("UPDATE playlist SET epg_user=$p1, epg_hours=$p2 WHERE id=$p0", playlistId, value is null ? null : _secrets.Protect(value), hours);
         // A different address must be downloaded, whatever the old one's validators say.
         if (old.EpgOverride != value)
             Execute("UPDATE playlist SET epg_etag=NULL, epg_modified=NULL, epg_updated=NULL WHERE id=$p0", playlistId);
@@ -657,22 +659,6 @@ public sealed class Library
 
     private static string Key(ChannelEntry c) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{c.TvgId}\n{c.Url}")), 0, 16);
-
-    // DPAPI, current Windows user: playlist and guide addresses often embed the account password.
-    private static string Protect(string text) =>
-        Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
-
-    private static string Reveal(string stored)
-    {
-        try
-        {
-            return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(stored), null, DataProtectionScope.CurrentUser));
-        }
-        catch (Exception ex) when (ex is CryptographicException or FormatException)
-        {
-            return ""; // data copied from another account: the user has to enter the address again
-        }
-    }
 
     private SqliteConnection Open()
     {

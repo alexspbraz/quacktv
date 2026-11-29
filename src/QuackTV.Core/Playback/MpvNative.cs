@@ -7,6 +7,14 @@ internal static class MpvNative
 {
     private const string Lib = "libmpv-2";
 
+    // The Windows build ships libmpv-2.dll; Linux distributions install the same API as libmpv.so.2.
+    static MpvNative()
+    {
+        if (!OperatingSystem.IsWindows())
+            NativeLibrary.SetDllImportResolver(typeof(MpvNative).Assembly, (name, assembly, search) =>
+                name == Lib ? NativeLibrary.Load("libmpv.so.2", assembly, search) : 0);
+    }
+
     public const int FormatString = 1;
     public const int EventLogMessage = 2, EventShutdown = 1, EventEndFile = 7, EventFileLoaded = 8, EventPropertyChange = 22;
     public const int EndFileEof = 0, EndFileError = 4;

@@ -15,6 +15,10 @@ public static partial class UrlPolicy
     [GeneratedRegex(@"^(file:///)?[a-z]:[\\/]", RegexOptions.IgnoreCase)]
     private static partial Regex DrivePath();
 
+    /// <summary>"/..." or "file:///...": one leading slash, so never "//server/share".</summary>
+    [GeneratedRegex(@"^(file://)?/(?!/)", RegexOptions.IgnoreCase)]
+    private static partial Regex UnixPath();
+
     public static bool IsAllowed(string? url, UrlSource source = UrlSource.Typed)
     {
         if (string.IsNullOrWhiteSpace(url) || url.Any(char.IsControl)) return false;
@@ -28,7 +32,7 @@ public static partial class UrlPolicy
         return source switch
         {
             UrlSource.Typed => sep >= 0 || Path.IsPathFullyQualified(url),
-            UrlSource.LocalPlaylist => DrivePath().IsMatch(url),
+            UrlSource.LocalPlaylist => (OperatingSystem.IsWindows() ? DrivePath() : UnixPath()).IsMatch(url),
             _ => false,
         };
     }

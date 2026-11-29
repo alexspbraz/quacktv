@@ -18,7 +18,7 @@ public partial class LocalizationTests
     }
 
     private static IEnumerable<string> Files(string pattern) => Directory.EnumerateFiles(Source, pattern, SearchOption.AllDirectories)
-        .Where(f => !f.Contains(@"\obj\") && !f.Contains(@"\bin\"));
+        .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"));
 
     private static IEnumerable<string> UsedKeys()
     {
