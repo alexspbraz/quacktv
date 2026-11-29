@@ -4,7 +4,7 @@ Lightweight Windows IPTV player (C# / .NET 10 / WPF, playback by libmpv). Plays 
 
 ## Install
 
-Download one of these from a release build (`build\publish.ps1` makes them in `dist\`):
+Download one of these from [Releases](https://github.com/alexspbraz/quacktv/releases) (or build them with `build\publish.ps1`). The program is not code-signed, so Windows SmartScreen may warn; compare the file with `SHA256SUMS.txt`.
 
 - `QuackTV-x.y.z-win-x64.zip`: extract and run `QuackTV.exe`. Needs the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
 - `QuackTV-x.y.z-win-x64-standalone.zip`: the same with .NET included.
@@ -96,3 +96,7 @@ TV guide window:
 | Enter | Play the channel, or open the search result |
 | Ctrl+F | Search programmes |
 | Esc | Clear the search, or close |
+
+## License
+
+QuackTV is released under the [MIT License](LICENSE). The playback engine (libmpv with FFmpeg) is LGPL and ships as a separate, replaceable `libmpv-2.dll`; see [third-party notices](THIRD-PARTY-NOTICES.md).

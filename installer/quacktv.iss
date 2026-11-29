@@ -3,6 +3,8 @@
 [Setup]
 AppId={{7C1E7C0B-5B0E-4E2D-9C2D-2B8F7A6E51D4}
 AppName=QuackTV
+AppPublisher=alexspbraz
+LicenseFile=..\LICENSE
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\QuackTV
 DefaultGroupName=QuackTV

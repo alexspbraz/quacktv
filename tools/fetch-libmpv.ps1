@@ -1,16 +1,32 @@
 # Downloads the pinned LGPL libmpv build into native\libmpv-2.dll.
-# zhongfly prunes old releases: if the URL 404s, bump $tag/$name/$sha from their latest release.
+# The copy in this project's releases comes first: the upstream maintainer deletes old builds.
+# To update: bump $tag/$name/$sha from https://github.com/zhongfly/mpv-winbuild and mirror the new archive
+# (with matching source) in a new "libmpv-<date>" release here.
 $ErrorActionPreference = 'Stop'
 $tag  = '2026-11-28-1eab28e7b5'
 $name = 'mpv-dev-lgpl-x86_64-20261128-git-1eab28e7b5.7z'
 $sha  = 'dea8e927e319983f6fb1d509e58816db64857addc3d4cfe8014e11d06ff3960b'
+$sources = @(
+    "https://github.com/alexspbraz/quacktv/releases/download/libmpv-2026-11-28/$name"
+    "https://github.com/zhongfly/mpv-winbuild/releases/download/$tag/$name"
+)
 
 $native = Join-Path $PSScriptRoot '..\native'
 $work = Join-Path ([IO.Path]::GetTempPath()) "quacktv-libmpv-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $work, "$work\out", $native -Force | Out-Null
 try {
     $archive = Join-Path $work $name
-    Invoke-WebRequest "https://github.com/zhongfly/mpv-winbuild/releases/download/$tag/$name" -OutFile $archive
+    $downloaded = $false
+    foreach ($url in $sources) {
+        try {
+            Invoke-WebRequest $url -OutFile $archive
+            $downloaded = $true
+            break
+        }
+        catch { Write-Warning "Not available: $url" }
+    }
+    if (-not $downloaded) { throw 'libmpv could not be downloaded from any source.' }
+    # Checked whichever source it came from.
     $actual = (Get-FileHash $archive -Algorithm SHA256).Hash
     if ($actual -ne $sha) { throw "SHA256 mismatch: expected $sha, got $actual" }
     tar -xf $archive -C "$work\out" libmpv-2.dll

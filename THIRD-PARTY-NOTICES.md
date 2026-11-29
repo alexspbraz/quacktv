@@ -17,3 +17,6 @@ The license texts for libmpv and FFmpeg are in `licenses/`. The library is built
 mpv commit `1eab28e7b5`; its build scripts and the exact source revisions of everything linked
 into it are published at https://github.com/zhongfly/mpv-winbuild (release `2026-11-28-1eab28e7b5`).
 The self-contained download also includes the .NET runtime (MIT).
+
+A copy of the exact binary archive, with the mpv (`1eab28e7b5`) and FFmpeg (`67240ca40`) source it was built from, is kept in this project's `libmpv-2026-11-28` release.
+The other libraries linked into the build are listed with their sources in the upstream build scripts.

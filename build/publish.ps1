@@ -26,7 +26,7 @@ function New-Build([string]$Name, [bool]$Standalone) {
     dotnet publish $project -c Release -r win-x64 --self-contained $Standalone -o $folder --nologo `
         -p:PublishReadyToRun=true -p:DebugType=none -p:DebugSymbols=false | Out-Host   # or it becomes part of the return value
     if ($LASTEXITCODE) { throw "Publishing $Name failed." }
-    Copy-Item "$root\README.md", "$root\THIRD-PARTY-NOTICES.md" $folder
+    Copy-Item "$root\README.md", "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.md" $folder
     Copy-Item "$root\docs", "$root\licenses" $folder -Recurse
     return $folder
 }

@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Compiled files record paths; keep the build machine's folder layout out of them. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+  </PropertyGroup>
+</Project>
