@@ -95,6 +95,23 @@ public sealed class SeriesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_channel_moved_into_VOD_is_grouped_and_leaves_again()
+    {
+        var id = await AddList();
+        var news = _library.Channels(id, ChannelFilter.All, "News S01").Single();
+
+        _library.SetChannelKind(id, news.Key, ChannelKind.Vod);
+        Assert.Contains("News", Names(_library.Shows(id, null)));
+
+        _library.SetChannelKind(id, news.Key, ChannelKind.Live);
+        Assert.DoesNotContain("News", Names(_library.Shows(id, null)));
+
+        _library.SetGroupKind(id, "Comedy", ChannelKind.Live);
+        Assert.Equal(["Other"], Names(_library.Shows(id, null)));
+        Assert.DoesNotContain(_library.Groups(id, Section.Vod, VodPart.Series), g => g.Name == "Comedy");
+    }
+
+    [Fact]
     public async Task Browsing_goes_from_shows_to_seasons_to_episodes_and_back()
     {
         var id = await AddList();

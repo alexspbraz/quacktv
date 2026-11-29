@@ -241,7 +241,7 @@ public sealed class Library
         if (version < 7)
         {
             Command(db, Version7Schema).ExecuteNonQuery();
-            Command(db, GroupEpisodes("1")).ExecuteNonQuery(); // episodes already stored
+            Command(db, GroupEpisodes("vod=1")).ExecuteNonQuery(); // episodes already stored
         }
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
@@ -306,11 +306,13 @@ public sealed class Library
         foreach (var c in channels)
         {
             if (count % 1000 == 0) cancel.ThrowIfCancellationRequested();
+            // An M3U recording says in its name which show it belongs to; Xtream entries (ResumeAs, SeriesId) say it themselves.
+            var named = c.Kind == ChannelKind.Vod && c.SeriesId is null && c.ResumeAs is null ? EpisodeName.Parse(c.Name) : null;
             object?[] values =
             [
                 playlistId, Key(c), c.Name, TextFold.Fold(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
                 c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, (int)c.Kind, c.IsProtected, c.ResumeAs,
-                c.Series, c.Season, c.Episode, c.SeriesId,
+                c.Series ?? named?.Show, c.Season ?? named?.Season, c.Episode ?? named?.Episode, c.SeriesId,
             ];
             for (var i = 0; i < p.Length; i++) p[i].Value = values[i] ?? DBNull.Value;
             insert.ExecuteNonQuery();
@@ -959,11 +961,11 @@ public sealed class Library
         transaction.Commit();
     }
 
-    // M3U shows follow what is shown as VOD. Xtream rows are left alone: films have resume_as, shows a series_id.
+    // For rows that were not read as recordings when stored. Every series query asks for vod=1, so a row that leaves
+    // VOD may keep its names. Xtream rows are left alone: films have resume_as, shows a series_id.
     private static string GroupEpisodes(string where) => $"""
-        UPDATE channel SET series=CASE WHEN vod=1 THEN ep_show(name) END, season=CASE WHEN vod=1 THEN ep_season(name) END,
-            episode=CASE WHEN vod=1 THEN ep_number(name) END
-        WHERE {where} AND series_id IS NULL AND resume_as IS NULL AND (vod=1 OR series IS NOT NULL)
+        UPDATE channel SET series=ep_show(name), season=ep_season(name), episode=ep_number(name)
+        WHERE {where} AND series_id IS NULL AND resume_as IS NULL
         """;
 
     private static void ApplyEdits(SqliteConnection db, long playlistId) => Command(db, """
@@ -972,7 +974,7 @@ public sealed class Library
             WHERE channel.playlist_id=$p0 AND e.playlist_id=$p0 AND e.source_grp=channel.source_grp;
         UPDATE channel SET grp=COALESCE(e.grp, channel.grp), vod=COALESCE(e.vod, channel.vod) FROM channel_edit e
             WHERE channel.playlist_id=$p0 AND e.playlist_id=$p0 AND e.key=channel.key;
-        """ + GroupEpisodes("playlist_id=$p0"), playlistId).ExecuteNonQuery();
+        """ + GroupEpisodes("playlist_id=$p0 AND vod=1 AND detected_vod<>1"), playlistId).ExecuteNonQuery(); // moved into VOD
 
     private void Flag(string table, string column, long playlistId, string value, bool on) => Execute(on
         ? $"INSERT OR IGNORE INTO {table}(playlist_id, {column}) VALUES($p0, $p1)"
