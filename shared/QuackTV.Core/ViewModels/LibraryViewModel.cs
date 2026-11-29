@@ -617,16 +617,21 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public Task<string> ExportBackupAsync(AppSettings settings, bool includeAddresses) =>
         Task.Run(() => Backup.Export(_library, settings, includeAddresses));
 
-    /// <summary>Adds the playlists of a backup, then downloads them.</summary>
-    /// <returns>How many playlists were added.</returns>
-    public async Task<int> ImportBackupAsync(string json, AppSettings settings)
+    /// <summary>Restores a backup, then downloads the playlists it added or changed.</summary>
+    /// <returns>What was restored and what could not be, to show the user.</returns>
+    public async Task<string> ImportBackupAsync(string json, AppSettings settings)
     {
-        var added = await Task.Run(() => Backup.Import(_library, settings, json));
+        int updated = 0, skipped = 0;
+        var added = await Task.Run(() => Backup.Import(_library, settings, json, out updated, out skipped));
         await ApplySettingsAsync(settings);
         ReloadPlaylists(added.FirstOrDefault() is var first && first > 0 ? first : null);
         await ShowPlaylistAsync();
         foreach (var id in added) await RefreshAsync(id);
-        return added.Count;
+        var summary = L.F("Playlists restored: {0}", added.Count - updated);
+        if (updated > 0) summary += Environment.NewLine + L.F("Playlists updated: {0}", updated);
+        if (skipped > 0)
+            summary += Environment.NewLine + Environment.NewLine + L.F("Not restored: {0}. The backup holds no address for them. Add each playlist with the same name, then restore again.", skipped);
+        return summary;
     }
 
     public Task ToggleHiddenAsync(ChannelRow row) =>

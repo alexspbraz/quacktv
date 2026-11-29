@@ -116,8 +116,8 @@ public sealed partial class SettingsWindow : Window
         try
         {
             if (new FileInfo(path).Length > 8 * 1024 * 1024) throw new InvalidDataException(L.T("This is not a QuackTV backup."));
-            var added = await _library.ImportBackupAsync(await File.ReadAllTextAsync(path), _settings);
-            await new PromptDialog("QuackTV", L.F("Playlists restored: {0}", added)).ShowDialog<string?>(this);
+            var summary = await _library.ImportBackupAsync(await File.ReadAllTextAsync(path), _settings);
+            await new PromptDialog("QuackTV", summary).ShowDialog<string?>(this);
             Close(true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

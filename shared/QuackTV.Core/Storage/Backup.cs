@@ -54,13 +54,21 @@ public static class Backup
             (JsonNode?)new JsonObject { ["source"] = e.Source, ["name"] = e.Name, ["kind"] = e.Kind }).ToArray());
     }
 
+    /// <returns>The ids of the playlists added or updated.</returns>
+    public static IReadOnlyList<long> Import(Library library, AppSettings settings, string json) =>
+        Import(library, settings, json, out _, out _);
+
     /// <summary>
-    /// Adds the playlists of a backup and applies its settings. The file is untrusted: only web addresses are
-    /// accepted, so an entry without one, or naming a file on this computer, is skipped.
+    /// Adds the playlists of a backup and applies its settings. The file is untrusted: only web addresses are added.
+    /// A playlist already here (same address, or same name when the backup has no usable address) gets the
+    /// backup's favourites, hidden items, guide choices and edits.
     /// </summary>
-    /// <returns>The ids of the playlists added.</returns>
-    public static IReadOnlyList<long> Import(Library library, AppSettings settings, string json)
+    /// <param name="updated">How many of the returned playlists were already here.</param>
+    /// <param name="skipped">Entries with nothing to attach them to: no address, and no playlist of that name.</param>
+    /// <returns>The ids of the playlists added or updated.</returns>
+    public static IReadOnlyList<long> Import(Library library, AppSettings settings, string json, out int updated, out int skipped)
     {
+        (updated, skipped) = (0, 0);
         var notBackup = new InvalidDataException(L.T("This is not a QuackTV backup."));
         if (json.Length > MaxLength) throw notBackup;
         JsonDocument document;
@@ -77,14 +85,31 @@ public static class Backup
             foreach (var entry in playlists.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).Take(100))
             {
                 var source = Text(entry, "source") ?? "";
-                if (!Web(source) || library.Playlists().Any(p => p.Source == source)) continue; // already here
-                var name = Text(entry, "name") is { Length: > 0 } given ? given : new Uri(source).Host;
-                var id = library.AddPlaylist(name, source, Math.Clamp(Number(entry, "refreshHours") ?? 24, 0, 168));
-                // Several guides, one a line. Only web addresses are taken; the text is kept as typed if all are.
-                var epg = Text(entry, "epg")?.Trim();
-                var guides = GuideList.Split(epg);
-                var web = guides.Where(Web).ToArray();
-                library.SetGuideSettings(id, web.Length == 0 ? null : web.Length == guides.Count ? epg : string.Join('\n', web), Math.Clamp(Number(entry, "epgHours") ?? 12, 0, 168));
+                var existing = Web(source)
+                    ? library.Playlists().FirstOrDefault(p => p.Source == source)
+                    : library.Playlists().FirstOrDefault(p => p.Name.Equals(Text(entry, "name"), StringComparison.OrdinalIgnoreCase));
+                if (existing is null && !Web(source))
+                {
+                    skipped++;
+                    continue;
+                }
+                long id;
+                if (existing is not null)
+                {
+                    if (added.Contains(existing.Id)) continue; // two entries for one playlist: the first wins
+                    id = existing.Id;
+                    updated++;
+                }
+                else
+                {
+                    var name = Text(entry, "name") is { Length: > 0 } given ? given : new Uri(source).Host;
+                    id = library.AddPlaylist(name, source, Math.Clamp(Number(entry, "refreshHours") ?? 24, 0, 168));
+                    // Several guides, one a line. Only web addresses are taken; the text is kept as typed if all are.
+                    var epg = Text(entry, "epg")?.Trim();
+                    var guides = GuideList.Split(epg);
+                    var web = guides.Where(Web).ToArray();
+                    library.SetGuideSettings(id, web.Length == 0 ? null : web.Length == guides.Count ? epg : string.Join('\n', web), Math.Clamp(Number(entry, "epgHours") ?? 12, 0, 168));
+                }
 
                 // Android writes channel keys in lower case, this app in upper case.
                 foreach (var key in Strings(entry, "favourites")) library.SetFavourite(id, key.ToUpperInvariant(), true);

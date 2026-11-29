@@ -344,6 +344,8 @@
     "License server": "",
     "License _headers (one per line, as Name: value)": "",
     "License headers": "",
-    "Only with the license your provider gave you. Stored encrypted, and not included in backups.": ""
+    "Only with the license your provider gave you. Stored encrypted, and not included in backups.": "",
+    "Playlists updated: {0}": "",
+    "Not restored: {0}. The backup holds no address for them. Add each playlist with the same name, then restore again.": ""
   }
 }
