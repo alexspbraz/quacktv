@@ -1,0 +1,11 @@
+[
+  { "input": "", "addresses": [] },
+  { "input": "http://a/epg.xml", "addresses": ["http://a/epg.xml"] },
+  { "input": "http://a/1.xml\nhttps://b/2.xml.xz", "addresses": ["http://a/1.xml", "https://b/2.xml.xz"] },
+  { "input": "http://a/1.xml\r\n\r\n  https://b/2.gz  ", "addresses": ["http://a/1.xml", "https://b/2.gz"] },
+  { "input": "http://a/1.xml,HTTPS://b/2.xml, http://c/3.xml", "addresses": ["http://a/1.xml", "HTTPS://b/2.xml", "http://c/3.xml"] },
+  { "input": "http://a/epg?ids=1,2,3", "addresses": ["http://a/epg?ids=1,2,3"] },
+  { "input": "content://x/1,content://x/2", "addresses": ["content://x/1", "content://x/2"] },
+  { "input": "http://a/1,http://a/1", "addresses": ["http://a/1"] },
+  { "input": "http://a/1\nhttp://a/2\nhttp://a/3\nhttp://a/4\nhttp://a/5\nhttp://a/6", "addresses": ["http://a/1", "http://a/2", "http://a/3", "http://a/4", "http://a/5"] }
+]
