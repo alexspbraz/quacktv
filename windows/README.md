@@ -40,7 +40,7 @@ Playback uses [mpv](https://mpv.io) and FFmpeg. RTP, RTSP and RTMP addresses are
 
 ## Graphics cards
 
-Video is decoded on the graphics card through Direct3D 11, which NVIDIA, AMD and Intel drivers provide. With more than one card, Settings, **Graphics card**, picks which. When the card can't decode a stream, the processor does it, and the control bar says **Software decoding**. This was tried on an NVIDIA GeForce RTX 4060 Ti and on AMD Radeon integrated graphics; Intel graphics have not been tried.
+Video is decoded on the graphics card through Direct3D 11, which NVIDIA, AMD and Intel drivers provide. With more than one card, Settings, **Graphics card**, picks which. When the card can't decode a stream, the processor does it, and the control bar says **Software decoding**. This was tried on an NVIDIA GeForce RTX 4060 Ti, on AMD Radeon integrated graphics and on Intel Iris Xe (H.264, HEVC and AV1 files, HLS and UDP streams).
 
 ## Which Windows
 
