@@ -43,7 +43,7 @@ private const val PLAYLIST = "playlist_id"
 
 @Entity(
     tableName = "channel",
-    indices = [Index("playlistId", "grp"), Index("playlistId", "key"), Index("playlistId", "number")],
+    indices = [Index("playlistId", "grp"), Index("playlistId", "key"), Index("playlistId", "number"), Index("playlistId", "series")],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)],
 )
 data class Channel(
@@ -67,6 +67,12 @@ data class Channel(
     /** What the playlist itself says; [grp] and [kind] are what is shown, after the user's edits. */
     @ColumnInfo(defaultValue = "''") val sourceGrp: String = grp,
     @ColumnInfo(defaultValue = "0") val detectedKind: Int = kind,
+    /** The show an episode belongs to (also set on an Xtream show's own row). */
+    val series: String? = null,
+    @ColumnInfo(defaultValue = "0") val season: Int = 0,
+    @ColumnInfo(defaultValue = "0") val episode: Int = 0,
+    /** The provider's id of the show, for Xtream: two shows may share a name. */
+    val showId: String? = null,
 )
 
 /** Version 2 separates films and radio. Existing rows are sorted by address and category until the next refresh. */
@@ -105,6 +111,38 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** Version 4: several guides per playlist, series and reminders. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE channel ADD COLUMN series TEXT")
+        db.execSQL("ALTER TABLE channel ADD COLUMN season INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE channel ADD COLUMN episode INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE channel ADD COLUMN showId TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_channel_playlistId_series ON channel (playlistId, series)")
+        // Which guide each row came from. Rows from before have none and are replaced by the next guide download.
+        db.execSQL("ALTER TABLE programme ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE epg_channel ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS guide_source (playlistId INTEGER NOT NULL, sourceKey TEXT NOT NULL, etag TEXT, modified TEXT, " +
+                "PRIMARY KEY(playlistId, sourceKey), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS reminder (playlistId INTEGER NOT NULL, `key` TEXT NOT NULL, start INTEGER NOT NULL, title TEXT NOT NULL, " +
+                "PRIMARY KEY(playlistId, `key`, start), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+    }
+}
+
+/** HTTP validators of one guide address. [sourceKey] is a hash: addresses carry passwords. */
+@Entity(tableName = "guide_source", primaryKeys = ["playlistId", "sourceKey"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
+data class GuideSource(val playlistId: Long, val sourceKey: String, val etag: String?, val modified: String?)
+
+/** [start] is the programme's start as shown (UTC seconds, corrections applied). */
+@Entity(tableName = "reminder", primaryKeys = ["playlistId", "key", "start"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
+data class Reminder(val playlistId: Long, val key: String, val start: Long, val title: String)
+
 /** A renamed or moved category, by the name the playlist gives it. */
 @Entity(tableName = "group_edit", primaryKeys = ["playlistId", "sourceGrp"],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
@@ -133,7 +171,10 @@ data class History(val playlistId: Long, val key: String, val watched: Long)
 
 @Entity(tableName = "epg_channel", primaryKeys = ["playlistId", "xmltvId"],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
-data class GuideChannel(val playlistId: Long, val xmltvId: String, val names: String, val icon: String?)
+data class GuideChannel(
+    val playlistId: Long, val xmltvId: String, val names: String, val icon: String?,
+    @ColumnInfo(defaultValue = "''") val source: String = "",
+)
 
 @Entity(
     tableName = "programme",
@@ -153,6 +194,7 @@ data class Airing(
     val description: String?,
     val category: String?,
     val episode: String?,
+    @ColumnInfo(defaultValue = "''") val source: String = "",
 )
 
 /** xmltvId "" means the user chose "no guide"; manual rows survive re-matching. */
@@ -291,8 +333,19 @@ interface LibraryDao {
     // Guide
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertGuideChannels(items: List<GuideChannel>)
     @Insert suspend fun insertAirings(items: List<Airing>)
-    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId") suspend fun deleteGuideChannels(playlistId: Long)
-    @Query("DELETE FROM programme WHERE playlistId = :playlistId") suspend fun deleteAirings(playlistId: Long)
+    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId AND source = :source") suspend fun deleteGuideChannels(playlistId: Long, source: String)
+    @Query("DELETE FROM programme WHERE playlistId = :playlistId AND source = :source") suspend fun deleteAirings(playlistId: Long, source: String)
+    @Query("SELECT DISTINCT channel FROM programme WHERE playlistId = :playlistId AND source = :source") suspend fun airingIds(playlistId: Long, source: String): List<String>
+    @Query("SELECT xmltvId FROM epg_channel WHERE playlistId = :playlistId AND source = :source") suspend fun guideChannelIds(playlistId: Long, source: String): List<String>
+    @Query("DELETE FROM programme WHERE playlistId = :playlistId AND source = :source AND channel IN (:ids)")
+    suspend fun deleteAiringsOf(playlistId: Long, source: String, ids: List<String>)
+    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId AND source = :source AND xmltvId IN (:ids)")
+    suspend fun deleteGuideChannelsOf(playlistId: Long, source: String, ids: List<String>)
+    @Query("DELETE FROM programme WHERE playlistId = :playlistId AND source NOT IN (:keep)") suspend fun deleteOtherAirings(playlistId: Long, keep: List<String>): Int
+    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId AND source NOT IN (:keep)") suspend fun deleteOtherGuideChannels(playlistId: Long, keep: List<String>): Int
+    @Query("SELECT * FROM guide_source WHERE playlistId = :playlistId AND sourceKey = :sourceKey") suspend fun guideValidators(playlistId: Long, sourceKey: String): GuideSource?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: GuideSource)
+    @Query("DELETE FROM guide_source WHERE playlistId = :playlistId") suspend fun deleteGuideValidators(playlistId: Long)
     @Query("DELETE FROM programme WHERE stop < :before") suspend fun deleteOldAirings(before: Long)
 
     // No stop time: it lasts until the next programme starts, or an hour.
@@ -334,8 +387,9 @@ interface LibraryDao {
 
 @Database(
     entities = [Playlist::class, Channel::class, Favourite::class, Hidden::class, HiddenGroup::class, History::class,
-        GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class, GroupEdit::class, ChannelEdit::class],
-    version = 3,
+        GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class, GroupEdit::class, ChannelEdit::class,
+        GuideSource::class, Reminder::class],
+    version = 4,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): LibraryDao

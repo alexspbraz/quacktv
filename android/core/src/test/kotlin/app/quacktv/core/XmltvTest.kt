@@ -6,6 +6,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDateTime
@@ -71,6 +73,17 @@ class XmltvTest {
         }
     }
 
+    private fun xz(text: String) =
+        ByteArrayOutputStream().also { o -> XZOutputStream(o, LZMA2Options()).use { it.write(text.toByteArray()) } }.toByteArray()
+
+    // Told apart by the first bytes, like gzip.
+    @Test fun readsXzFiles() = assertEquals(read(sample.toByteArray()), read(xz(sample)))
+
+    @Test fun aCutOffXzFileFails() {
+        val broken = xz(sample).let { it.copyOf(it.size / 2) }
+        assertThrows(Exception::class.java) { read(broken) }
+    }
+
     @Test fun externalEntitiesAreNeverResolved() {
         val secret = File.createTempFile("quacktv", ".txt").apply { writeText("TOPSECRET"); deleteOnExit() }
         val xml = "<!DOCTYPE tv [<!ENTITY x SYSTEM \"${secret.toURI()}\">]><tv><channel id=\"a\"><display-name>&x;</display-name></channel></tv>"
@@ -81,11 +94,11 @@ class XmltvTest {
     @Test fun stopsAtTheSizeLimitEvenWhenCompressed() {
         val error = assertThrows(Exception::class.java) { read(gzip("<tv>" + " ".repeat(2_000_000) + "</tv>"), max = 100_000) }
         assertTrue(error.toString(), "too large" in error.toString())
+        val packed = assertThrows(Exception::class.java) { read(xz("<tv>" + " ".repeat(2_000_000) + "</tv>"), max = 100_000) }
+        assertTrue(packed.toString(), "too large" in packed.toString())
     }
 
     @Test fun refusesThingsThatAreNotAGuide() {
         for (text in listOf("<html><body>nope</body></html>", "#EXTM3U")) assertThrows(Exception::class.java) { read(text.toByteArray()) }
-        val xz = byteArrayOf(0xFD.toByte(), '7'.code.toByte(), 'z'.code.toByte(), 'X'.code.toByte(), 'Z'.code.toByte(), 0, 0, 0)
-        assertTrue("XZ" in assertThrows(GuideException::class.java) { read(xz) }.message!!)
     }
 }

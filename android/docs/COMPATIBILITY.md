@@ -111,8 +111,7 @@ and the controls are drawn over it, so the channel list stays usable.
 
 ## Real public data
 
-A public playlist of about 950 channels imported with its guide; 111 channels matched. An `.xz` guide link is not
-supported, so the `.gz` address has to be entered by hand.
+A public playlist of about 950 channels imported with its guide; 111 channels matched.
 
 ## Screens
 

@@ -9,6 +9,7 @@ java {
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
+    implementation(libs.xz)
     // Android supplies both at runtime.
     compileOnly(libs.xmlpull)
     compileOnly(libs.orgjson)

@@ -62,12 +62,15 @@ fun Field(
     value: String, label: String, modifier: Modifier = Modifier, address: Boolean = false,
     /** For a box that is the whole question: the keyboard's confirm key answers it. */
     onDone: (() -> Unit)? = null,
+    /** For a box that takes a list, one per line. */
+    lines: Int = 1,
     onChange: (String) -> Unit,
 ) {
-    val action = if (onDone != null) ImeAction.Done else ImeAction.Next
+    // A list keeps the keyboard's Enter key, to start the next line.
+    val action = if (lines > 1) ImeAction.Default else if (onDone != null) ImeAction.Done else ImeAction.Next
     val focus = LocalFocusManager.current
     OutlinedTextField(
-        value, onChange, label = { Text(label) }, singleLine = true,
+        value, onChange, label = { Text(label) }, singleLine = lines == 1, maxLines = lines,
         keyboardOptions = if (address) {
             KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = action)
         } else {
@@ -133,7 +136,7 @@ fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Uni
             Field(form.name, tr("Name"), Modifier.focusRequester(first)) { form = form.copy(name = it) }
             Field(form.source, tr("M3U address"), address = true) { form = form.copy(source = it) }
             Line(tr("Pick a file instead")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
-            Field(form.guide, tr("Guide (XMLTV) address, optional"), address = true) { form = form.copy(guide = it) }
+            Field(form.guide, tr("Guide (XMLTV) addresses, optional, one per line"), address = true, lines = 5) { form = form.copy(guide = it) }
             Line(tr("Refresh playlist"), value = hours(form.refreshHours)) { form = form.copy(refreshHours = nextHours(form.refreshHours)) }
             if (initial.id != 0L) {
                 Line(tr("Refresh guide"), value = hours(form.guideHours)) { form = form.copy(guideHours = nextHours(form.guideHours)) }

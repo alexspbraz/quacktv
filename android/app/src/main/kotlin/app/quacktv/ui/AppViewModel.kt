@@ -22,6 +22,8 @@ import app.quacktv.data.ChannelQuery
 import app.quacktv.data.ChannelRow
 import app.quacktv.data.Filter
 import app.quacktv.data.GuideChannel
+import app.quacktv.data.GuideResult
+import app.quacktv.core.splitGuides
 import app.quacktv.data.Playlist
 import app.quacktv.data.Settings
 import app.quacktv.data.Vault
@@ -265,7 +267,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             status.value = tr("Enter an http(s) address or pick a file.")
             return false
         }
-        if (guide.isNotEmpty() && !(UrlPolicy.isRemote(guide) || guide.startsWith("content:"))) {
+        if (splitGuides(guide).any { !(UrlPolicy.isRemote(it) || it.startsWith("content:")) }) {
             status.value = tr("The guide address must start with http:// or https://.")
             return false
         }
@@ -300,17 +302,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val summary = tr("%s channels", result.channels) + skipped
         status.value = summary
         val playlist = dao.playlist(id)
-        if (playlist != null && repo.guideSource(playlist) != null) {
+        if (playlist != null && repo.guideSources(playlist).isNotEmpty()) {
             status.value = "$summary. " + tr("Loading the guide…")
-            val programmes = repo.refreshGuide(id)
-            status.value = "$summary. " + (programmes?.let { tr("%s programmes", it) } ?: tr("Guide unchanged"))
+            val guide = repo.refreshGuide(id)
+            status.value = "$summary. " + (guide.programmes?.let { tr("%s programmes", it) } ?: tr("Guide unchanged")) + failedText(guide)
         }
     }
 
     fun refreshGuide(id: Long) = work(tr("Loading the guide…")) {
-        val programmes = repo.refreshGuide(id, force = true)
-        status.value = tr("%s programmes, %s channels with a guide", programmes, repo.matchGuide(id))
+        val guide = repo.refreshGuide(id, force = true)
+        status.value = tr("%s programmes, %s channels with a guide", guide.programmes ?: 0, repo.matchGuide(id)) + failedText(guide)
     }
+
+    private fun failedText(guide: GuideResult) =
+        if (guide.failed.isEmpty()) "" else ". " + tr("Guides not loaded: %s", guide.failed.joinToString())
 
     private fun work(title: String, block: suspend () -> Unit) {
         app.scope.launch {

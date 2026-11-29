@@ -18,6 +18,8 @@ import app.quacktv.core.UrlPolicy
 import app.quacktv.core.UrlSource
 import app.quacktv.core.Xmltv
 import app.quacktv.core.fold
+import app.quacktv.core.splitGuides
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -75,6 +77,9 @@ object Vault {
 private class Download(val notModified: Boolean, val finalAddress: String?, val etag: String? = null, val modified: String? = null)
 
 data class ImportResult(val channels: Int, val rejected: Int)
+
+/** [programmes] is null when no guide had anything new; [failed] names guides by position and host, never by address. */
+data class GuideResult(val programmes: Int?, val failed: List<String>)
 
 enum class Filter { ALL, FAVOURITES, RECENT, HIDDEN, GROUP }
 
@@ -144,24 +149,26 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
     suspend fun editPlaylist(id: Long, name: String, source: String, refreshHours: Int, epg: String?, epgHours: Int) {
         val old = dao.playlist(id) ?: return
         val guide = epg?.trim()?.ifEmpty { null }
-        // A different guide address must be downloaded, whatever the old one's validators say.
+        // A different guide list must be downloaded again, whatever the old validators say: the order decides who wins.
         val changed = Vault.open(old.epgOverride).ifEmpty { null } != guide
         dao.update(
             old.copy(
                 name = name, source = Vault.seal(source), refreshHours = refreshHours, epgHours = epgHours,
                 epgOverride = guide?.let(Vault::seal),
-                epgEtag = if (changed) null else old.epgEtag,
-                epgModified = if (changed) null else old.epgModified,
                 epgUpdated = if (changed) 0 else old.epgUpdated,
             ),
         )
+        if (changed) dao.deleteGuideValidators(id)
     }
 
-    /** The guide address the user entered, else the first usable one the playlist advertises. */
-    fun guideSource(p: Playlist): String? = Vault.open(p.epgOverride).ifEmpty { null }
+    /**
+     * The guide addresses the user entered, else the ones the playlist advertises. In order: for the same channel the
+     * first guide wins.
+     */
+    fun guideSources(p: Playlist): List<String> = splitGuides(Vault.open(p.epgOverride)).ifEmpty {
         // Only web addresses from a playlist: a file path there would be the playlist reading this device.
-        ?: Vault.open(p.epgUrl).split(',').map { it.trim() }
-            .firstOrNull { UrlPolicy.isRemote(it) && !it.substringBefore('?').endsWith(".xz", true) }
+        splitGuides(Vault.open(p.epgUrl)).filter(UrlPolicy::isRemote)
+    }
 
     suspend fun refreshPlaylist(id: Long, progress: (Int) -> Unit = {}): ImportResult = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -212,53 +219,109 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
         return ImportResult(count, parser.rejected)
     }
 
-    /** @return null when the server says nothing changed, else the number of programmes stored. */
-    suspend fun refreshGuide(id: Long, force: Boolean = false): Int? = withContext(Dispatchers.IO) {
-        val stored = lock.withLock {
+    /**
+     * Downloads every guide of a playlist, each in its own transaction, so one that fails leaves the others and its
+     * own previous download alone. Throws only when all of them fail.
+     */
+    suspend fun refreshGuide(id: Long, force: Boolean = false): GuideResult = withContext(Dispatchers.IO) {
+        var changed = false
+        val result = lock.withLock {
             val playlist = dao.playlist(id) ?: throw PlaylistException(tr("That playlist no longer exists."))
-            val source = guideSource(playlist) ?: throw PlaylistException(tr("This playlist has no guide address."))
-            if (UrlPolicy.isRemote(source)) {
-                withTemp { temp ->
-                    val download = fetch(
-                        source, temp, 1024L * 1024 * 1024,
-                        if (force) null else playlist.epgEtag, if (force) null else playlist.epgModified,
-                    )
-                    if (download.notModified) {
-                        dao.update(playlist.copy(epgUpdated = now()))
-                        null
-                    } else {
-                        temp.inputStream().use { importGuide(id, it, download.etag, download.modified) }
+            val sources = guideSources(playlist)
+            if (sources.isEmpty()) throw PlaylistException(tr("This playlist has no guide address."))
+            val keys = sources.map(::sourceKey)
+            // What earlier guides in the list already provide.
+            val programmed = HashSet<String>()
+            val listed = HashSet<String>()
+            var stored: Int? = null
+            // After an earlier guide changed, a later one may have to fill what it dropped, so it is downloaded again.
+            // shortcut: if only the order of a playlist's own url-tvg changes, the gaps fill at the next new download.
+            var fresh = force
+            val failed = ArrayList<String>()
+            var error: Exception? = null
+            for ((n, source) in sources.withIndex()) {
+                val key = keys[n]
+                try {
+                    val old = if (fresh) null else dao.guideValidators(id, key)
+                    loadGuide(id, source, key, old, programmed, listed)?.let {
+                        stored = (stored ?: 0) + it
+                        fresh = true
+                        changed = true
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = error ?: e
+                    val host = source.toHttpUrlOrNull()?.host
+                    failed.add(if (host == null) "${n + 1}" else "${n + 1} ($host)")
                 }
-            } else {
-                openLocal(source).use { importGuide(id, it, null, null) }
+                // Whether new, unchanged or kept from before, it gives way to the guides ahead of it.
+                val mine = dao.airingIds(id, key)
+                val names = dao.guideChannelIds(id, key)
+                mine.filter { it in programmed }.chunked(500).forEach { dao.deleteAiringsOf(id, key, it); changed = true }
+                names.filter { it in listed }.chunked(500).forEach { dao.deleteGuideChannelsOf(id, key, it) }
+                programmed.addAll(mine)
+                listed.addAll(names)
             }
+            if (failed.size == sources.size) {
+                // One guide: its own reason. Several: which ones.
+                val reason = (error as? PlaylistException)?.takeIf { sources.size == 1 }
+                throw reason ?: PlaylistException(tr("Guides not loaded: %s", failed.joinToString()))
+            }
+            // Addresses no longer in the list.
+            db.withTransaction {
+                if (dao.deleteOtherAirings(id, keys) + dao.deleteOtherGuideChannels(id, keys) > 0) changed = true
+                dao.playlist(id)?.let { dao.update(it.copy(epgUpdated = now())) }
+            }
+            GuideResult(stored, failed)
         }
-        if (stored != null) matchGuide(id)
-        stored
+        if (changed) matchGuide(id)
+        result
     }
 
-    private suspend fun importGuide(id: Long, input: InputStream, etag: String?, modified: String?): Int {
+    private fun sourceKey(address: String) =
+        MessageDigest.getInstance("SHA-256").digest(address.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+
+    /** @return how many programmes were stored, or null when the server says nothing changed. */
+    private suspend fun loadGuide(
+        id: Long, source: String, key: String, old: GuideSource?, programmed: Set<String>, listed: Set<String>,
+    ): Int? {
+        if (!UrlPolicy.isRemote(source)) {
+            return openLocal(source).use { importGuide(id, key, it, null, null, programmed, listed) }
+        }
+        return withTemp { temp ->
+            val download = fetch(source, temp, 1024L * 1024 * 1024, old?.etag, old?.modified)
+            if (download.notModified) null
+            else temp.inputStream().use { importGuide(id, key, it, download.etag, download.modified, programmed, listed) }
+        }
+    }
+
+    private suspend fun importGuide(
+        id: Long, key: String, input: InputStream, etag: String?, modified: String?, programmed: Set<String>, listed: Set<String>,
+    ): Int {
         val from = now() - 86_400
         val to = now() + 7 * 86_400
         var count = 0
+        var current = 0
         db.withTransaction {
-            dao.deleteAirings(id)
-            dao.deleteGuideChannels(id)
+            dao.deleteAirings(id, key)
+            dao.deleteGuideChannels(id, key)
             val channels = ArrayList<GuideChannel>()
             val airings = ArrayList<Airing>(2000)
             for (item in Xmltv.read(input)) {
                 when (item) {
-                    is EpgChannel -> {
-                        channels.add(GuideChannel(id, item.id, item.names.joinToString("\n"), item.icon))
+                    is EpgChannel -> if (item.id !in listed) {
+                        channels.add(GuideChannel(id, item.id, item.names.joinToString("\n"), item.icon, key))
                         if (channels.size >= 1000) { dao.insertGuideChannels(channels); channels.clear() }
                     }
                     is Programme -> if (item.start < to && (if (item.stop == 0L) item.start else item.stop) > from) {
+                        current++
+                        if (item.channel in programmed) continue
                         airings.add(
                             Airing(
                                 playlistId = id, channel = item.channel, start = item.start, stop = item.stop,
                                 title = item.title, search = fold(item.title), subTitle = item.subTitle,
-                                description = item.description, category = item.category, episode = item.episode,
+                                description = item.description, category = item.category, episode = item.episode, source = key,
                             ),
                         )
                         count++
@@ -272,10 +335,9 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
             }
             dao.insertGuideChannels(channels)
             dao.insertAirings(airings)
-            if (count == 0) throw PlaylistException(tr("The guide has no programmes for the coming days."))
+            if (current == 0) throw PlaylistException(tr("The guide has no programmes for the coming days."))
             dao.fillStops(id)
-            val playlist = dao.playlist(id) ?: return@withTransaction
-            dao.update(playlist.copy(epgEtag = etag, epgModified = modified, epgUpdated = now()))
+            dao.insert(GuideSource(id, key, etag, modified))
         }
         return count
     }
@@ -403,8 +465,10 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
                 runCatching { refreshPlaylist(p.id) }.onFailure { log("playlist refresh failed: ${it.message}") }
             }
             val current = dao.playlist(p.id) ?: continue
-            if (current.epgHours > 0 && now() - current.epgUpdated >= current.epgHours * 3600L && guideSource(current) != null) {
-                runCatching { refreshGuide(p.id) }.onFailure { log("guide refresh failed: ${it.message}") }
+            if (current.epgHours > 0 && now() - current.epgUpdated >= current.epgHours * 3600L && guideSources(current).isNotEmpty()) {
+                runCatching { refreshGuide(p.id) }
+                    .onSuccess { r -> if (r.failed.isNotEmpty()) log("guides not loaded: ${r.failed.joinToString()}") }
+                    .onFailure { log("guide refresh failed: ${it.message}") }
             }
         }
     }
