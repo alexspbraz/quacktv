@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -113,12 +114,14 @@ class MainActivity : ComponentActivity() {
             }
             QuackTheme(lightTheme = light) {
                 val start = startOnLive ?: return@QuackTheme
+                // The PiP window replaces the interface; this keeps which screen was open for the way back.
+                val screens = rememberSaveableStateHolder()
                 if (inPip) {
                     Video(vm, Modifier.fillMaxSize())
-                } else if (tv) {
-                    TvRoot(vm, start, ::onVideoVisible)
                 } else {
-                    MobileRoot(vm, start, ::onVideoVisible)
+                    screens.SaveableStateProvider("ui") {
+                        if (tv) TvRoot(vm, start, ::onVideoVisible) else MobileRoot(vm, start, ::onVideoVisible)
+                    }
                 }
             }
         }
