@@ -1,7 +1,7 @@
 # What has been tested
 
 Date: 2026-11-29. **Everything here was run on emulators** (Android 16, x86_64: a TV image and a Pixel 7 image).
-The tablet section below is the only physical device so far. **No TV box or phone has been tried yet**, and
+The tablet and phone sections below are the physical devices so far. **No TV or TV box has been tried yet**, and
 multicast and audio passthrough are unproven.
 
 ## Playback (`PlaybackMatrixTest`, TV emulator)
@@ -41,6 +41,19 @@ All 7 device tests pass. Local files were served through the debugging connectio
 - 50,000 channel import 19 s; 504,000 programme guide import 55 s (peak heap 108 MB); channel search 0.1 s;
   programme search over the large guide **1.9 s** (slow).
 - Live playback of TVI: 154 MB PSS. Picture-in-picture starts on Home. Side-rail layout, channel list and guide checked.
+
+## Real phone (Android 15, MediaTek, arm64; debug build)
+
+All 7 device tests pass (UDP and RTP loopback only). Every file in the table above plays except WMV; first frame
+0.3 to 1.2 s.
+
+- H.264, HEVC, VP9, MPEG-2 and MPEG-4 use MediaTek hardware decoders; AV1 uses dav1d.
+- AC3, E-AC3, DTS and MP2 audio use FFmpeg.
+- A public test playlist: unprotected channels play; DRM-protected ones show a message.
+- 50,000 channel import 14 s; 504,000 programme guide import 39 s; channel search 0.1 s; programme search 1.2 s.
+- Live playback of TVI: 248 MB PSS. Portrait live screen and picture-in-picture checked.
+
+Android 15 denies audio focus to an app with nothing on screen, so the playback test opens the app first.
 
 ## DRM
 

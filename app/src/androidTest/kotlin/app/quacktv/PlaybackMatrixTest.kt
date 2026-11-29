@@ -33,6 +33,18 @@ class PlaybackMatrixTest {
     private val app = instrumentation.targetContext.applicationContext as QuackApp
     private val host = InstrumentationRegistry.getArguments().getString("host") ?: "127.0.0.1:8780"
 
+    private lateinit var screen: android.app.Activity
+
+    // Android 15 refuses audio focus to a process with nothing on screen, which would leave the player paused.
+    @org.junit.Before fun openTheApp() {
+        screen = instrumentation.startActivitySync(
+            android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        instrumentation.runOnMainSync { screen.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+
+    @org.junit.After fun closeTheApp() = instrumentation.runOnMainSync { screen.finish() }
+
     private class Result(val ok: Boolean, val line: String)
 
     private fun play(name: String, url: String, channel: Channel? = null): Result {
