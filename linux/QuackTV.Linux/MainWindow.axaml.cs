@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using QuackTV.Core;
 using QuackTV.Core.Epg;
 using QuackTV.Core.Localization;
+using QuackTV.Core.Logging;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Settings;
 using QuackTV.Core.Storage;
@@ -122,6 +123,30 @@ public sealed partial class MainWindow : Window
 
     private void OnSection(object? sender, RoutedEventArgs e) =>
         _library.Section = sender == LiveTab ? Section.Live : sender == VodTab ? Section.Vod : sender == RadioTab ? Section.Radio : Section.All;
+
+    private void OnSettings(object? sender, RoutedEventArgs e) => _ = ShowSettings();
+
+    private async Task ShowSettings()
+    {
+        if (!await new SettingsWindow(_settings, _paths, _player, _library).ShowDialog<bool>(this)) return;
+        Logo.Cache = _settings.ShowLogos ? _paths.Logos : null;
+        Topmost = _settings.AlwaysOnTop;
+        _player.ApplySettings();
+        SaveSettingsFile();
+    }
+
+    private void SaveSettingsFile()
+    {
+        try
+        {
+            _settings.Save(_paths.SettingsFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"could not save the settings: {ex.Message}");
+            _player.Announce(L.F("Could not save the settings: {0}", ex.Message));
+        }
+    }
 
     private async void OnAdd(object? sender, RoutedEventArgs e)
     {
@@ -269,7 +294,7 @@ public sealed partial class MainWindow : Window
         _fullscreen = !_fullscreen;
         var columns = Layout.ColumnDefinitions;
         if (_fullscreen) _libraryWidth = columns[0].Width;
-        LibraryView.IsVisible = Splitter.IsVisible = AddressRow.IsVisible = !_fullscreen;
+        LibraryView.IsVisible = Splitter.IsVisible = AddressRow.IsVisible = GuideView.IsVisible = !_fullscreen;
         columns[0].Width = _fullscreen ? new GridLength(0) : _libraryWidth;
         columns[1].Width = new GridLength(_fullscreen ? 0 : 4);
         WindowState = _fullscreen ? WindowState.FullScreen : WindowState.Normal;
@@ -289,6 +314,7 @@ public sealed partial class MainWindow : Window
         else if (e.Key == Key.Enter && focused == AddressBox) PlayTypedAddress();
         else if (e.Key == Key.F11 || e.Key == Key.Escape && _fullscreen) ToggleFullscreen();
         else if (e.Key == Key.F && control && !_fullscreen) { SearchBox.Focus(); SearchBox.SelectAll(); }
+        else if (e.Key == Key.OemComma && control && !_fullscreen) _ = ShowSettings();
         else if (typing) return;
         else if (e.Key is Key.Left or Key.Right && _player.CanSeek && plain && focused is not (Slider or ComboBox or RadioButton))
             _player.Skip(e.Key == Key.Right ? 10 : -10);
@@ -326,14 +352,7 @@ public sealed partial class MainWindow : Window
         _settings.Maximized = WindowState == WindowState.Maximized;
         if (!_settings.Maximized) (_settings.WindowWidth, _settings.WindowHeight) = (Width, Height);
         _settings.LibraryWidth = Layout.ColumnDefinitions[0].ActualWidth;
-        try
-        {
-            _settings.Save(_paths.SettingsFile);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // not worth blocking exit over
-        }
+        SaveSettingsFile();
         // While the video window still exists: leaving it to later crashes the process on exit.
         _player.Dispose();
         _resumeWrites.Wait(TimeSpan.FromSeconds(3));

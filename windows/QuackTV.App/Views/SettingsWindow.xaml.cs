@@ -3,7 +3,6 @@ using QuackTV.Core.Localization;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using QuackTV.Core.ViewModels;
@@ -28,7 +27,7 @@ public partial class SettingsWindow : Window
 
         HwdecBox.SelectedValue = settings.Hwdec;
         Fill(AdapterBox, L.T("Chosen by Windows"), GraphicsCards().Select(n => KeyValuePair.Create(n, n)), settings.Adapter);
-        Fill(AudioBox, L.T("Windows default"), AudioDevices(), settings.AudioDevice);
+        Fill(AudioBox, L.T("Windows default"), AudioDevices.List(), settings.AudioDevice);
         BufferBox.SelectedValue = settings.BufferSeconds.ToString();
         AudioLanguageBox.Text = settings.AudioLanguage;
         SubtitleLanguageBox.Text = settings.SubtitleLanguage;
@@ -60,8 +59,8 @@ public partial class SettingsWindow : Window
         _settings.Adapter = AdapterBox.SelectedValue as string ?? "";
         _settings.AudioDevice = AudioBox.SelectedValue as string ?? "";
         _player.BufferSeconds = int.Parse(BufferBox.SelectedValue as string ?? "0");
-        _settings.AudioLanguage = Languages(AudioLanguageBox.Text);
-        _settings.SubtitleLanguage = Languages(SubtitleLanguageBox.Text);
+        _settings.AudioLanguage = AppSettings.LanguageList(AudioLanguageBox.Text);
+        _settings.SubtitleLanguage = AppSettings.LanguageList(SubtitleLanguageBox.Text);
         _settings.SubtitlesOff = SubtitlesOffBox.IsChecked == true;
         _settings.Language = LanguageBox.SelectedValue as string ?? "System";
         _settings.Theme = ThemeBox.SelectedValue as string ?? "Dark";
@@ -71,9 +70,6 @@ public partial class SettingsWindow : Window
         _settings.AlwaysOnTop = TopmostBox.IsChecked == true;
         DialogResult = true;
     }
-
-    private static string Languages(string text) =>
-        string.Join(',', text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries));
 
     private void OnOpenData(object sender, RoutedEventArgs e) => OpenFolder(_paths.Data);
     private void OnOpenLogs(object sender, RoutedEventArgs e) => OpenFolder(_paths.LogFolder);
@@ -103,22 +99,7 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void OnClearLogos(object sender, RoutedEventArgs e)
-    {
-        var removed = 0;
-        if (Directory.Exists(_paths.LogoFolder))
-            foreach (var file in Directory.GetFiles(_paths.LogoFolder))
-                try
-                {
-                    File.Delete(file);
-                    removed++;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // in use right now; it stays
-                }
-        Result.Text = L.F("Removed {0} cached logos.", removed);
-    }
+    private void OnClearLogos(object sender, RoutedEventArgs e) => Result.Text = L.F("Removed {0} cached logos.", _paths.ClearLogos());
 
     private async void OnClearHistory(object sender, RoutedEventArgs e)
     {
@@ -126,24 +107,6 @@ public partial class SettingsWindow : Window
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await _library.ForgetHistoryAsync();
         Result.Text = L.T("Watch history cleared.");
-    }
-
-    // A throwaway engine with no window, only to ask which outputs exist.
-    private static IEnumerable<KeyValuePair<string, string>> AudioDevices()
-    {
-        try
-        {
-            using var probe = new MpvPlayer(0, new Dictionary<string, string> { ["vo"] = "null" });
-            using var devices = JsonDocument.Parse(probe.Get("audio-device-list") ?? "[]");
-            return devices.RootElement.EnumerateArray()
-                .Select(d => KeyValuePair.Create(d.GetProperty("description").GetString() ?? "", d.GetProperty("name").GetString() ?? ""))
-                .Where(d => d.Value != "auto")
-                .ToList();
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or InvalidOperationException or JsonException or KeyNotFoundException)
-        {
-            return [];
-        }
     }
 
     private static IReadOnlyList<string> GraphicsCards()

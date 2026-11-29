@@ -10,6 +10,24 @@ public sealed record AppPaths(string Data, LogoCache Logos)
     public string LogFolder => Path.Combine(Data, "logs");
     public string LogoFolder => Path.Combine(Data, "logos");
 
+    /// <returns>How many cached logos were removed.</returns>
+    public int ClearLogos()
+    {
+        var removed = 0;
+        if (Directory.Exists(LogoFolder))
+            foreach (var file in Directory.GetFiles(LogoFolder))
+                try
+                {
+                    File.Delete(file);
+                    removed++;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // in use right now; it stays
+                }
+        return removed;
+    }
+
     /// <summary>QUACKTV_DATA overrides; a portable.txt beside the program keeps data there instead of the user profile.</summary>
     public static string DataDirectory() =>
         Environment.GetEnvironmentVariable("QUACKTV_DATA") is { Length: > 0 } custom ? custom

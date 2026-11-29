@@ -17,6 +17,7 @@
                     <Button Classes="icon" Click="OnRefresh" ToolTip.Tip="{l:T 'Refresh playlist'}" AutomationProperties.Name="{l:T 'Refresh playlist'}"><PathIcon Data="{StaticResource RefreshIcon}" /></Button>
                     <Button Classes="icon" Click="OnRemove" ToolTip.Tip="{l:T 'Remove playlist'}" AutomationProperties.Name="{l:T 'Remove playlist'}"><PathIcon Data="{StaticResource RemoveIcon}" /></Button>
                     <Button Classes="icon" Click="OnUpdateGuide" ToolTip.Tip="{l:T 'Update programme guide'}" AutomationProperties.Name="{l:T 'Update guide'}"><PathIcon Data="{StaticResource GuideIcon}" /></Button>
+                    <Button Classes="icon" Click="OnSettings" ToolTip.Tip="{l:T 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:T 'Settings'}"><PathIcon Data="{StaticResource SettingsIcon}" /></Button>
                 </WrapPanel>
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                     <RadioButton x:Name="LiveTab" Content="{l:T 'Live TV'}" Click="OnSection" MinWidth="0" Margin="0,0,8,0" />
@@ -93,6 +94,8 @@
                     <TextBlock x:Name="StatusText" Classes="muted" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </DockPanel>
+
+            <l:GuidePanel x:Name="GuideView" DockPanel.Dock="Bottom" Height="168" />
 
             <Panel x:Name="Screen" Background="Black">
                 <l:VideoHost x:Name="Video" />

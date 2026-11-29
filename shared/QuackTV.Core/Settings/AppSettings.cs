@@ -30,6 +30,10 @@ public sealed class AppSettings
     public bool PlayLastOnStart { get; set; }
     public bool StartFullscreen { get; set; }
 
+    /// <summary>"por, pt eng" as the player wants it: "por,pt,eng".</summary>
+    public static string LanguageList(string text) =>
+        string.Join(',', text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries));
+
     /// <summary>The player options these settings ask for; a change means the engine has to be restarted.</summary>
     public Dictionary<string, string> EngineOptions()
     {

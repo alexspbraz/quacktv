@@ -261,6 +261,8 @@
     "A new language appears the next time QuackTV starts.": "",
     "Could not save the settings: {0}": "",
     "Something went wrong: {0}": "",
-    "QuackTV could not start: {0}": ""
+    "QuackTV could not start: {0}": "",
+    "Same as the system": "",
+    "System default": ""
   }
 }

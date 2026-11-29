@@ -1,0 +1,34 @@
+<!-- What is on the selected channel now and next, with the description of the highlighted programme. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:QuackTV.Linux"
+             x:Class="QuackTV.Linux.GuidePanel">
+    <Grid ColumnDefinitions="*,*" Margin="10,8,10,0">
+        <ListBox ItemsSource="{Binding Upcoming}" SelectedItem="{Binding SelectedProgramme}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Programmes'}">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel>
+                        <TextBlock Classes="muted" Width="116" Text="{Binding Converter={x:Static l:GuidePanel.Times}}" />
+                        <!-- The list begins with what has not ended, so "started" means on air. -->
+                        <TextBlock Classes="programme" Classes.onair="{Binding Start, Converter={x:Static l:GuidePanel.HasStarted}}"
+                                   Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <ScrollViewer Grid.Column="1" Margin="12,0,0,8">
+            <StackPanel x:Name="Details" DataContext="{Binding SelectedProgramme}">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SubTitle}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding Category}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding Episode}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <TextBlock Grid.ColumnSpan="2" Classes="muted" Text="{l:T 'No programme information for this channel.'}"
+                   IsVisible="{Binding !Upcoming.Count}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Grid>
+</UserControl>

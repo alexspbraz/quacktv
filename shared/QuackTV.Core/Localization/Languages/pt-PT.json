@@ -261,6 +261,8 @@
     "A new language appears the next time QuackTV starts.": "O novo idioma aparece da próxima vez que o QuackTV arrancar.",
     "Could not save the settings: {0}": "Não foi possível guardar as definições: {0}",
     "Something went wrong: {0}": "Algo correu mal: {0}",
-    "QuackTV could not start: {0}": "O QuackTV não conseguiu arrancar: {0}"
+    "QuackTV could not start: {0}": "O QuackTV não conseguiu arrancar: {0}",
+    "Same as the system": "Igual ao sistema",
+    "System default": "Predefinição do sistema"
   }
 }
