@@ -314,6 +314,9 @@
     "Open": "Abrir",
     "Films or series": "Filmes ou séries",
     "Grid or list": "Grelha ou lista",
-    "Posters": "Cartazes"
+    "Posters": "Cartazes",
+    "Remind me": "Avisar-me",
+    "Remove reminder": "Remover o aviso",
+    "{0} is no longer in the playlist.": "{0} já não está na lista."
   }
 }

@@ -16,6 +16,7 @@ public sealed class TimelineViewModel : INotifyPropertyChanged
     private const int CachedChannels = 500;
 
     private readonly Library _library;
+    private readonly Reminders _reminders;
     private readonly long _playlistId;
     private readonly Action<ChannelRow> _play;
     private readonly Func<DateTimeOffset> _clock;
@@ -30,9 +31,10 @@ public sealed class TimelineViewModel : INotifyPropertyChanged
     private int _searchVersion;
 
     public TimelineViewModel(Library library, long playlistId, IReadOnlyList<ChannelRow> channels,
-        Action<ChannelRow> play, Func<DateTimeOffset>? clock = null)
+        Action<ChannelRow> play, Func<DateTimeOffset>? clock = null, Reminders? reminders = null)
     {
         (_library, _playlistId, Channels, _play, _clock) = (library, playlistId, channels, play, clock ?? (() => DateTimeOffset.Now));
+        _reminders = reminders ?? new Reminders(library, _clock);
         var today = _clock().LocalDateTime.Date;
         Days = Enumerable.Range(-1, 9).Select(offset => new GuideDay(offset switch
         {
@@ -86,7 +88,32 @@ public sealed class TimelineViewModel : INotifyPropertyChanged
         }
     }
 
-    public Airing? Selected { get => _selected; private set => Change(ref _selected, value); }
+    public Airing? Selected
+    {
+        get => _selected;
+        private set
+        {
+            Change(ref _selected, value);
+            NotifyReminder(); // also when the same programme is picked on another channel
+        }
+    }
+
+    public bool CanRemind => _selected is { } p && _target is not null && _reminders.CanSet(p.Start);
+    public string RemindLabel => CanRemind && _reminders.IsSet(_playlistId, _target!.Key, _selected!.Start)
+        ? L.T("Remove reminder") : L.T("Remind me");
+
+    public async Task ToggleReminderAsync()
+    {
+        if (!CanRemind) return;
+        await _reminders.ToggleAsync(_playlistId, _target!.Key, _selected!.Start, _selected.Title);
+        NotifyReminder();
+    }
+
+    private void NotifyReminder()
+    {
+        Notify(nameof(CanRemind));
+        Notify(nameof(RemindLabel));
+    }
     public string SelectedChannelName { get => _channelName; private set => Change(ref _channelName, value); }
     public IReadOnlyList<ProgrammeHit> Results { get => _results; private set => Change(ref _results, value); }
     public bool Searching => _search.Trim().Length > 0;

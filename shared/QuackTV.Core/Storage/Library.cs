@@ -23,6 +23,10 @@ public sealed record Airing(DateTimeOffset Start, DateTimeOffset Stop, string Ti
 
 public sealed record GuideChannel(string Id, string Name);
 
+/// <param name="Start">As shown to the user, time corrections included.</param>
+/// <param name="Channel">The channel's name now; empty if the playlist no longer has it.</param>
+public sealed record Reminder(long PlaylistId, string Key, DateTimeOffset Start, string Title, string Channel);
+
 /// <summary>A programme found by search, with the first visible channel that carries it.</summary>
 public sealed record ProgrammeHit(long ChannelId, string Key, string ChannelName, Airing Airing);
 
@@ -214,6 +218,9 @@ public sealed class Library
         ALTER TABLE channel ADD COLUMN season INTEGER;
         ALTER TABLE channel ADD COLUMN episode INTEGER;
         ALTER TABLE channel ADD COLUMN series_id TEXT;
+        CREATE TABLE reminder(
+            playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE, key TEXT NOT NULL,
+            start INTEGER NOT NULL, title TEXT NOT NULL, PRIMARY KEY(playlist_id, key, start));
         """;
 
     private const int RecentLimit = 100;
@@ -867,6 +874,31 @@ public sealed class Library
     }
 
     public void ClearHistory() => Execute("DELETE FROM history; DELETE FROM resume");
+
+    // ---- Reminders ----
+
+    public IReadOnlyList<Reminder> Reminders() => Query(
+        """
+        SELECT r.playlist_id, r.key, r.start, r.title,
+               IFNULL((SELECT name FROM channel c WHERE c.playlist_id=r.playlist_id AND c.key=r.key LIMIT 1), '')
+        FROM reminder r ORDER BY r.start, r.title
+        """,
+        r => new Reminder(r.GetInt64(0), r.GetString(1), Time(r, 2), r.GetString(3), r.GetString(4)));
+
+    public void AddReminder(long playlistId, string key, DateTimeOffset start, string title) => Execute(
+        "INSERT OR REPLACE INTO reminder(playlist_id, key, start, title) VALUES($p0,$p1,$p2,$p3)", playlistId, key, start.ToUnixTimeSeconds(), title);
+
+    public void RemoveReminder(long playlistId, string key, DateTimeOffset start) =>
+        Execute("DELETE FROM reminder WHERE playlist_id=$p0 AND key=$p1 AND start=$p2", playlistId, key, start.ToUnixTimeSeconds());
+
+    /// <summary>The channel with this key, hidden or not.</summary>
+    public ChannelRow? Row(long playlistId, string key) => Query(
+        $"""
+        SELECT {RowColumns} FROM channel c
+        LEFT JOIN favourite f ON f.playlist_id=c.playlist_id AND f.key=c.key
+        LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
+        WHERE c.playlist_id=$p0 AND c.key=$p1 LIMIT 1
+        """, Row, playlistId, key).FirstOrDefault();
 
     // ---- Resume ----
 

@@ -45,10 +45,14 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     // The show and season being looked into, if any.
     private ChannelRow? _show;
     private int? _season;
+    // Whose programmes Upcoming holds, which for a moment after a change is not the selected channel.
+    private (long Playlist, string Key)? _upcomingFor;
 
     public LibraryViewModel(Library library, PlaylistService service, EpgService epg, Action<ChannelEntry> play)
     {
         (_library, _service, _epg, _play) = (library, service, epg, play);
+        Reminders = new Reminders(library);
+        Reminders.Changed += NotifyReminder;
         _clock.Tick += async () => await ShowGuideAsync();
         _numberDelay.Tick += () => PlayNumber();
         _searchDelay.Tick += async () =>
@@ -206,7 +210,50 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public string Message { get => _message; private set => Change(ref _message, value); }
     /// <summary>Current and following programmes of the selected channel.</summary>
     public IReadOnlyList<Airing> Upcoming { get => _upcoming; private set => Change(ref _upcoming, value); }
-    public Airing? SelectedProgramme { get => _selectedProgramme; set => Change(ref _selectedProgramme, value); }
+    public Airing? SelectedProgramme
+    {
+        get => _selectedProgramme;
+        set
+        {
+            if (Change(ref _selectedProgramme, value)) NotifyReminder();
+        }
+    }
+
+    public Reminders Reminders { get; }
+
+    /// <summary>Whether the highlighted programme is still to come.</summary>
+    public bool CanRemind => _selectedProgramme is { } p && _upcomingFor is { } of && of.Playlist == _selectedPlaylist?.Id
+        && of.Key == _selectedChannel?.Key && Reminders.CanSet(p.Start);
+
+    public string RemindLabel => CanRemind && Reminders.IsSet(_upcomingFor!.Value.Playlist, _upcomingFor.Value.Key, _selectedProgramme!.Start)
+        ? L.T("Remove reminder") : L.T("Remind me");
+
+    public Task ToggleReminderAsync() => CanRemind
+        ? Reminders.ToggleAsync(_upcomingFor!.Value.Playlist, _upcomingFor.Value.Key, _selectedProgramme!.Start, _selectedProgramme.Title)
+        : Task.CompletedTask;
+
+    private void NotifyReminder()
+    {
+        Notify(nameof(CanRemind));
+        Notify(nameof(RemindLabel));
+    }
+
+    /// <summary>Plays the channel of a reminder, whichever playlist is showing.</summary>
+    public async Task WatchAsync(Reminder reminder)
+    {
+        if (Playlists.FirstOrDefault(p => p.Id == reminder.PlaylistId) is not { } playlist) return;
+        if (_selectedPlaylist?.Id != playlist.Id)
+        {
+            SelectedPlaylist = playlist;
+            await Loading;
+        }
+        if (await Task.Run(() => _library.Row(playlist.Id, reminder.Key)) is { } row) Play(row);
+        else
+        {
+            Message = L.F("{0} is no longer in the playlist.", reminder.Channel);
+            Announce?.Invoke(Message);
+        }
+    }
 
     /// <summary>The VOD and Radio tabs exist only while there is something to show in them.</summary>
     public bool HasVod { get => _hasVod; private set => Change(ref _hasVod, value); }
@@ -298,6 +345,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (last is not null) SelectedChannel = Channels.FirstOrDefault(c => c.Id == last.Id);
         _autoRefresh.Start();
         _clock.Start();
+        Reminders.Start();
         RefreshDue();
     }
 
@@ -321,7 +369,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         if (row != _selectedChannel) return;
         var keep = _selectedProgramme?.Start;
         if (!programmes.SequenceEqual(Upcoming)) Upcoming = programmes;
+        _upcomingFor = playlist is null || row is null ? null : (playlist.Id, row.Key);
         SelectedProgramme = Upcoming.FirstOrDefault(p => p.Start == keep) ?? Upcoming.FirstOrDefault();
+        NotifyReminder(); // the same programme may be on another channel, or may have started
     }
 
     public async Task UpdateGuideAsync(long id, bool force)
@@ -364,7 +414,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
 
     /// <summary>The timeline for the channels now listed, or null without a playlist.</summary>
     public TimelineViewModel? CreateTimeline() => _selectedPlaylist is not { } playlist ? null
-        : new TimelineViewModel(_library, playlist.Id, Playable(), Play);
+        : new TimelineViewModel(_library, playlist.Id, Playable(), Play, reminders: Reminders);
 
     public IReadOnlyList<GuideChannel> GuideChannels() =>
         _selectedPlaylist is { } p ? _library.GuideChannels(p.Id) : [];
@@ -671,6 +721,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         _selectedFilter = null;
         _sectionChosenFor = null;
         LeaveShow();
+        Reminders.Reload(); // its reminders went with it
         ReloadPlaylists(null);
         await ShowPlaylistAsync();
     }
@@ -708,6 +759,7 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
 
         ReloadPlaylists(null);
+        Reminders.Reload(); // channel names may have changed
         if (id == _selectedPlaylist?.Id) LeaveShow(); // the episodes being listed may have gone
         await ShowPlaylistAsync();
         if (outcome is not null) Message = outcome;
