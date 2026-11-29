@@ -24,6 +24,8 @@ public sealed class Reminders
     private readonly Library _library;
     private readonly Func<DateTimeOffset> _clock;
     private readonly IUiTimer _timer = UiPlatform.Current.Timer(TimeSpan.FromSeconds(5));
+    // Said already. The row is deleted off the UI thread, and a reload can still see it while that waits.
+    private readonly HashSet<(long, string, DateTimeOffset)> _fired = [];
 
     public Reminders(Library library, Func<DateTimeOffset>? clock = null)
     {
@@ -63,6 +65,7 @@ public sealed class Reminders
     public Task ToggleAsync(long playlistId, string key, DateTimeOffset start, string title)
     {
         var set = IsSet(playlistId, key, start);
+        if (!set) _fired.Remove((playlistId, key, start));
         return WriteAsync(() =>
         {
             if (set) _library.RemoveReminder(playlistId, key, start);
@@ -86,7 +89,7 @@ public sealed class Reminders
         if (due.Count == 0) return;
         // Out of the list before anything waits, so the next tick cannot fire them again.
         Pending = Pending.Except(due).ToList();
-        foreach (var r in due.Where(r => now < r.Start + Notice)) Due?.Invoke(r);
+        foreach (var r in due.Where(r => now < r.Start + Notice && _fired.Add((r.PlaylistId, r.Key, r.Start)))) Due?.Invoke(r);
         await WriteAsync(() =>
         {
             foreach (var r in due) _library.RemoveReminder(r.PlaylistId, r.Key, r.Start);

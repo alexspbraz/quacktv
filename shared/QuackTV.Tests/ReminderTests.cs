@@ -58,6 +58,25 @@ public sealed class ReminderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reload_before_the_row_is_gone_does_not_fire_it_twice()
+    {
+        var (reminders, due) = New();
+        var start = _now.AddSeconds(30);
+        await reminders.ToggleAsync(_id, _key, start, "Once");
+        await reminders.CheckAsync();
+
+        _library.AddReminder(_id, _key, start, "Once"); // as if the delete were still waiting for an import
+        reminders.Reload();
+        await reminders.CheckAsync();
+        Assert.Single(due);
+
+        // Asked for again by the user, it fires again.
+        await reminders.ToggleAsync(_id, _key, start, "Once");
+        await reminders.CheckAsync();
+        Assert.Equal(2, due.Count);
+    }
+
+    [Fact]
     public async Task Past_ones_are_dropped_without_a_word()
     {
         var (reminders, _) = New();
