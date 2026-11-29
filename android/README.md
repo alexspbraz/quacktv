@@ -1,9 +1,9 @@
 # QuackTV for Android
 
-An IPTV player for Android phones, tablets, Android TV and Google TV. It plays **your own** M3U playlists; it
+An IPTV player for Android phones, tablets, Android TV and Google TV. It plays your own M3U playlists; it
 contains no channels, has no accounts and sends no telemetry.
 
-The [Windows app](../windows/README.md) is in the same repository.
+The [Windows](../windows/README.md) and [Linux](../linux/README.md) apps are in the same repository.
 
 ## Download
 
@@ -11,7 +11,7 @@ Get the APK from [Releases](https://github.com/alexspbraz/quacktv/releases/lates
 
 ## Features
 
-- M3U / extended M3U playlists from a web address or a file, several at once, refreshed automatically
+- M3U and extended M3U playlists from a web address or a file, several at once, refreshed automatically
 - Categories you can hide, rename and move (single channels too), favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
 - XMLTV guide (plain or gzip): automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files

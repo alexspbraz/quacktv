@@ -255,7 +255,7 @@
     "{0} (not found)": "{0} (não encontrado)",
     "Copied.": "Copiado.",
     "The clipboard is in use by another program. Try again.": "Outro programa está a usar a área de transferência. Tente de novo.",
-    "Removed {0} cached logos.": "Foram removidos {0} logótipos guardados.",
+    "Cached logos removed: {0}": "Logótipos guardados removidos: {0}",
     "Forget which channels were watched?": "Esquecer os canais que foram vistos?",
     "Watch history cleared.": "O histórico foi limpo.",
     "A new language appears the next time QuackTV starts.": "O novo idioma aparece da próxima vez que o QuackTV arrancar.",
@@ -280,7 +280,7 @@
     "Export backup…": "Exportar cópia de segurança…",
     "Restore backup…": "Restaurar cópia de segurança…",
     "Backup saved.": "Cópia de segurança guardada.",
-    "Restored {0} playlists.": "Foram restauradas {0} listas.",
+    "Playlists restored: {0}": "Listas restauradas: {0}",
     "VA-API (AMD, Intel)": "VA-API (AMD, Intel)"
   }
 }

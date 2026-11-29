@@ -1,8 +1,8 @@
 # What has been tested
 
-Date: 2026-11-29. **Everything here was run on emulators** (Android 16, x86_64: a TV image and a Pixel 7 image).
-The tablet and phone sections below are the physical devices so far. **No TV or TV box has been tried yet**, and
-multicast and audio passthrough are unproven.
+Date: 2026-11-29. Most of this was run on emulators (Android 16, x86_64: a TV image and a Pixel 7 image). The
+real tablet and phone sections say what was run on hardware. No TV or TV box has been tried yet, and multicast and
+audio passthrough are unproven.
 
 ## Playback (`PlaybackMatrixTest`, TV emulator)
 
@@ -11,9 +11,9 @@ multicast and audio passthrough are unproven.
 | HLS live | plays | device H.264 | device AAC |
 | MP4 (H.264/AAC) | plays | device H.264 | device AAC |
 | MPEG-TS (H.264/AAC) | plays | device H.264 | device AAC |
-| MKV (HEVC/AC3 5.1) | plays | device HEVC | **FFmpeg** AC3 |
-| MKV (H.264/E-AC3 5.1) | plays | device H.264 | **FFmpeg** E-AC3 |
-| MKV (H.264/DTS 5.1) | plays | device H.264 | **FFmpeg** DTS |
+| MKV (HEVC/AC3 5.1) | plays | device HEVC | FFmpeg AC3 |
+| MKV (H.264/E-AC3 5.1) | plays | device H.264 | FFmpeg E-AC3 |
+| MKV (H.264/DTS 5.1) | plays | device H.264 | FFmpeg DTS |
 | WebM (AV1/Opus) | plays | device AV1 (dav1d) | device Opus |
 | WebM (VP9/Vorbis) | plays | device VP9 | device Vorbis |
 | FLV (H.264/AAC) | plays | device H.264 | device AAC |
@@ -22,7 +22,7 @@ multicast and audio passthrough are unproven.
 | AVI (MPEG-4/MP3) | plays | device MPEG-4 | device MP3 |
 | UDP, raw transport stream (loopback) | plays | device H.264 | device AAC |
 | RTP-wrapped transport stream (loopback) | plays | device H.264 | device AAC |
-| WMV | **does not play** (no ASF support in Media3) | | |
+| WMV | does not play (no ASF support in Media3) | | |
 
 "Device" means the emulator's decoder. A real box may differ, most likely for MPEG-2, MPEG-4, HEVC and AV1:
 check **Settings → Diagnostics** on it.
@@ -35,11 +35,11 @@ All 7 device tests pass. Local files were served through the debugging connectio
 
 - Every file in the table above plays except WMV; first frame 0.4 to 1.7 s.
 - H.264, HEVC and VP9 use Qualcomm hardware decoders; AV1 uses the dav1d software decoder.
-- **MPEG-2 video is decoded in software by FFmpeg** (the tablet has no MPEG-2 decoder).
+- MPEG-2 video is decoded in software by FFmpeg (the tablet has no MPEG-2 decoder).
 - AC3, E-AC3, DTS and MP2 audio use FFmpeg.
 - A public test playlist: unprotected channels play; DRM-protected ones show a message.
 - 50,000 channel import 19 s; 504,000 programme guide import 55 s (peak heap 108 MB); channel search 0.1 s;
-  programme search over the large guide **1.9 s** (slow).
+  programme search over the large guide 1.9 s (slow).
 - Live playback of TVI: 154 MB PSS. Picture-in-picture starts on Home. Side-rail layout, channel list and guide checked.
 
 ## Real phone (Android 15, MediaTek, arm64; debug build)
@@ -81,12 +81,15 @@ Not supported, by design. Protected channels show a message.
 | Programme search over that guide | 0.5 s |
 | 200 Down presses held on a 50,000 channel list | focus moved exactly 200 rows |
 
-The plan's 15 s import target was **not** met in this debug build and has not been measured on a TV box.
+The plan's 15 s import target was not met in this debug build and has not been measured on a TV box.
 
 ## Release build (TV emulator)
 
 Cold start about 1.0 s; idle CPU 0% on Home; about 51 MB PSS while playing 720p HEVC (the emulator reports no
 graphics memory, so a real device will show more). APK per CPU type: 15–20 MB; universal: 58 MB.
+
+The signed 1.0.0 release APK was also run on the phone emulator: playlist and guide import, live HLS, HEVC with
+5.1 AC3 audio opened from another app, settings, diagnostics and backup export.
 
 ## Real public data
 

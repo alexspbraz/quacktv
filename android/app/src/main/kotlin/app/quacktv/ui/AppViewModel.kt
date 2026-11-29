@@ -345,7 +345,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun import(uri: Uri) = work(tr("Restoring…")) {
         val text = app.contentResolver.openInputStream(uri)!!.use { it.readNBytesLimited(4 * 1024 * 1024) }
         val added = Backup.import(repo, app.prefs, text)
-        status.value = tr("Restored %s playlists", added)
+        status.value = tr("Playlists restored: %s", added)
         dao.playlists().takeLast(added).forEach { refresh(it.id) }
     }
 

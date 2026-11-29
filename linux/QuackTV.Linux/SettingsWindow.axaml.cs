@@ -56,7 +56,7 @@ public sealed partial class SettingsWindow : Window
         DataButton.Click += (_, _) => OpenFolder(_paths.Data);
         LogsButton.Click += (_, _) => OpenFolder(_paths.LogFolder);
         DiagnosticsButton.Click += async (_, _) => await CopyDiagnostics();
-        ClearLogosButton.Click += (_, _) => Result.Text = L.F("Removed {0} cached logos.", _paths.ClearLogos());
+        ClearLogosButton.Click += (_, _) => Result.Text = L.F("Cached logos removed: {0}", _paths.ClearLogos());
         HistoryButton.Click += async (_, _) =>
         {
             var confirm = new PromptDialog(L.T("Clear watch history"), L.T("Forget which channels were watched?"));
@@ -117,7 +117,7 @@ public sealed partial class SettingsWindow : Window
         {
             if (new FileInfo(path).Length > 8 * 1024 * 1024) throw new InvalidDataException(L.T("This is not a QuackTV backup."));
             var added = await _library.ImportBackupAsync(await File.ReadAllTextAsync(path), _settings);
-            await new PromptDialog("QuackTV", L.F("Restored {0} playlists.", added)).ShowDialog<string?>(this);
+            await new PromptDialog("QuackTV", L.F("Playlists restored: {0}", added)).ShowDialog<string?>(this);
             Close(true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

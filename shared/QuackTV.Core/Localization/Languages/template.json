@@ -255,7 +255,7 @@
     "{0} (not found)": "",
     "Copied.": "",
     "The clipboard is in use by another program. Try again.": "",
-    "Removed {0} cached logos.": "",
+    "Cached logos removed: {0}": "",
     "Forget which channels were watched?": "",
     "Watch history cleared.": "",
     "A new language appears the next time QuackTV starts.": "",
@@ -280,7 +280,7 @@
     "Export backup…": "",
     "Restore backup…": "",
     "Backup saved.": "",
-    "Restored {0} playlists.": "",
+    "Playlists restored: {0}": "",
     "VA-API (AMD, Intel)": ""
   }
 }
