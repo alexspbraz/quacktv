@@ -1,4 +1,4 @@
-# Configuration
+# Configuration (Windows)
 
 ## Where data is stored
 

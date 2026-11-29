@@ -1,4 +1,4 @@
-"""One drawing of the logo, written out as the launcher vectors and the TV banner. Needs Pillow. Run from the repo root.
+"""One drawing of the logo, written out as the launcher vectors and the TV banner. Needs Pillow. Run from the android folder.
 
   python tools/make-icon.py [--preview out.png]
 
