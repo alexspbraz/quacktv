@@ -148,7 +148,7 @@ public static class XtreamReader
                 foreach (var item in list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().ToArray() : [list])
                 {
                     if (Id(item, "id") is not { } id) continue;
-                    var season = Property(item, "season") is not null ? Int(item, "season")
+                    var season = Text(item, "season") is not null ? Int(item, "season")
                         : int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
                     var number = Int(item, "episode_num");
                     var extension = Id(item, "container_extension") ?? "mp4";

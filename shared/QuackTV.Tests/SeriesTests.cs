@@ -337,6 +337,22 @@ public sealed class XtreamSeriesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_null_season_comes_from_the_list_it_is_in_and_the_timeline_has_no_folders()
+    {
+        _answers["get_series_info&series_id=300"] = """{"episodes":{"4":[{"id":"9","season":null,"episode_num":1}]}}""";
+        var id = await Add();
+        await _service.LoadEpisodesAsync(id, "300");
+
+        Assert.Equal(["Season 4"], Names(_library.Seasons(id, _library.Shows(id, null)[0])));
+
+        await _model.StartAsync();
+        _model.Section = Section.All;
+        await _model.Loading;
+        Assert.Contains(_model.Channels, c => c.IsFolder);
+        Assert.Equal(["Live"], Names(_model.CreateTimeline()!.Channels));
+    }
+
+    [Fact]
     public async Task A_show_without_episodes_says_so()
     {
         await Add();
