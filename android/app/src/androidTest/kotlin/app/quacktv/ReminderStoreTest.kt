@@ -67,6 +67,9 @@ class ReminderStoreTest {
         assertEquals(listOf("Later"), reminders.banners.value.map { it.title })
         assertEquals(listOf("Latest"), pending().map { it.title })
 
+        // It was announced for real; take that back.
+        reminders.banners.value.forEach { reminders.dismiss(it.notificationId) }
+
         reminders.remove(id, key, now + 7200)
         assertEquals(0, pending().size)
         reminders.add(id, key, now + 3600, "With the playlist")

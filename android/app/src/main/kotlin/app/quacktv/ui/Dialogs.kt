@@ -248,7 +248,8 @@ fun ProgrammeDialog(vm: AppViewModel, row: ChannelRow?, airing: Airing, onPlay: 
     val context = LocalContext.current
     val reminders by vm.reminders.collectAsStateWithLifecycle()
     val set = row != null && reminders.any { it.playlistId == row.playlistId && it.key == row.key && it.start == airing.start }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     // Televisions show no notifications, so there is nothing to ask for.
     val television = context.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -267,7 +268,7 @@ fun ProgrammeDialog(vm: AppViewModel, row: ChannelRow?, airing: Airing, onPlay: 
                     if (!set && !television && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                     vm.toggleReminder(row, airing)
                 }
-                if (set && (television || !NotificationManagerCompat.from(context).areNotificationsEnabled())) {
+                if (set && (television || !allowed)) {
                     Text(tr("This reminder shows only while QuackTV is open."), color = MaterialTheme.colorScheme.primary)
                 }
             }

@@ -55,7 +55,9 @@ class Reminders(private val context: Context, private val dao: LibraryDao, priva
         // While the app is open its own timer is exact, and televisions show no notifications.
         combine(dao.reminders(), foreground) { list, open -> if (open) list.firstOrNull() else null }.collectLatest { next ->
             if (next == null) return@collectLatest
-            delay(((next.start - ReminderRules.LEAD) * 1000 - System.currentTimeMillis()).coerceAtLeast(0))
+            val at = (next.start - ReminderRules.LEAD) * 1000
+            // In short steps: delay() does not count time asleep, and the clock may be set meanwhile.
+            while (System.currentTimeMillis() < at) delay((at - System.currentTimeMillis()).coerceIn(1, 15_000))
             // Its own job: firing changes the list, which would cancel this one half way.
             scope.launch { fire(early = false) }
         }
