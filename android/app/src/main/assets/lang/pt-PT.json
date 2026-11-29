@@ -165,6 +165,8 @@
   "Backup saved": "Cópia de segurança guardada",
   "Restoring…": "A repor…",
   "Playlists restored: %s": "Listas repostas: %s",
+  "Playlists updated: %s": "Listas atualizadas: %s",
+  "Not restored: %s. The backup holds no address for them. Add each playlist with the same name, then restore again.": "Não repostas: %s. A cópia de segurança não guarda o endereço destas listas. Adicione cada uma com o mesmo nome e volte a restaurar.",
   "Exporting log…": "A exportar o registo…",
   "Log saved": "Registo guardado",
   "Clearing cache…": "A limpar a cache…",

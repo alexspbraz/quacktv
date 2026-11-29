@@ -117,21 +117,43 @@ object Backup {
     }
 
     /** Adds the playlists of a backup. Entries exported without an address are skipped. */
-    suspend fun import(repo: Repository, prefs: Prefs, text: String): Int {
+    /** [ids] are the playlists added or updated; [skipped] had no address and no playlist of their name here. */
+    data class Restored(val ids: List<Long>, val updated: Int, val skipped: Int) {
+        val added get() = ids.size - updated
+    }
+
+    /** A playlist already here (same address, or same name when the backup has no usable one) is updated, not duplicated. */
+    suspend fun import(repo: Repository, prefs: Prefs, text: String): Restored {
         val root = JSONObject(text)
         require(root.optInt("version") == 1) { tr("This is not a QuackTV backup.") }
-        var added = 0
+        val ids = ArrayList<Long>()
+        var updated = 0
+        var skipped = 0
         val list = root.getJSONArray("playlists")
         for (i in 0 until list.length()) {
             val o = list.getJSONObject(i)
             val source = o.optString("source")
             // A backup file is untrusted: the same rule as for a typed address, and never a plain file path.
-            if (!UrlPolicy.isRemote(source) && !source.startsWith("content://")) continue
-            val id = repo.addPlaylist(o.getString("name"), source, o.optInt("refreshHours", 24), o.optString("epg"))
-            repo.dao.playlist(id)?.let { repo.dao.update(it.copy(epgHours = o.optInt("epgHours", 12))) }
+            val usable = UrlPolicy.isRemote(source) || source.startsWith("content://")
+            val existing = repo.dao.playlists().firstOrNull {
+                if (usable) Vault.open(it.source) == source else it.name.equals(o.optString("name"), ignoreCase = true)
+            }
+            if (existing == null && !usable) {
+                skipped++
+                continue
+            }
+            if (existing != null && existing.id in ids) continue // two entries for one playlist: the first wins
+            val id = existing?.id ?: repo.addPlaylist(o.getString("name"), source, o.optInt("refreshHours", 24), o.optString("epg"))
+                .also { new -> repo.dao.playlist(new)?.let { repo.dao.update(it.copy(epgHours = o.optInt("epgHours", 12))) } }
+            if (existing != null) updated++
             fun strings(name: String) = o.optJSONArray(name)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
             // The desktop app writes channel keys in upper case, this one in lower case.
-            strings("favourites").forEachIndexed { n, key -> repo.dao.insert(Favourite(id, key.lowercase(), n.toLong())) }
+            // Favourites already here keep their place; the backup's others follow them.
+            val have = repo.dao.favourites(id)
+            var position = have.maxOfOrNull { it.position + 1 } ?: 0
+            for (key in strings("favourites").map { it.lowercase() }) {
+                if (have.none { it.key == key }) repo.dao.insert(Favourite(id, key, position++))
+            }
             strings("hidden").forEach { repo.dao.insert(Hidden(id, it.lowercase())) }
             strings("hiddenGroups").forEach { repo.dao.insert(HiddenGroup(id, it)) }
             o.optJSONObject("mappings")?.let { m -> for (key in m.keys()) repo.dao.insert(EpgMap(id, key.lowercase(), m.getString(key), true)) }
@@ -143,7 +165,7 @@ object Backup {
                 edits("groupEdits").mapNotNull { e -> e.text("source")?.let { GroupEdit(id, it, e.text("name"), e.kind()) } },
                 edits("channelEdits").mapNotNull { e -> e.text("source")?.let { ChannelEdit(id, it.lowercase(), e.text("name"), e.kind()) } },
             )
-            added++
+            ids.add(id)
         }
         root.optJSONObject("settings")?.let { j ->
             prefs.update { s ->
@@ -162,6 +184,6 @@ object Backup {
                 )
             }
         }
-        return added
+        return Restored(ids, updated, skipped)
     }
 }

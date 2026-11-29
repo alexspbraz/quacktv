@@ -482,9 +482,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun import(uri: Uri) = work(tr("Restoring…")) {
         val text = app.contentResolver.openInputStream(uri)!!.use { it.readNBytesLimited(4 * 1024 * 1024) }
-        val added = Backup.import(repo, app.prefs, text)
-        status.value = tr("Playlists restored: %s", added)
-        dao.playlists().takeLast(added).forEach { refresh(it.id) }
+        val result = Backup.import(repo, app.prefs, text)
+        result.ids.forEach { refresh(it) }
+        status.value = listOfNotNull(
+            tr("Playlists restored: %s", result.added),
+            if (result.updated > 0) tr("Playlists updated: %s", result.updated) else null,
+            if (result.skipped > 0) {
+                tr("Not restored: %s. The backup holds no address for them. Add each playlist with the same name, then restore again.", result.skipped)
+            } else null,
+        ).joinToString("\n")
     }
 
     fun exportLog(uri: Uri) = work(tr("Exporting log…")) {

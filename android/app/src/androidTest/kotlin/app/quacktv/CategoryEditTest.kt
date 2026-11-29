@@ -60,7 +60,7 @@ class CategoryEditTest {
             "hidden":["0A0B"],"channelEdits":[{"source":"ABCDEF","name":"Mine","kind":null}],
             "groupEdits":[{"source":"News","name":"Pond","kind":1}]}],"settings":{}}"""
 
-        assertEquals(1, Backup.import(repo, (context.applicationContext as QuackApp).prefs, desktop))
+        assertEquals(1, Backup.import(repo, (context.applicationContext as QuackApp).prefs, desktop).added)
 
         val id = db.dao().playlists().single().id
         assertEquals(listOf("abcdef"), db.dao().favourites(id).map { it.key })
