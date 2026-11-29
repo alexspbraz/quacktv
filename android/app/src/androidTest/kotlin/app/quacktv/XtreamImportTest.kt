@@ -66,7 +66,8 @@ class XtreamImportTest {
         watch.join()
         Log.i("TIMING", "xtream import, $films films: ${SystemClock.elapsedRealtime() - start} ms, peak heap ${peak / 1_000_000} MB")
 
-        assertEquals(3 + films, result.channels)
+        // Three live channels, the films and two shows.
+        assertEquals(5 + films, result.channels)
         assertEquals(listOf(1, 2, 3), rows(id, Kind.LIVE).map { it.number })
         assertEquals(listOf("News", "Sport", ""), rows(id, Kind.LIVE).map { it.grp })
         assertEquals(films, rows(id, Kind.VOD).size)

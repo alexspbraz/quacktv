@@ -10,6 +10,7 @@ import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
 import app.quacktv.core.ChannelEntry
 import app.quacktv.core.ChannelMatcher
+import app.quacktv.core.Kind
 import app.quacktv.core.XtreamAccount
 import app.quacktv.core.XtreamReader
 import app.quacktv.core.EpgChannel
@@ -86,6 +87,9 @@ data class GuideResult(val programmes: Int?, val failed: List<String>)
 
 enum class Filter { ALL, FAVOURITES, RECENT, HIDDEN, GROUP }
 
+/** The two halves of the films section. */
+enum class VodView { FILMS, SHOWS }
+
 data class ChannelQuery(
     val playlistId: Long,
     val filter: Filter = Filter.ALL,
@@ -94,10 +98,24 @@ data class ChannelQuery(
     val byName: Boolean = false,
     /** One section ([app.quacktv.core.Kind]), or (null) everything. */
     val kind: Int? = null,
-)
+    /** Films or shows; null is everything. Searching looks at both. */
+    val view: VodView? = null,
+    /** The episodes of one show ([ChannelRow.showKey]), optionally of one season. */
+    val show: String? = null,
+    val season: Int? = null,
+    /** Leave out shows, which cannot be played: for CH+/-. */
+    val playable: Boolean = false,
+) {
+    /** One tile per show. */
+    val grouped get() = view == VodView.SHOWS && show == null && search.isBlank() && (filter == Filter.ALL || filter == Filter.GROUP)
+}
 
-private const val ROW = """SELECT c.id, c.playlistId, c.`key`, c.name, c.grp, c.logo, c.number, c.shift,
-    f.`key` IS NOT NULL AS favourite, (h.`key` IS NOT NULL OR g.grp IS NOT NULL) AS hidden, m.xmltvId AS epgId, c.kind AS kind"""
+private const val COLUMNS = """c.playlistId, c.`key`, c.grp, c.logo, c.number, c.shift,
+    f.`key` IS NOT NULL AS favourite, (h.`key` IS NOT NULL OR g.grp IS NOT NULL) AS hidden, m.xmltvId AS epgId, c.kind AS kind,
+    c.series, c.showId, c.season"""
+private const val ROW = "SELECT c.id, c.name, $COLUMNS, c.url = '' AS show"
+// With a single MIN(), SQLite takes the other columns from that row: the show's first.
+private const val SHOW_ROW = "SELECT MIN(c.id) AS id, c.series AS name, $COLUMNS, 1 AS show"
 
 private fun from(q: ChannelQuery): Pair<String, MutableList<Any>> {
     val hidden = "(h.`key` IS NOT NULL OR g.grp IS NOT NULL)"
@@ -120,12 +138,28 @@ private fun from(q: ChannelQuery): Pair<String, MutableList<Any>> {
         Filter.RECENT -> {}
     }
     q.kind?.let { sql.append(" AND c.kind = $it") }
+    if (q.show != null) {
+        sql.append(" AND c.series IS NOT NULL AND IFNULL(c.showId, c.series) = ? AND c.url <> ''")
+        args.add(q.show)
+        q.season?.let { sql.append(" AND c.season = $it") }
+    } else if (q.grouped) {
+        sql.append(" AND c.series IS NOT NULL")
+    } else {
+        if (q.view == VodView.FILMS && q.search.isBlank() && (q.filter == Filter.ALL || q.filter == Filter.GROUP)) {
+            sql.append(" AND c.series IS NULL")
+        }
+        // A show's own row (it has no address) appears only where it can be opened: the shows and search results.
+        if (q.playable || q.search.isBlank() || q.kind != Kind.VOD) sql.append(" AND c.url <> ''")
+    }
     if (q.search.isNotBlank()) {
         sql.append(" AND instr(c.search, ?) > 0")
         args.add(fold(q.search.trim()))
     }
+    if (q.grouped) sql.append(" GROUP BY IFNULL(c.showId, c.series)")
     sql.append(
         when {
+            q.grouped -> if (q.byName) " ORDER BY c.series COLLATE NOCASE, MIN(c.id)" else " ORDER BY MIN(c.id)"
+            q.show != null -> " ORDER BY c.season, c.episode, c.id"
             q.filter == Filter.RECENT -> " ORDER BY w.watched DESC LIMIT 100"
             q.byName -> " ORDER BY c.search, c.id"
             q.filter == Filter.FAVOURITES -> " ORDER BY f.position, c.id"
@@ -135,8 +169,10 @@ private fun from(q: ChannelQuery): Pair<String, MutableList<Any>> {
     return sql.toString() to args
 }
 
-fun rowsSql(q: ChannelQuery): SimpleSQLiteQuery = from(q).let { (sql, args) -> SimpleSQLiteQuery(ROW + sql, args.toTypedArray()) }
-fun idsSql(q: ChannelQuery): SimpleSQLiteQuery = from(q).let { (sql, args) -> SimpleSQLiteQuery("SELECT c.id$sql", args.toTypedArray()) }
+fun rowsSql(q: ChannelQuery): SimpleSQLiteQuery =
+    from(q).let { (sql, args) -> SimpleSQLiteQuery((if (q.grouped) SHOW_ROW else ROW) + sql, args.toTypedArray()) }
+fun idsSql(q: ChannelQuery): SimpleSQLiteQuery =
+    from(q).let { (sql, args) -> SimpleSQLiteQuery((if (q.grouped) "SELECT MIN(c.id)" else "SELECT c.id") + sql, args.toTypedArray()) }
 
 /**
  * Fetches playlists and guides and stores them. Error messages never contain an address.
@@ -213,12 +249,40 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
             val live = download("get_live_streams")
             val filmGroups = download("get_vod_categories")
             val films = download("get_vod_streams")
+            val showGroups = download("get_series_categories")
+            val shows = download("get_series")
+            // The episodes of shows in use, fetched again now; the other shows are fetched when opened.
+            val used = dao.usedShows(id).associateWith { showId ->
+                val old = dao.episodes(id, showId)
+                val fresh = try {
+                    download(episodesCall(showId))
+                } catch (_: PlaylistException) {
+                    null
+                }
+                old to fresh
+            }
             val liveNames = liveGroups.inputStream().use(XtreamReader::categories)
             val filmNames = filmGroups.inputStream().use(XtreamReader::categories)
+            val showNames = showGroups.inputStream().use(XtreamReader::categories)
             val count = live.inputStream().use { liveList ->
                 films.inputStream().use { filmList ->
-                    val entries = XtreamReader.live(account, liveNames, liveList) + XtreamReader.films(account, filmNames, filmList)
-                    replaceChannels(id, entries, { account.guide }, progress)
+                    shows.inputStream().use { showList ->
+                        val entries = XtreamReader.live(account, liveNames, liveList) +
+                            XtreamReader.films(account, filmNames, filmList) + XtreamReader.shows(account, showNames, showList)
+                        replaceChannels(id, entries, { account.guide }, progress) {
+                            for ((showId, episodes) in used) {
+                                val show = dao.showRow(id, showId) ?: continue
+                                val (old, fresh) = episodes
+                                val read = try {
+                                    fresh?.inputStream()?.use { XtreamReader.episodes(account, showId, show.name, it) }
+                                } catch (_: PlaylistException) {
+                                    null
+                                }
+                                // shortcut: kept rows hold the old password until the show is read again.
+                                dao.insertChannels(read?.map { episode(show, it) } ?: old.map { it.copy(id = 0) })
+                            }
+                        }
+                    }
                 }
             }
             return ImportResult(count, 0)
@@ -227,8 +291,41 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
         }
     }
 
+    private fun episodesCall(showId: String) = "get_series_info&series_id=$showId"
+
+    /**
+     * Fetches the episodes of an Xtream show the first time it is opened. Not under [lock]: a long refresh must not
+     * keep the user waiting, and the transaction looks again before writing.
+     */
+    suspend fun openShow(playlistId: Long, showId: String) = withContext(Dispatchers.IO) {
+        if (dao.episodes(playlistId, showId).isNotEmpty()) return@withContext
+        val playlist = dao.playlist(playlistId) ?: return@withContext
+        val account = XtreamAccount.parse(Vault.open(playlist.source)) ?: return@withContext
+        val name = dao.showRow(playlistId, showId)?.name ?: return@withContext
+        val episodes = withTemp { temp ->
+            fetch(account.call(episodesCall(showId)), temp, 32L * 1024 * 1024)
+            temp.inputStream().use { XtreamReader.episodes(account, showId, name, it) }
+        }
+        if (episodes.isEmpty()) return@withContext
+        db.withTransaction {
+            val show = dao.showRow(playlistId, showId) ?: return@withTransaction
+            if (dao.episodes(playlistId, showId).isNotEmpty()) return@withTransaction
+            dao.insertChannels(episodes.map { episode(show, it) })
+            applyEdits(playlistId)
+        }
+    }
+
+    /** An episode takes the category, section and picture of its show. */
+    private fun episode(show: Channel, c: ChannelEntry) = Channel(
+        playlistId = show.playlistId, key = c.key!!, name = c.name, search = fold(c.name), grp = show.sourceGrp, url = c.url,
+        tvgId = null, tvgName = null, logo = show.logo, number = c.episode, shift = 0.0, userAgent = null, referrer = null,
+        headers = null, kind = show.detectedKind, series = c.series, season = c.season, episode = c.episode, showId = c.showId,
+    )
+
     /** Swaps in a new channel list atomically. An empty or failing source leaves the old one in place. */
-    private suspend fun replaceChannels(id: Long, entries: Sequence<ChannelEntry>, guide: () -> String?, progress: (Int) -> Unit): Int {
+    private suspend fun replaceChannels(
+        id: Long, entries: Sequence<ChannelEntry>, guide: () -> String?, progress: (Int) -> Unit, extra: suspend () -> Unit = {},
+    ): Int {
         var count = 0
         db.withTransaction {
             dao.deleteChannels(id)
@@ -245,12 +342,14 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
                             tvgName = c.tvgName, logo = c.logo?.takeIf(UrlPolicy::isRemote),
                             number = c.channelNumber?.toIntOrNull() ?: count, shift = c.shift,
                             userAgent = c.userAgent, referrer = c.referrer, headers = c.headers, kind = c.kind,
+                            series = c.series, season = c.season, episode = c.episode, showId = c.showId,
                         )
                     },
                 )
                 progress(count)
             }
             if (count == 0) throw PlaylistException(tr("No playable channels were found."))
+            extra()
             applyEdits(id)
             val playlist = dao.playlist(id) ?: return@withTransaction
             dao.update(playlist.copy(refreshed = now(), epgUrl = guide()?.let(Vault::seal)))

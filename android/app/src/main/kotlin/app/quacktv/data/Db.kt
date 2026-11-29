@@ -221,9 +221,18 @@ data class ChannelRow(
     val hidden: Boolean,
     val epgId: String?,
     val kind: Int,
-)
+    val series: String? = null,
+    val showId: String? = null,
+    val season: Int = 0,
+    /** A tile that opens a show; it cannot be played. */
+    val show: Boolean = false,
+) {
+    /** What tells one show from another: Xtream's id, else the name. */
+    val showKey get() = showId ?: series
+}
 
-data class GroupInfo(val grp: String, val count: Int, val hidden: Boolean, val kind: Int)
+/** [count] counts a show once; [films] and [shows] are its two halves. */
+data class GroupInfo(val grp: String, val count: Int, val hidden: Boolean, val kind: Int, val films: Int, val shows: Int)
 data class MatchRow(val id: Long, val key: String, val tvgId: String?, val tvgName: String?, val name: String)
 data class SearchHit(
     val channelId: Long,
@@ -249,8 +258,25 @@ interface LibraryDao {
     @Query("SELECT * FROM channel WHERE id = :id") suspend fun channel(id: Long): Channel?
     @Query("SELECT id FROM channel WHERE playlistId = :playlistId AND `key` = :key LIMIT 1")
     suspend fun channelId(playlistId: Long, key: String): Long?
-    @Query("SELECT id FROM channel WHERE playlistId = :playlistId AND number = :number AND kind = :kind ORDER BY id LIMIT 1")
+    // Xtream episodes are numbered within their show, and a show's own row cannot be played.
+    @Query("""SELECT id FROM channel WHERE playlistId = :playlistId AND number = :number AND kind = :kind AND url <> '' AND showId IS NULL
+        ORDER BY id LIMIT 1""")
     suspend fun channelByNumber(playlistId: Long, number: Int, kind: Int): Long?
+
+    // Series. :show is the show's key (see ChannelRow.showKey).
+    @Query("""SELECT DISTINCT season FROM channel WHERE playlistId = :playlistId AND kind = 1 AND series IS NOT NULL
+        AND IFNULL(showId, series) = :show AND url <> '' ORDER BY season""")
+    fun seasons(playlistId: Long, show: String): Flow<List<Int>>
+    @Query("SELECT * FROM channel WHERE playlistId = :playlistId AND showId = :showId AND url = '' LIMIT 1")
+    suspend fun showRow(playlistId: Long, showId: String): Channel?
+    @Query("SELECT * FROM channel WHERE playlistId = :playlistId AND showId = :showId AND url <> '' ORDER BY id")
+    suspend fun episodes(playlistId: Long, showId: String): List<Channel>
+    /** Shows with a favourite, history or resume point: their episodes are fetched again on a refresh. */
+    @Query("""SELECT DISTINCT c.showId FROM channel c WHERE c.playlistId = :playlistId AND c.showId IS NOT NULL AND c.url <> '' AND (
+        EXISTS(SELECT 1 FROM favourite f WHERE f.playlistId = c.playlistId AND f.`key` = c.`key`)
+        OR EXISTS(SELECT 1 FROM history h WHERE h.playlistId = c.playlistId AND h.`key` = c.`key`)
+        OR EXISTS(SELECT 1 FROM resume_point r WHERE r.playlistId = c.playlistId AND r.`key` = c.`key`))""")
+    suspend fun usedShows(playlistId: Long): List<String>
 
     /** Which sections have something to show. */
     @Query("""SELECT DISTINCT c.kind FROM channel c WHERE c.playlistId = :playlistId
@@ -265,7 +291,12 @@ interface LibraryDao {
     @RawQuery suspend fun ids(query: SupportSQLiteQuery): List<Long>
 
     @Query("""
-        SELECT c.grp AS grp, COUNT(*) AS count, g.grp IS NOT NULL AS hidden, c.kind AS kind FROM channel c
+        SELECT c.grp AS grp, g.grp IS NOT NULL AS hidden, c.kind AS kind,
+            CASE WHEN c.kind = 1 THEN COUNT(CASE WHEN c.series IS NULL THEN 1 END)
+                + COUNT(DISTINCT CASE WHEN c.series IS NOT NULL THEN IFNULL(c.showId, c.series) END) ELSE COUNT(*) END AS count,
+            CASE WHEN c.kind = 1 THEN COUNT(CASE WHEN c.series IS NULL THEN 1 END) ELSE COUNT(*) END AS films,
+            CASE WHEN c.kind = 1 THEN COUNT(DISTINCT CASE WHEN c.series IS NOT NULL THEN IFNULL(c.showId, c.series) END) ELSE 0 END AS shows
+        FROM channel c
         LEFT JOIN hidden_group g ON g.playlistId = c.playlistId AND g.grp = c.grp
         WHERE c.playlistId = :playlistId AND c.grp <> '' GROUP BY c.kind, c.grp ORDER BY c.kind, MIN(c.id)""")
     // shortcut: hiding is by name, so a category found in two sections is hidden in both.
