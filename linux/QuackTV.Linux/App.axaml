@@ -2,6 +2,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="QuackTV.Linux.App">
     <Application.Resources>
+        <ResourceDictionary>
+        <!-- The Windows app's colours, for the painted timeline. -->
+        <ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary x:Key="Dark">
+                <SolidColorBrush x:Key="GuideBackBrush" Color="#1A1C21" />
+                <SolidColorBrush x:Key="GuideTileBrush" Color="#2A2D35" />
+                <SolidColorBrush x:Key="GuideTextBrush" Color="#F2F3F5" />
+                <SolidColorBrush x:Key="GuideMutedBrush" Color="#A0A5B1" />
+                <SolidColorBrush x:Key="GuideAccentBrush" Color="#FFC83D" />
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="Light">
+                <SolidColorBrush x:Key="GuideBackBrush" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="GuideTileBrush" Color="#E4E6EB" />
+                <SolidColorBrush x:Key="GuideTextBrush" Color="#16181D" />
+                <SolidColorBrush x:Key="GuideMutedBrush" Color="#545A66" />
+                <SolidColorBrush x:Key="GuideAccentBrush" Color="#8A5A00" />
+            </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
         <!-- Our own simple shapes: icon fonts differ from one distribution to the next. -->
         <StreamGeometry x:Key="PlayIcon">M4,2 L18,10 L4,18 Z</StreamGeometry>
         <StreamGeometry x:Key="PauseIcon">M4,2 H8 V18 H4 Z M12,2 H16 V18 H12 Z</StreamGeometry>
@@ -19,11 +37,13 @@
         <StreamGeometry x:Key="SettingsIcon">M8,1 H12 L12.6,4 L14.4,4.9 L17,3.6 L19,7 L16.8,9 V11 L19,13 L17,16.4 L14.4,15.1 L12.6,16 L12,19 H8 L7.4,16 L5.6,15.1 L3,16.4 L1,13 L3.2,11 V9 L1,7 L3,3.6 L5.6,4.9 L7.4,4 Z M10,7 C6,7 6,13 10,13 C14,13 14,7 10,7 Z</StreamGeometry>
         <StreamGeometry x:Key="LockIcon">M5,9 V6 C5,0 15,0 15,6 V9 H16 V18 H4 V9 Z M7,9 H13 V6 C13,3 7,3 7,6 Z</StreamGeometry>
         <StreamGeometry x:Key="StarIcon">M10,1 L12.6,7 L19,7.6 L14.2,12 L15.6,18.4 L10,15 L4.4,18.4 L5.8,12 L1,7.6 L7.4,7 Z</StreamGeometry>
+        <StreamGeometry x:Key="TimelineIcon">M2,4 H9 V7 H2 Z M11,4 H18 V7 H11 Z M2,9 H13 V12 H2 Z M15,9 H18 V12 H15 Z M2,14 H6 V17 H2 Z M8,14 H18 V17 H8 Z</StreamGeometry>
+        </ResourceDictionary>
     </Application.Resources>
     <Application.Styles>
         <FluentTheme />
         <Style Selector="Button.icon">
-            <Setter Property="Padding" Value="5,6" />
+            <Setter Property="Padding" Value="4,6" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Button.icon PathIcon">

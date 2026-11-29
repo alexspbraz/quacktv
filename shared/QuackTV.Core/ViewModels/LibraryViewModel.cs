@@ -184,7 +184,9 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         {
             var result = await _epg.RefreshAsync(id, force);
             Log.Info($"guide {id}: {(result.NotModified ? "not modified" : $"{result.Programmes} programmes, {result.Matched} matched")}");
-            outcome = result.NotModified ? L.T("The guide is up to date.") : L.F("Guide updated: {0:N0} channels have programmes.", result.Matched);
+            outcome = result.NotModified ? L.T("The guide is up to date.")
+                : result.Matched == 1 ? L.T("Guide updated: 1 channel has programmes.")
+                : L.F("Guide updated: {0:N0} channels have programmes.", result.Matched);
         }
         catch (Exception ex) // the UI boundary: the stored guide stays
         {

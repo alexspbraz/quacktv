@@ -124,6 +124,40 @@ public sealed partial class MainWindow : Window
     private void OnSection(object? sender, RoutedEventArgs e) =>
         _library.Section = sender == LiveTab ? Section.Live : sender == VodTab ? Section.Vod : sender == RadioTab ? Section.Radio : Section.All;
 
+    private TimelineWindow? _timeline;
+    private IReadOnlyList<ChannelRow>? _timelineChannels;
+
+    private void OnTimeline(object? sender, RoutedEventArgs e) => ShowTimeline();
+
+    private void ShowTimeline()
+    {
+        if (_timeline is not null && _timelineChannels == _library.Channels)
+        {
+            _timeline.Activate();
+            return;
+        }
+        _timeline?.Close(); // the list has changed since it was opened
+        if (_library.CreateTimeline() is not { } timeline) return;
+
+        // The guide shows one playlist's data as it was. Switching, reloading or a new guide makes it wrong
+        // (history would be written to the wrong playlist), so it closes.
+        var opened = _library.SelectedPlaylist!;
+        var window = new TimelineWindow(timeline, _library.SelectedChannel);
+        void CloseWhenOutdated(object? sender, PropertyChangedEventArgs e)
+        {
+            var now = _library.SelectedPlaylist;
+            if (now?.Id != opened.Id || now.Refreshed != opened.Refreshed || now.EpgUpdated != opened.EpgUpdated) window.Close();
+        }
+        _library.PropertyChanged += CloseWhenOutdated;
+        window.Closed += (_, _) =>
+        {
+            _library.PropertyChanged -= CloseWhenOutdated;
+            if (_timeline == window) _timeline = null;
+        };
+        (_timeline, _timelineChannels) = (window, _library.Channels);
+        window.Show(this);
+    }
+
     private void OnSettings(object? sender, RoutedEventArgs e) => _ = ShowSettings();
 
     private async Task ShowSettings()
@@ -315,6 +349,7 @@ public sealed partial class MainWindow : Window
         else if (e.Key == Key.F11 || e.Key == Key.Escape && _fullscreen) ToggleFullscreen();
         else if (e.Key == Key.F && control && !_fullscreen) { SearchBox.Focus(); SearchBox.SelectAll(); }
         else if (e.Key == Key.OemComma && control && !_fullscreen) _ = ShowSettings();
+        else if (e.Key == Key.G && control && !_fullscreen) ShowTimeline();
         else if (typing) return;
         else if (e.Key is Key.Left or Key.Right && _player.CanSeek && plain && focused is not (Slider or ComboBox or RadioButton))
             _player.Skip(e.Key == Key.Right ? 10 : -10);

@@ -263,6 +263,7 @@
     "Something went wrong: {0}": "Algo correu mal: {0}",
     "QuackTV could not start: {0}": "O QuackTV não conseguiu arrancar: {0}",
     "Same as the system": "Igual ao sistema",
-    "System default": "Predefinição do sistema"
+    "System default": "Predefinição do sistema",
+    "Guide updated: 1 channel has programmes.": "Guia atualizado: 1 canal tem programação."
   }
 }
