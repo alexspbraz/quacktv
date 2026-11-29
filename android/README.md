@@ -5,6 +5,10 @@ contains no channels, has no accounts and sends no telemetry.
 
 The [Windows app](../windows/README.md) is in the same repository.
 
+## Download
+
+Get the APK from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). The `universal` one works on any device; the others are smaller and each fits one processor type.
+
 ## Features
 
 - M3U / extended M3U playlists from a web address or a file, several at once, refreshed automatically

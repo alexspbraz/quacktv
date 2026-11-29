@@ -28,7 +28,7 @@ echo "QuackTV is installed. Start it from your applications menu, or run: $bin/q
 # The video engine is the one thing the package does not carry.
 if ! { ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null; } | grep -q 'libmpv\.so\.2'; then
     echo
-    echo "One more thing: install libmpv, or no video will play."
+    echo "Install libmpv, or no video will play:"
     echo "  Ubuntu, Debian:  sudo apt install libmpv2"
     echo "  Fedora:          sudo dnf install mpv-libs"
     echo "  Arch:            sudo pacman -S mpv"

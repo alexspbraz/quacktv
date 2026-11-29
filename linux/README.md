@@ -6,7 +6,7 @@ It does what the Windows app does: playlists, categories, favourites, the TV gui
 
 ## Install
 
-There is no release yet. The package is built as `QuackTV-<version>-linux-x64.tar.gz` for 64-bit PCs. .NET is inside it; the video engine, libmpv, comes from your distribution. .NET also uses the ICU and OpenSSL libraries, which desktop distributions already have.
+Download `QuackTV-<version>-linux-x64.tar.gz` (64-bit PCs) from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). .NET is inside it; the video engine, libmpv, comes from your distribution. .NET also uses the ICU and OpenSSL libraries, which desktop distributions already have.
 
 1. Install libmpv:
 
