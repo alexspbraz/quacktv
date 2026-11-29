@@ -18,6 +18,7 @@
                     <Button Classes="icon" Click="OnRemove" ToolTip.Tip="{l:T 'Remove playlist'}" AutomationProperties.Name="{l:T 'Remove playlist'}"><PathIcon Data="{StaticResource RemoveIcon}" /></Button>
                     <Button Classes="icon" Click="OnUpdateGuide" ToolTip.Tip="{l:T 'Update programme guide'}" AutomationProperties.Name="{l:T 'Update guide'}"><PathIcon Data="{StaticResource GuideIcon}" /></Button>
                     <Button Classes="icon" Click="OnTimeline" ToolTip.Tip="{l:T 'TV guide (Ctrl+G)'}" AutomationProperties.Name="{l:T 'TV guide'}"><PathIcon Data="{StaticResource TimelineIcon}" /></Button>
+                    <Button Classes="icon" Click="OnReminders" ToolTip.Tip="{l:T 'Reminders'}" AutomationProperties.Name="{l:T 'Reminders'}"><PathIcon Data="{StaticResource BellIcon}" /></Button>
                     <Button Classes="icon" Click="OnSettings" ToolTip.Tip="{l:T 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:T 'Settings'}"><PathIcon Data="{StaticResource SettingsIcon}" /></Button>
                 </WrapPanel>
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">

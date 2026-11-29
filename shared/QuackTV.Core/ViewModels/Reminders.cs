@@ -1,8 +1,18 @@
 using System.Globalization;
+using QuackTV.Core.Localization;
 using QuackTV.Core.Logging;
 using QuackTV.Core.Storage;
 
 namespace QuackTV.Core.ViewModels;
+
+/// <summary>One reminder as a line of the list, with the name its Cancel button has for screen readers.</summary>
+public sealed record ReminderLine(Reminder Reminder, string Text, string CancelName)
+{
+    public static IReadOnlyList<ReminderLine> All(Reminders reminders) => reminders.Pending.Select(r => new ReminderLine(r,
+        // Two calls: in one pattern "t" would mean the AM/PM letter, not the short time.
+        string.Create(CultureInfo.CurrentCulture, $"{r.Start.ToLocalTime():ddd} {r.Start.ToLocalTime():t}  {r.Title}  ({r.Channel})"),
+        L.F("Cancel reminder for {0}", r.Title))).ToList();
+}
 
 /// <summary>
 /// "Remind me" for programmes. They fire only while the app runs, one minute before the start; one whose time has gone
@@ -49,9 +59,6 @@ public sealed class Reminders
 
     public bool IsSet(long playlistId, string key, DateTimeOffset start) =>
         Pending.Any(r => r.PlaylistId == playlistId && r.Key == key && r.Start == start);
-
-    public static string Describe(Reminder r) =>
-        $"{r.Start.ToLocalTime().ToString("ddd t", CultureInfo.CurrentCulture)}  {r.Title}  ({r.Channel})";
 
     public Task ToggleAsync(long playlistId, string key, DateTimeOffset start, string title)
     {

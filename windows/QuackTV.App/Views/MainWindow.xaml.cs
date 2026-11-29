@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
         LibraryView.DataContext = GuideView.DataContext = model;
         model.Announce = _player.Announce;
+        model.Reminders.Due += ShowReminder;
         (model.PosterGrid, model.PosterImages) = (settings.PosterGrid, settings.ShowLogos);
         model.PropertyChanged += (_, e) =>
         {
@@ -71,6 +72,18 @@ public partial class MainWindow : Window
             else if (_settings.PlayLastOnStart) model.PlayLastWatched();
             if (_settings.StartFullscreen) ToggleFullscreen();
         };
+    }
+
+    // Owned by this window, so it stays above the fullscreen controls and the mini player.
+    private void ShowReminder(Reminder reminder)
+    {
+        var active = IsActive || _overlay?.IsActive == true;
+        var dialog = new ReminderDialog(L.F("{0} starts now on {1}", reminder.Title, reminder.Channel), () => _ = _library.WatchAsync(reminder))
+        {
+            Owner = this, ShowActivated = active,
+        };
+        dialog.Show();
+        if (!active) ReminderDialog.Flash(this);
     }
 
     public void ShowSettings()

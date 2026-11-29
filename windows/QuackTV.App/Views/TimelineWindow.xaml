@@ -23,7 +23,11 @@
         </DockPanel>
 
         <DockPanel DockPanel.Dock="Bottom" Height="104" Margin="0,8,0,0">
-            <Button DockPanel.Dock="Right" Content="{l:T 'Play channel'}" Click="OnPlay" VerticalAlignment="Top" Margin="12,0,0,0" />
+            <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0">
+                <Button Content="{l:T 'Play channel'}" Click="OnPlay" HorizontalAlignment="Stretch" />
+                <Button Content="{Binding RemindLabel, Mode=OneWay}" Click="OnRemind" HorizontalAlignment="Stretch" Margin="0,6,0,0"
+                        Visibility="{Binding CanRemind, Converter={StaticResource Visible}}" ToolTip="{l:T 'Reminders only appear while QuackTV is running.'}" />
+            </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">

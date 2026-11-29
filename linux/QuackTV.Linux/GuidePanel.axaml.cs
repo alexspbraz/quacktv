@@ -17,4 +17,9 @@ public sealed partial class GuidePanel : UserControl
     public static readonly IValueConverter None = new FuncValueConverter<IReadOnlyCollection<Airing>?, bool>(list => list is not { Count: > 0 });
 
     public GuidePanel() => InitializeComponent();
+
+    private async void OnRemind(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is QuackTV.Core.ViewModels.LibraryViewModel model) await model.ToggleReminderAsync();
+    }
 }

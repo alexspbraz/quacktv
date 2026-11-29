@@ -51,6 +51,8 @@ public class ViewLoadTests
                     new SettingsWindow(new QuackTV.Core.Settings.AppSettings(), Paths(),
                         new QuackTV.Core.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { }), null),
                     new TimelineWindow(Timeline(), null),
+                    new ReminderDialog("A starts now on B", () => { }),
+                    new RemindersWindow(Model().Reminders),
                 };
                 foreach (var element in windows.Select(w => (FrameworkElement)w.Content)
                              .Concat([new LibraryPanel(), new GuidePanel(), new ControlBar()]))

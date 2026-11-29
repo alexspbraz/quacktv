@@ -100,6 +100,21 @@ public sealed class ReminderTests : IDisposable
         Assert.Empty(reminders.Pending);
     }
 
+    [Fact]
+    public async Task The_list_shows_the_day_and_the_time()
+    {
+        var (reminders, _) = New();
+        var start = _now.AddHours(1);
+        await reminders.ToggleAsync(_id, _key, start, "Film night");
+
+        var line = ReminderLine.All(reminders).Single();
+
+        Assert.Contains(start.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture), line.Text);
+        Assert.Contains("Film night", line.Text);
+        Assert.Contains("One", line.Text);
+        Assert.Equal("Cancel reminder for Film night", line.CancelName);
+    }
+
     private LibraryViewModel Model(List<ChannelEntry> played)
     {
         var http = PlaylistService.CreateHttpClient();

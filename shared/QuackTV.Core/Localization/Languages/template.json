@@ -317,6 +317,14 @@
     "Posters": "",
     "Remind me": "",
     "Remove reminder": "",
-    "{0} is no longer in the playlist.": ""
+    "{0} is no longer in the playlist.": "",
+    "Reminder": "",
+    "Reminders": "",
+    "Watch": "",
+    "Dismiss": "",
+    "No reminders.": "",
+    "Reminders only appear while QuackTV is running.": "",
+    "{0} starts now on {1}": "",
+    "Cancel reminder for {0}": ""
   }
 }

@@ -25,6 +25,7 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 | Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites in your own order, recently watched, continue watching, sort by name |
 | TV guide | XMLTV (plain, `.gz` or `.xz`), up to five guides per playlist, what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
 | Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films |
+| Reminders | for a programme that has not started: a message one minute before, while QuackTV is running |
 | Window | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
 | Backup | save your setup to a file and restore it here, on Linux or on Android |
 | Languages | English and Portuguese (Portugal) |
@@ -77,6 +78,8 @@ Right-click a channel to favourite it, hide it, move it or fix its guide match. 
 The tabs above the categories separate **Live TV**, **VOD**, **Radio** and **All**. VOD and Radio appear only if the playlist has some. In **Edit categories** you can untick what you don't want to see, rename categories (two with the same name merge) and move them between tabs. Your changes stay after a playlist refresh. QuackTV guesses the type from the playlist, so move anything it gets wrong.
 
 **VOD** shows posters; **Grid** and **List** switch the view, and with logos turned off the posters are titles only. A playlist with series also has **Films** and **Series**. In Series, open a show, then a season, then an episode; the arrow button (or Backspace) goes back. In an M3U playlist, entries named like `Show S01E02` are grouped into that show. An Xtream show's episodes are downloaded when you first open it, and downloaded again at each refresh if you have a favourite, a watched episode or a film position in it. Search finds episodes already downloaded.
+
+To be told when a programme starts, choose it in the guide below the video, or in the TV guide, and press **Remind me**. One minute before, QuackTV asks whether to watch it and flashes its taskbar button. Reminders only appear while QuackTV is running; the bell button lists them and cancels them. They are not part of a backup, and changing the guide time correction does not move reminders already set.
 
 <details>
 <summary>Keyboard and mouse</summary>

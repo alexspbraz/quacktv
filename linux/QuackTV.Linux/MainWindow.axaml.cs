@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window
             if (e.PropertyName == nameof(LibraryViewModel.PosterRows) && model.SelectedChannel is { } kept)
                 Dispatcher.UIThread.Post(() => ScrollToPoster(kept), DispatcherPriority.Background);
         };
+        model.Reminders.Due += ShowReminder;
         (model.PosterGrid, model.PosterImages) = (settings.PosterGrid, settings.ShowLogos);
         ShowSection();
         ShowVodChoices();
@@ -300,6 +301,20 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnSettings(object? sender, RoutedEventArgs e) => _ = ShowSettings();
+
+    private async void OnReminders(object? sender, RoutedEventArgs e) => await new RemindersWindow(_library.Reminders).ShowDialog(this);
+
+    // Owned by this window and on top, so it is seen over fullscreen video and the mini player.
+    private void ShowReminder(Reminder reminder)
+    {
+        var active = IsActive;
+        var dialog = new ReminderDialog(L.F("{0} starts now on {1}", reminder.Title, reminder.Channel), () => _ = _library.WatchAsync(reminder))
+        {
+            ShowActivated = active,
+        };
+        dialog.Show(this);
+        if (!active) ReminderDialog.DemandAttention(this);
+    }
 
     private async Task ShowSettings()
     {

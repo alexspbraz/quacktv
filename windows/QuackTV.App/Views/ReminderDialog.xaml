@@ -1,0 +1,16 @@
+<!-- A programme is about to start. Not modal: the video goes on and nothing is switched unless asked. -->
+<Window x:Class="QuackTV.App.Views.ReminderDialog"
+        xmlns:l="clr-namespace:QuackTV.App.Localization"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{l:T 'Reminder'}" Width="420" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Topmost="True" WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBrush}">
+    <StackPanel Margin="16" TextElement.Foreground="{DynamicResource TextBrush}">
+        <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.LiveSetting="Assertive" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="WatchButton" Content="{l:T 'Watch'}" Click="OnWatch" MinWidth="90" />
+            <!-- Focused first: a key pressed for something else must not change channel. -->
+            <Button x:Name="DismissButton" Content="{l:T 'Dismiss'}" Click="OnDismiss" IsCancel="True" MinWidth="90" Margin="8,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Window>

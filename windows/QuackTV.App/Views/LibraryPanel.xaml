@@ -24,6 +24,7 @@
                 <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemove" ToolTip="{l:T 'Remove playlist'}" AutomationProperties.Name="{l:T 'Remove playlist'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE787;" Click="OnUpdateGuide" ToolTip="{l:T 'Update programme guide'}" AutomationProperties.Name="{l:T 'Update guide'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="{l:T 'TV guide (Ctrl+G)'}" AutomationProperties.Name="{l:T 'TV guide'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xEA8F;" Click="OnReminders" ToolTip="{l:T 'Reminders'}" AutomationProperties.Name="{l:T 'Reminders'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE115;" Click="OnSettings" ToolTip="{l:T 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:T 'Settings'}" />
             </WrapPanel>
             <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,6">

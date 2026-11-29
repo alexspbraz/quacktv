@@ -330,6 +330,9 @@ public partial class LibraryPanel : UserControl
 
     private void OnTimeline(object sender, RoutedEventArgs e) => ShowTimeline();
 
+    private void OnReminders(object sender, RoutedEventArgs e) =>
+        new RemindersWindow(Model.Reminders) { Owner = Window.GetWindow(this) }.ShowDialog();
+
     private void OnSettings(object sender, RoutedEventArgs e) => ((MainWindow)Window.GetWindow(this)!).ShowSettings();
 
     private static MenuItem Item(string header, Action action)

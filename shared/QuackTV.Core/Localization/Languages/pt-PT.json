@@ -317,6 +317,14 @@
     "Posters": "Cartazes",
     "Remind me": "Avisar-me",
     "Remove reminder": "Remover o aviso",
-    "{0} is no longer in the playlist.": "{0} já não está na lista."
+    "{0} is no longer in the playlist.": "{0} já não está na lista.",
+    "Reminder": "Aviso",
+    "Reminders": "Avisos",
+    "Watch": "Ver",
+    "Dismiss": "Ignorar",
+    "No reminders.": "Não há avisos.",
+    "Reminders only appear while QuackTV is running.": "Os avisos só aparecem com o QuackTV aberto.",
+    "{0} starts now on {1}": "{0} começa agora em {1}",
+    "Cancel reminder for {0}": "Cancelar o aviso de {0}"
   }
 }
