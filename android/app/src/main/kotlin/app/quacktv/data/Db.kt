@@ -143,6 +143,13 @@ data class GuideSource(val playlistId: Long, val sourceKey: String, val etag: St
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
 data class Reminder(val playlistId: Long, val key: String, val start: Long, val title: String)
 
+/** A reminder with what its channel is called and numbered now; both change on a refresh. */
+data class PendingReminder(val playlistId: Long, val key: String, val start: Long, val title: String, val channel: String?)
+
+private const val REMINDERS = """SELECT r.playlistId, r.`key`, r.start, r.title,
+    (SELECT c.name FROM channel c WHERE c.playlistId = r.playlistId AND c.`key` = r.`key` LIMIT 1) AS channel
+    FROM reminder r ORDER BY r.start, r.title"""
+
 /** A renamed or moved category, by the name the playlist gives it. */
 @Entity(tableName = "group_edit", primaryKeys = ["playlistId", "sourceGrp"],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
@@ -360,6 +367,15 @@ interface LibraryDao {
     @Query("DELETE FROM channel_edit WHERE playlistId = :playlistId AND `key` = :key") suspend fun deleteChannelEdit(playlistId: Long, key: String)
     @Query("DELETE FROM group_edit WHERE playlistId = :playlistId") suspend fun deleteGroupEdits(playlistId: Long)
     @Query("DELETE FROM channel_edit WHERE playlistId = :playlistId") suspend fun deleteChannelEdits(playlistId: Long)
+
+    // Reminders
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: Reminder)
+    @Query(REMINDERS) fun reminders(): Flow<List<PendingReminder>>
+    @Query(REMINDERS) suspend fun reminderList(): List<PendingReminder>
+    /** @return 0 when it was already gone. */
+    @Query("DELETE FROM reminder WHERE playlistId = :playlistId AND `key` = :key AND start = :start")
+    suspend fun deleteReminder(playlistId: Long, key: String, start: Long): Int
+    @Query("DELETE FROM reminder WHERE start < :before") suspend fun deletePastReminders(before: Long)
 
     // Guide
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertGuideChannels(items: List<GuideChannel>)

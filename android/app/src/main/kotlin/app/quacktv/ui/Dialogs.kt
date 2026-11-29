@@ -2,7 +2,13 @@ package app.quacktv.ui
 
 import app.quacktv.tr
 import app.quacktv.Language
+import android.Manifest
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
+import android.content.res.Configuration
+import androidx.core.app.NotificationManagerCompat
+import app.quacktv.core.ReminderRules
+import app.quacktv.reminderText
 import android.media.MediaCodecList
 import android.os.Build
 import androidx.activity.compose.ManagedActivityResultLauncher
@@ -237,8 +243,14 @@ private fun MappingDialog(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Un
 }
 
 @Composable
-fun ProgrammeDialog(airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
+fun ProgrammeDialog(vm: AppViewModel, row: ChannelRow?, airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
+    val set = row != null && reminders.any { it.playlistId == row.playlistId && it.key == row.key && it.start == airing.start }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Televisions show no notifications, so there is nothing to ask for.
+    val television = context.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Sheet(
         airing.title, onDismiss,
@@ -250,6 +262,63 @@ fun ProgrammeDialog(airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
                 Text(it.joinToString(" · "), color = MaterialTheme.colorScheme.primary)
             }
             airing.description?.let { Text(it, Modifier.padding(top = 8.dp)) }
+            if (row != null && (set || airing.start - ReminderRules.LEAD > System.currentTimeMillis() / 1000)) {
+                Line(if (set) tr("Remove reminder") else tr("Remind me"), Modifier.padding(top = 8.dp)) {
+                    if (!set && !television && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    vm.toggleReminder(row, airing)
+                }
+                if (set && (television || !NotificationManagerCompat.from(context).areNotificationsEnabled())) {
+                    Text(tr("This reminder shows only while QuackTV is open."), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+/** The announcement over whatever is on screen. [watch] opens the channel the way this interface does. */
+@Composable
+fun ReminderBanner(vm: AppViewModel, watch: (Long) -> Unit) {
+    val banners by vm.reminderBanners.collectAsStateWithLifecycle()
+    val request by vm.watchRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(request) {
+        request?.let {
+            vm.watchRequest.value = null
+            watch(it)
+        }
+    }
+    val r = banners.firstOrNull() ?: return
+    // Left over from before the app was put away.
+    if (ReminderRules.isPast(r.start, System.currentTimeMillis() / 1000)) {
+        LaunchedEffect(r) { vm.dismissReminder(r) }
+        return
+    }
+    val first = remember(r) { FocusRequester() }
+    LaunchedEffect(r) { runCatching { first.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = { vm.dismissReminder(r) },
+        text = { Text(reminderText(r), style = MaterialTheme.typography.titleMedium) },
+        confirmButton = {
+            TextButton({ vm.dismissReminder(r); vm.watchChannel(r.playlistId, r.key) }, Modifier.focusRequester(first).focusRing(20.dp)) { Text(tr("Watch")) }
+        },
+        dismissButton = { TextButton({ vm.dismissReminder(r) }, Modifier.focusRing(20.dp)) { Text(tr("Dismiss")) } },
+    )
+}
+
+/** What is waiting to be announced; choosing one cancels it. */
+@Composable
+private fun RemindersDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
+    Sheet(tr("Reminders"), onDismiss) {
+        if (reminders.isEmpty()) {
+            Text(tr("No reminders. Choose a programme in the guide to set one."))
+        } else {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(reminders) { r ->
+                    Line("${r.title}\n${dayText(r.start)} ${timeText(r.start)} · ${r.channel.orEmpty()}", value = tr("Remove")) {
+                        vm.removeReminder(r)
+                    }
+                }
+            }
         }
     }
 }
@@ -481,6 +550,7 @@ class SettingItem(val title: String, val value: String? = null, val onClick: () 
 @Composable
 fun settingItems(vm: AppViewModel): List<SettingItem> {
     val s by vm.settings.collectAsStateWithLifecycle()
+    val pending by vm.reminders.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     var includeAddresses by remember { mutableStateOf(false) }
@@ -506,6 +576,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
             }
         }
         "categories" -> CategoriesDialog(vm) { dialog = null }
+        "reminders" -> RemindersDialog(vm) { dialog = null }
         "address" -> AddressDialog(vm) { dialog = null }
         "diagnostics" -> DiagnosticsDialog { dialog = null }
         "about" -> AboutDialog { dialog = null }
@@ -527,6 +598,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
     return listOf(
         SettingItem(tr("Play an address")) { vm.status.value = null; dialog = "address" },
         SettingItem(tr("Edit categories")) { dialog = "categories" },
+        SettingItem(tr("Reminders"), pending.size.takeIf { it > 0 }?.toString()) { dialog = "reminders" },
         SettingItem(tr("Language"), Language.name(s.language) ?: tr("System default")) { dialog = "language" },
         SettingItem(tr("Network buffer"), "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
         SettingItem(tr("Audio decoder"), if (s.preferFfmpeg) tr("FFmpeg first") else tr("Device first")) { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },

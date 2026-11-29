@@ -93,6 +93,8 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
         tab.kind?.let(vm::section)
     }
 
+    // Before the full-screen return, so it also shows over the picture.
+    ReminderBanner(vm) { watch(it) }
     if (fullscreen) {
         BackHandler { fullscreen = false }
         FullscreenPlayer(vm) { fullscreen = false }
@@ -295,12 +297,12 @@ private fun rememberNowNext(vm: AppViewModel): Pair<ChannelRow?, List<Airing>> {
 @Composable
 private fun NowPlaying(vm: AppViewModel, compact: Boolean = false) {
     val state by vm.player.collectAsStateWithLifecycle()
-    val (_, airings) = rememberNowNext(vm)
+    val (row, airings) = rememberNowNext(vm)
     val channel = state.channel ?: return
     var playback by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<Airing?>(null) }
     if (playback) PlaybackDialog(vm) { playback = false }
-    details?.let { ProgrammeDialog(it, onPlay = { details = null }) { details = null } }
+    details?.let { ProgrammeDialog(vm, row, it, onPlay = { details = null }) { details = null } }
     SeekBar(vm, Modifier.padding(horizontal = 12.dp), touch = true)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {

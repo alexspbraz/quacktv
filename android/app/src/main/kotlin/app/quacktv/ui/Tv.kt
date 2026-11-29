@@ -126,6 +126,9 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
         addressShown = addressPlayed
     }
 
+    // Before the full-screen return, so it also shows over the picture.
+    ReminderBanner(vm) { watch(it) }
+
     // All three are the full-screen player; they differ in which list lies over it.
     if (player) {
         TvLive(vm, grid = { screen = Screen.VOD }) {

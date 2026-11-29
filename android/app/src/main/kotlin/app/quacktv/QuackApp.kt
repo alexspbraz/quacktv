@@ -78,6 +78,7 @@ class QuackApp : Application(), SingletonImageLoader.Factory {
     val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build() }
     val repository by lazy { Repository(this, database, http) }
     val prefs by lazy { Prefs(this) }
+    val reminders by lazy { Reminders(this, repository.dao, scope) }
     val engine by lazy {
         PlayerEngine(this, http, log::write).also { engine ->
             engine.onProgress = { channel, position, duration ->
@@ -106,6 +107,7 @@ class QuackApp : Application(), SingletonImageLoader.Factory {
                 engine.configure(it)
             }
         }
+        reminders.start()
         // One periodic job; what is actually due depends on each playlist's own intervals.
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh", ExistingPeriodicWorkPolicy.KEEP,

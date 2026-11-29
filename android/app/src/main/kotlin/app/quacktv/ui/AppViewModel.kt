@@ -23,6 +23,8 @@ import app.quacktv.data.ChannelRow
 import app.quacktv.data.Filter
 import app.quacktv.data.GuideChannel
 import app.quacktv.data.GuideResult
+import app.quacktv.data.PendingReminder
+import app.quacktv.notificationId
 import app.quacktv.core.splitGuides
 import app.quacktv.core.XtreamAccount
 import app.quacktv.data.Playlist
@@ -316,6 +318,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             Browse(filter, group, kind = kind, series = series)
         }
     }
+
+    // ---- Reminders ----
+
+    val reminders = dao.reminders().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val reminderBanners get() = app.reminders.banners
+
+    /** A channel asked for from a reminder; the interface on screen shows it its own way. */
+    val watchRequest = MutableStateFlow<Long?>(null)
+
+    fun watchChannel(playlistId: Long, key: String) {
+        // The channel's id changes with every refresh; its key does not.
+        app.scope.launch { dao.channelId(playlistId, key)?.let { watchRequest.value = it } }
+    }
+
+    fun toggleReminder(row: ChannelRow, airing: Airing) = app.scope.launch {
+        if (reminders.value.any { it.playlistId == row.playlistId && it.key == row.key && it.start == airing.start }) {
+            app.reminders.remove(row.playlistId, row.key, airing.start)
+        } else {
+            app.reminders.add(row.playlistId, row.key, airing.start, airing.title)
+        }
+    }
+
+    fun removeReminder(r: PendingReminder) = app.scope.launch { app.reminders.remove(r.playlistId, r.key, r.start) }
+    fun dismissReminder(r: PendingReminder) = app.reminders.dismiss(r.notificationId)
 
     // ---- Guide ----
 

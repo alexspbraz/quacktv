@@ -89,7 +89,7 @@ fun GuideGrid(
     val loaded = remember { mutableStateMapOf<Long, List<Airing>>() }
 
     details?.let { (channel, airing) ->
-        ProgrammeDialog(airing, onPlay = { details = null; onPlay(channel.id) }) { details = null }
+        ProgrammeDialog(vm, channel, airing, onPlay = { details = null; onPlay(channel.id) }) { details = null }
     }
 
     fun current(): ChannelRow? = if (row in 0 until channels.itemCount) channels[row] else null
