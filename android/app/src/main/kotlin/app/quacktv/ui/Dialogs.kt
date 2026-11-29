@@ -51,6 +51,8 @@ import app.quacktv.BuildConfig
 import app.quacktv.data.Airing
 import app.quacktv.data.ChannelRow
 import app.quacktv.data.Filter
+import app.quacktv.core.Kind
+import app.quacktv.data.GroupInfo
 import app.quacktv.data.GuideChannel
 import app.quacktv.data.SearchHit
 
@@ -139,6 +141,11 @@ fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Uni
 @Composable
 fun ChannelMenu(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Unit) {
     var mapping by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
+    if (moving) {
+        NameDialog(vm, tr("Move to category"), row.grp, offerCategories = true, onDismiss) { vm.moveChannel(row, it) }
+        return
+    }
     val query by vm.query.collectAsStateWithLifecycle()
     val next by produceState(emptyList<Airing>(), row) { value = vm.nowNext(row) }
     if (mapping) {
@@ -164,6 +171,11 @@ fun ChannelMenu(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Unit) {
                 }
             }
             Line(tr("Choose guide channel")) { mapping = true }
+            Line(tr("Move to category")) { moving = true }
+            for (kind in listOf(Kind.LIVE, Kind.VOD, Kind.RADIO)) {
+                if (kind != row.kind) Line(tr("Move to %s", sectionName(kind))) { vm.setChannelKind(row, kind); onDismiss() }
+            }
+            Line(tr("Undo changes to this channel")) { vm.resetChannel(row); onDismiss() }
         }
     }
 }
@@ -247,7 +259,7 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     Sheet(tr("Playback"), onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Line(tr("Picture"), Modifier.focusRequester(first), value = aspectName(settings.aspect)) {
-                vm.update { it.copy(aspect = (it.aspect + 1) % 3) }
+                vm.update { it.copy(aspect = (it.aspect + 1) % ASPECTS) }
             }
             Line(if (state.volume == 0f) tr("Unmute") else tr("Mute")) { vm.engine.setVolume(if (state.volume == 0f) 1f else 0f) }
             Line(tr("Volume up"), value = "${(state.volume * 100).toInt()}%") { vm.engine.setVolume(state.volume + 0.1f) }
@@ -282,7 +294,8 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     }
 }
 
-fun aspectName(value: Int) = when (value) { 1 -> tr("Stretch"); 2 -> tr("Zoom"); else -> tr("Fit") }
+const val ASPECTS = 6
+fun aspectName(value: Int) = when (value) { 1 -> tr("Stretch"); 2 -> tr("Zoom"); 3 -> "16:9"; 4 -> "4:3"; 5 -> "21:9"; else -> tr("Fit") }
 
 private fun diagnostics(): List<String> {
     val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
@@ -319,12 +332,54 @@ fun AboutDialog(onDismiss: () -> Unit) = Sheet(tr("About QuackTV"), onDismiss) {
     }
 }
 
-/** Every category of the current playlist; choosing one hides or shows it. */
+/** A name to type, or one of the categories to pick. */
+@Composable
+private fun NameDialog(vm: AppViewModel, title: String, initial: String, offerCategories: Boolean, onDismiss: () -> Unit, onName: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    val groups by vm.allGroups.collectAsStateWithLifecycle()
+    fun choose(name: String) {
+        if (name.isNotBlank()) onName(name.trim())
+        onDismiss()
+    }
+    Sheet(title, onDismiss, confirm = { TextButton({ choose(text) }, Modifier.focusRing(20.dp)) { Text(tr("Save")) } }) {
+        Column {
+            Field(text, tr("Name")) { text = it }
+            if (offerCategories) {
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    items(groups.map { it.grp }.distinct()) { name -> Line(name) { choose(name) } }
+                }
+            }
+        }
+    }
+}
+
+/** Every category of the current playlist; choosing one offers to hide, rename or move it. */
 @Composable
 fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val groups by vm.allGroups.collectAsStateWithLifecycle()
+    var chosen by remember { mutableStateOf<GroupInfo?>(null) }
+    var renaming by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(groups.isNotEmpty()) { runCatching { first.requestFocus() } }
+    LaunchedEffect(groups.isNotEmpty(), chosen, renaming) { runCatching { first.requestFocus() } }
+
+    renaming?.let { group ->
+        NameDialog(vm, tr("Rename category"), group, offerCategories = false, { renaming = null }) { vm.renameGroup(group, it) }
+        return
+    }
+    chosen?.let { g ->
+        Sheet(g.grp, { chosen = null }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Line(if (g.hidden) tr("Unhide category %s", g.grp) else tr("Hide category %s", g.grp), Modifier.focusRequester(first)) {
+                    vm.setGroupHidden(g.grp, !g.hidden); chosen = null
+                }
+                Line(tr("Rename category")) { renaming = g.grp; chosen = null }
+                for (kind in listOf(Kind.LIVE, Kind.VOD, Kind.RADIO)) {
+                    if (kind != g.kind) Line(tr("Move to %s", sectionName(kind))) { vm.setGroupKind(g.grp, kind); chosen = null }
+                }
+            }
+        }
+        return
+    }
     Sheet(tr("Edit categories"), onDismiss) {
         if (groups.isEmpty()) {
             Text(tr("This playlist has no categories."))
@@ -339,8 +394,9 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         "${g.grp} (${g.count})",
                         if (g.kind == groups.first().kind && g.grp == groups.first().grp) Modifier.focusRequester(first) else Modifier,
                         value = if (g.hidden) tr("Not shown") else tr("Shown"),
-                    ) { vm.setGroupHidden(g.grp, !g.hidden) }
+                    ) { chosen = g }
                 }
+                item { Line(tr("Undo all changes")) { vm.resetCategories(); onDismiss() } }
             }
         }
     }
@@ -400,7 +456,10 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
         SettingItem(tr("Audio decoder"), if (s.preferFfmpeg) tr("FFmpeg first") else tr("Device first")) { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
         toggle(tr("Audio passthrough to TV/receiver"), s.passthrough) { v -> s.copy(passthrough = v) },
         toggle(tr("Reconnect automatically"), s.autoReconnect) { v -> s.copy(autoReconnect = v) },
-        SettingItem(tr("Picture"), aspectName(s.aspect)) { vm.update { it.copy(aspect = (it.aspect + 1) % 3) } },
+        SettingItem(tr("Picture"), aspectName(s.aspect)) { vm.update { it.copy(aspect = (it.aspect + 1) % ASPECTS) } },
+        SettingItem(tr("Audio language"), s.audioLanguage.ifEmpty { tr("Stream default") }) {
+            vm.update { it.copy(audioLanguage = cycle(languages, it.audioLanguage)) }
+        },
         SettingItem(tr("Subtitle language"), s.subtitleLanguage.ifEmpty { tr("Stream default") }) {
             vm.update { it.copy(subtitleLanguage = cycle(languages, it.subtitleLanguage)) }
         },

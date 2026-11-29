@@ -15,6 +15,7 @@ import app.quacktv.core.Redactor
 import app.quacktv.core.resumeAt
 import app.quacktv.data.AppDb
 import app.quacktv.data.MIGRATION_1_2
+import app.quacktv.data.MIGRATION_2_3
 import app.quacktv.data.Prefs
 import app.quacktv.data.Repository
 import app.quacktv.data.ResumePoint
@@ -63,7 +64,7 @@ class QuackApp : Application() {
     val http by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     }
-    val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").addMigrations(MIGRATION_1_2).build() }
+    val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build() }
     val repository by lazy { Repository(this, database, http) }
     val prefs by lazy { Prefs(this) }
     val engine by lazy {

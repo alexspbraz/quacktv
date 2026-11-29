@@ -89,7 +89,7 @@ data class ChannelQuery(
 )
 
 private const val ROW = """SELECT c.id, c.playlistId, c.`key`, c.name, c.grp, c.logo, c.number, c.shift,
-    f.`key` IS NOT NULL AS favourite, (h.`key` IS NOT NULL OR g.grp IS NOT NULL) AS hidden, m.xmltvId AS epgId"""
+    f.`key` IS NOT NULL AS favourite, (h.`key` IS NOT NULL OR g.grp IS NOT NULL) AS hidden, m.xmltvId AS epgId, c.kind AS kind"""
 
 private fun from(q: ChannelQuery): Pair<String, MutableList<Any>> {
     val hidden = "(h.`key` IS NOT NULL OR g.grp IS NOT NULL)"
@@ -205,6 +205,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
                 progress(count)
             }
             if (count == 0) throw PlaylistException(tr("No playable channels were found."))
+            applyEdits(id)
             val playlist = dao.playlist(id) ?: return@withTransaction
             dao.update(playlist.copy(refreshed = now(), epgUrl = parser.epgUrl?.let(Vault::seal)))
         }
@@ -312,6 +313,64 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
     suspend fun setFavourite(row: ChannelRow, on: Boolean) =
         if (on) dao.insert(Favourite(row.playlistId, row.key, System.currentTimeMillis()))
         else dao.removeFavourite(row.playlistId, row.key)
+
+    // ---- Categories: the same rules as the desktop app ----
+
+    private suspend fun applyEdits(playlistId: Long) {
+        dao.clearApplied(playlistId)
+        dao.applyGroupEdits(playlistId)
+        dao.applyChannelEdits(playlistId)
+    }
+
+    private suspend fun edit(playlistId: Long, change: suspend () -> Unit) = db.withTransaction {
+        change()
+        applyEdits(playlistId)
+    }
+
+    /** Renames a category; using another category's name merges the two. */
+    suspend fun renameGroup(playlistId: Long, group: String, newName: String) {
+        val name = newName.trim()
+        if (name.isEmpty() || name == group) return
+        edit(playlistId) {
+            val targetExists = dao.channelsIn(playlistId, name) > 0
+            val edits = dao.groupEdits(playlistId).associateBy { it.sourceGrp }
+            for (source in dao.sourcesOf(playlistId, group)) dao.insert(GroupEdit(playlistId, source, name, edits[source]?.kind))
+            dao.renameInChannelEdits(playlistId, group, name)
+            // Hidden follows the name; merging into a visible category leaves that one as it was.
+            if (!targetExists) dao.renameHiddenGroup(playlistId, group, name)
+            dao.unhideGroup(playlistId, group)
+        }
+    }
+
+    /** Moves a whole category to another section, replacing exceptions made for single channels in it. */
+    suspend fun setGroupKind(playlistId: Long, group: String, kind: Int) = edit(playlistId) {
+        dao.clearChannelKinds(playlistId, group)
+        val edits = dao.groupEdits(playlistId).associateBy { it.sourceGrp }
+        for (source in dao.sourcesOf(playlistId, group)) dao.insert(GroupEdit(playlistId, source, edits[source]?.name, kind))
+        dao.moveInChannelEdits(playlistId, group, kind)
+    }
+
+    suspend fun moveChannel(playlistId: Long, key: String, group: String) = edit(playlistId) {
+        dao.insert(ChannelEdit(playlistId, key, group.trim(), dao.channelEdit(playlistId, key)?.kind))
+    }
+
+    suspend fun setChannelKind(playlistId: Long, key: String, kind: Int) = edit(playlistId) {
+        dao.insert(ChannelEdit(playlistId, key, dao.channelEdit(playlistId, key)?.grp, kind))
+    }
+
+    suspend fun resetChannel(playlistId: Long, key: String) = edit(playlistId) { dao.deleteChannelEdit(playlistId, key) }
+
+    /** Back to the playlist's own categories. What is hidden or favourite is not touched. */
+    suspend fun resetCategories(playlistId: Long) = edit(playlistId) {
+        dao.deleteGroupEdits(playlistId)
+        dao.deleteChannelEdits(playlistId)
+    }
+
+    /** A backup's edits arrive before the channels; they take effect at the next import. */
+    suspend fun restoreEdits(playlistId: Long, groups: List<GroupEdit>, channels: List<ChannelEdit>) = edit(playlistId) {
+        groups.forEach { dao.insert(it) }
+        channels.forEach { dao.insert(it) }
+    }
 
     /** Moves a favourite one place up (-1) or down (+1). */
     suspend fun moveFavourite(playlistId: Long, key: String, by: Int) = db.withTransaction {

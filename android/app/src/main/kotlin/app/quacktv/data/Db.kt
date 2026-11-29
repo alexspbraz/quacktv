@@ -64,6 +64,9 @@ data class Channel(
     val referrer: String?,
     val headers: String?,
     @ColumnInfo(defaultValue = "0") val kind: Int = Kind.LIVE,
+    /** What the playlist itself says; [grp] and [kind] are what is shown, after the user's edits. */
+    @ColumnInfo(defaultValue = "''") val sourceGrp: String = grp,
+    @ColumnInfo(defaultValue = "0") val detectedKind: Int = kind,
 )
 
 /** Version 2 separates films and radio. Existing rows are sorted by address and category until the next refresh. */
@@ -84,6 +87,33 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         )
     }
 }
+
+/** Version 3 lets the user rename and move categories and channels. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE channel ADD COLUMN sourceGrp TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE channel ADD COLUMN detectedKind INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE channel SET sourceGrp = grp, detectedKind = kind")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS group_edit (playlistId INTEGER NOT NULL, sourceGrp TEXT NOT NULL, name TEXT, kind INTEGER, " +
+                "PRIMARY KEY(playlistId, sourceGrp), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS channel_edit (playlistId INTEGER NOT NULL, `key` TEXT NOT NULL, grp TEXT, kind INTEGER, " +
+                "PRIMARY KEY(playlistId, `key`), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+    }
+}
+
+/** A renamed or moved category, by the name the playlist gives it. */
+@Entity(tableName = "group_edit", primaryKeys = ["playlistId", "sourceGrp"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
+data class GroupEdit(val playlistId: Long, val sourceGrp: String, val name: String?, val kind: Int?)
+
+/** A channel moved on its own; it wins over its category's edit. */
+@Entity(tableName = "channel_edit", primaryKeys = ["playlistId", "key"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
+data class ChannelEdit(val playlistId: Long, val key: String, val grp: String?, val kind: Int?)
 
 @Entity(tableName = "favourite", primaryKeys = ["playlistId", "key"],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
@@ -148,6 +178,7 @@ data class ChannelRow(
     val favourite: Boolean,
     val hidden: Boolean,
     val epgId: String?,
+    val kind: Int,
 )
 
 data class GroupInfo(val grp: String, val count: Int, val hidden: Boolean, val kind: Int)
@@ -220,6 +251,43 @@ interface LibraryDao {
     @Query("DELETE FROM resume_point WHERE playlistId = :playlistId AND `key` = :key") suspend fun clearResume(playlistId: Long, key: String)
     @Query("DELETE FROM resume_point") suspend fun clearAllResume()
 
+    // Category edits. Correlated subqueries rather than UPDATE ... FROM, which older Android versions lack.
+    @Query("UPDATE channel SET grp = sourceGrp, kind = detectedKind WHERE playlistId = :playlistId AND (grp <> sourceGrp OR kind <> detectedKind)")
+    suspend fun clearApplied(playlistId: Long)
+
+    @Query("""UPDATE channel SET
+        grp = IFNULL((SELECT name FROM group_edit e WHERE e.playlistId = channel.playlistId AND e.sourceGrp = channel.sourceGrp), grp),
+        kind = IFNULL((SELECT e.kind FROM group_edit e WHERE e.playlistId = channel.playlistId AND e.sourceGrp = channel.sourceGrp), kind)
+        WHERE playlistId = :playlistId AND sourceGrp IN (SELECT sourceGrp FROM group_edit WHERE playlistId = :playlistId)""")
+    suspend fun applyGroupEdits(playlistId: Long)
+
+    @Query("""UPDATE channel SET
+        grp = IFNULL((SELECT e.grp FROM channel_edit e WHERE e.playlistId = channel.playlistId AND e.`key` = channel.`key`), grp),
+        kind = IFNULL((SELECT e.kind FROM channel_edit e WHERE e.playlistId = channel.playlistId AND e.`key` = channel.`key`), kind)
+        WHERE playlistId = :playlistId AND `key` IN (SELECT `key` FROM channel_edit WHERE playlistId = :playlistId)""")
+    suspend fun applyChannelEdits(playlistId: Long)
+
+    /** The playlist's own names of the categories now shown as [grp], leaving out channels moved there one by one. */
+    @Query("""SELECT DISTINCT c.sourceGrp FROM channel c WHERE c.playlistId = :playlistId AND c.grp = :grp
+        AND NOT EXISTS(SELECT 1 FROM channel_edit x WHERE x.playlistId = c.playlistId AND x.`key` = c.`key` AND x.grp IS NOT NULL)""")
+    suspend fun sourcesOf(playlistId: Long, grp: String): List<String>
+
+    @Query("SELECT * FROM group_edit WHERE playlistId = :playlistId") suspend fun groupEdits(playlistId: Long): List<GroupEdit>
+    @Query("SELECT * FROM channel_edit WHERE playlistId = :playlistId") suspend fun channelEdits(playlistId: Long): List<ChannelEdit>
+    @Query("SELECT * FROM channel_edit WHERE playlistId = :playlistId AND `key` = :key") suspend fun channelEdit(playlistId: Long, key: String): ChannelEdit?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: GroupEdit)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: ChannelEdit)
+    @Query("UPDATE channel_edit SET grp = :newName WHERE playlistId = :playlistId AND grp = :grp") suspend fun renameInChannelEdits(playlistId: Long, grp: String, newName: String)
+    @Query("UPDATE channel_edit SET kind = :kind WHERE playlistId = :playlistId AND grp = :grp") suspend fun moveInChannelEdits(playlistId: Long, grp: String, kind: Int)
+    @Query("""UPDATE channel_edit SET kind = NULL WHERE playlistId = :playlistId
+        AND `key` IN (SELECT `key` FROM channel WHERE playlistId = :playlistId AND grp = :grp)""")
+    suspend fun clearChannelKinds(playlistId: Long, grp: String)
+    @Query("SELECT COUNT(*) FROM channel WHERE playlistId = :playlistId AND grp = :grp") suspend fun channelsIn(playlistId: Long, grp: String): Int
+    @Query("UPDATE OR IGNORE hidden_group SET grp = :newName WHERE playlistId = :playlistId AND grp = :grp") suspend fun renameHiddenGroup(playlistId: Long, grp: String, newName: String)
+    @Query("DELETE FROM channel_edit WHERE playlistId = :playlistId AND `key` = :key") suspend fun deleteChannelEdit(playlistId: Long, key: String)
+    @Query("DELETE FROM group_edit WHERE playlistId = :playlistId") suspend fun deleteGroupEdits(playlistId: Long)
+    @Query("DELETE FROM channel_edit WHERE playlistId = :playlistId") suspend fun deleteChannelEdits(playlistId: Long)
+
     // Guide
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertGuideChannels(items: List<GuideChannel>)
     @Insert suspend fun insertAirings(items: List<Airing>)
@@ -266,8 +334,8 @@ interface LibraryDao {
 
 @Database(
     entities = [Playlist::class, Channel::class, Favourite::class, Hidden::class, HiddenGroup::class, History::class,
-        GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class],
-    version = 2,
+        GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class, GroupEdit::class, ChannelEdit::class],
+    version = 3,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): LibraryDao

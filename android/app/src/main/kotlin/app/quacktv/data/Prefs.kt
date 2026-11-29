@@ -24,6 +24,7 @@ data class Settings(
     val passthrough: Boolean = true,
     val autoReconnect: Boolean = true,
     val subtitleLanguage: String = "",
+    val audioLanguage: String = "",
     val subtitlePercent: Int = 100,
     /** 0 fit, 1 fill (stretch), 2 zoom (crop). */
     val aspect: Int = 0,
@@ -56,6 +57,7 @@ private val fields: List<Field<*>> = listOf(
     Field(booleanPreferencesKey("passthrough"), { it.passthrough }, { s, v -> s.copy(passthrough = v) }),
     Field(booleanPreferencesKey("reconnect"), { it.autoReconnect }, { s, v -> s.copy(autoReconnect = v) }),
     Field(stringPreferencesKey("subtitleLanguage"), { it.subtitleLanguage }, { s, v -> s.copy(subtitleLanguage = v) }),
+    Field(stringPreferencesKey("audioLanguage"), { it.audioLanguage }, { s, v -> s.copy(audioLanguage = v) }),
     Field(intPreferencesKey("subtitleSize"), { it.subtitlePercent }, { s, v -> s.copy(subtitlePercent = v) }),
     Field(intPreferencesKey("aspect"), { it.aspect }, { s, v -> s.copy(aspect = v) }),
     Field(booleanPreferencesKey("light"), { it.lightTheme }, { s, v -> s.copy(lightTheme = v) }),
@@ -93,11 +95,17 @@ object Backup {
             o.put("hidden", JSONArray(repo.dao.hidden(p.id).map { it.key }))
             o.put("hiddenGroups", JSONArray(repo.dao.hiddenGroups(p.id).map { it.grp }))
             o.put("mappings", JSONObject().apply { repo.dao.manualMaps(p.id).forEach { put(it.key, it.xmltvId) } })
+            o.put("groupEdits", JSONArray(repo.dao.groupEdits(p.id).map {
+                JSONObject().put("source", it.sourceGrp).put("name", it.name ?: JSONObject.NULL).put("kind", it.kind ?: JSONObject.NULL)
+            }))
+            o.put("channelEdits", JSONArray(repo.dao.channelEdits(p.id).map {
+                JSONObject().put("source", it.key).put("name", it.grp ?: JSONObject.NULL).put("kind", it.kind ?: JSONObject.NULL)
+            }))
             playlists.put(o)
         }
         val settings = JSONObject()
             .put("buffer", prefs.bufferSeconds).put("preferFfmpeg", prefs.preferFfmpeg).put("passthrough", prefs.passthrough)
-            .put("reconnect", prefs.autoReconnect).put("subtitleLanguage", prefs.subtitleLanguage)
+            .put("reconnect", prefs.autoReconnect).put("subtitleLanguage", prefs.subtitleLanguage).put("audioLanguage", prefs.audioLanguage)
             .put("subtitleSize", prefs.subtitlePercent).put("aspect", prefs.aspect).put("light", prefs.lightTheme)
             .put("logos", prefs.showLogos).put("sortByName", prefs.sortByName).put("startOnLast", prefs.startOnLastChannel)
             .put("background", prefs.backgroundAudio).put("guideOffset", prefs.guideOffsetHours).put("overscan", prefs.overscan).put("language", prefs.language)
@@ -118,10 +126,19 @@ object Backup {
             val id = repo.addPlaylist(o.getString("name"), source, o.optInt("refreshHours", 24), o.optString("epg"))
             repo.dao.playlist(id)?.let { repo.dao.update(it.copy(epgHours = o.optInt("epgHours", 12))) }
             fun strings(name: String) = o.optJSONArray(name)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
-            strings("favourites").forEachIndexed { n, key -> repo.dao.insert(Favourite(id, key, n.toLong())) }
-            strings("hidden").forEach { repo.dao.insert(Hidden(id, it)) }
+            // The desktop app writes channel keys in upper case, this one in lower case.
+            strings("favourites").forEachIndexed { n, key -> repo.dao.insert(Favourite(id, key.lowercase(), n.toLong())) }
+            strings("hidden").forEach { repo.dao.insert(Hidden(id, it.lowercase())) }
             strings("hiddenGroups").forEach { repo.dao.insert(HiddenGroup(id, it)) }
-            o.optJSONObject("mappings")?.let { m -> for (key in m.keys()) repo.dao.insert(EpgMap(id, key, m.getString(key), true)) }
+            o.optJSONObject("mappings")?.let { m -> for (key in m.keys()) repo.dao.insert(EpgMap(id, key.lowercase(), m.getString(key), true)) }
+            fun edits(name: String) = o.optJSONArray(name)?.let { a -> List(a.length()) { a.optJSONObject(it) }.filterNotNull() } ?: emptyList()
+            fun JSONObject.text(name: String) = if (isNull(name)) null else optString(name)
+            fun JSONObject.kind() = if (isNull("kind")) null else optInt("kind").takeIf { it in 0..2 }
+            repo.restoreEdits(
+                id,
+                edits("groupEdits").mapNotNull { e -> e.text("source")?.let { GroupEdit(id, it, e.text("name"), e.kind()) } },
+                edits("channelEdits").mapNotNull { e -> e.text("source")?.let { ChannelEdit(id, it.lowercase(), e.text("name"), e.kind()) } },
+            )
             added++
         }
         root.optJSONObject("settings")?.let { j ->
@@ -130,6 +147,7 @@ object Backup {
                     bufferSeconds = j.optInt("buffer", s.bufferSeconds), preferFfmpeg = j.optBoolean("preferFfmpeg", s.preferFfmpeg),
                     passthrough = j.optBoolean("passthrough", s.passthrough), autoReconnect = j.optBoolean("reconnect", s.autoReconnect),
                     subtitleLanguage = j.optString("subtitleLanguage", s.subtitleLanguage),
+                    audioLanguage = j.optString("audioLanguage", s.audioLanguage),
                     subtitlePercent = j.optInt("subtitleSize", s.subtitlePercent), aspect = j.optInt("aspect", s.aspect),
                     lightTheme = j.optBoolean("light", s.lightTheme), showLogos = j.optBoolean("logos", s.showLogos),
                     sortByName = j.optBoolean("sortByName", s.sortByName),

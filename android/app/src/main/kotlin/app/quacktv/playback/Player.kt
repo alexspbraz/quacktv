@@ -190,7 +190,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     }
 
     private fun build(): ExoPlayer {
-        val key = listOf(settings.bufferSeconds, settings.preferFfmpeg, settings.passthrough, settings.subtitleLanguage)
+        val key = listOf(settings.bufferSeconds, settings.preferFfmpeg, settings.passthrough, settings.subtitleLanguage, settings.audioLanguage)
         exo?.let { if (builtWith == key) return it }
         drop()
         builtWith = key
@@ -216,6 +216,10 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         if (settings.subtitleLanguage.isNotEmpty()) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setPreferredTextLanguage(settings.subtitleLanguage).build()
+        }
+        if (settings.audioLanguage.isNotEmpty()) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setPreferredAudioLanguage(settings.audioLanguage).build()
         }
         player.volume = state.value.volume
         player.addListener(listener)

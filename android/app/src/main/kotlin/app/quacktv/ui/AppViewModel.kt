@@ -166,6 +166,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (hidden && browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
         repo.setGroupHidden(playlistId.value, group, hidden)
     }
+    fun renameGroup(group: String, newName: String) = viewModelScope.launch {
+        if (browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
+        repo.renameGroup(playlistId.value, group, newName)
+    }
+    fun setGroupKind(group: String, kind: Int) = viewModelScope.launch {
+        if (browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
+        repo.setGroupKind(playlistId.value, group, kind)
+    }
+    fun moveChannel(row: ChannelRow, group: String) = viewModelScope.launch { repo.moveChannel(row.playlistId, row.key, group) }
+    fun setChannelKind(row: ChannelRow, kind: Int) = viewModelScope.launch { repo.setChannelKind(row.playlistId, row.key, kind) }
+    fun resetChannel(row: ChannelRow) = viewModelScope.launch { repo.resetChannel(row.playlistId, row.key) }
+    fun resetCategories() = viewModelScope.launch {
+        browse.value = Browse(kind = browse.value.kind)
+        repo.resetCategories(playlistId.value)
+    }
     fun selectPlaylist(id: Long) = viewModelScope.launch {
         browse.value = Browse()
         app.prefs.update { it.copy(playlistId = id) }

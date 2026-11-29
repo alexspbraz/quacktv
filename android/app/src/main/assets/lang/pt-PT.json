@@ -194,5 +194,11 @@
   "software": "software",
   "About": "Acerca de",
   "About QuackTV": "Acerca do QuackTV",
-  "A player for your own playlists. It contains no channels, has no accounts and sends no telemetry.\n\nFree software under the GPL 3.0.\nUses AndroidX Media3, FFmpeg through NextLib (GPL 3.0), OkHttp, Coil and Room.": "Um leitor para as suas próprias listas. Não inclui canais, não tem contas e não envia dados de utilização.\n\nSoftware livre sob a GPL 3.0.\nUsa AndroidX Media3, FFmpeg através do NextLib (GPL 3.0), OkHttp, Coil e Room."
+  "A player for your own playlists. It contains no channels, has no accounts and sends no telemetry.\n\nFree software under the GPL 3.0.\nUses AndroidX Media3, FFmpeg through NextLib (GPL 3.0), OkHttp, Coil and Room.": "Um leitor para as suas próprias listas. Não inclui canais, não tem contas e não envia dados de utilização.\n\nSoftware livre sob a GPL 3.0.\nUsa AndroidX Media3, FFmpeg através do NextLib (GPL 3.0), OkHttp, Coil e Room.",
+  "Move to category": "Mover para uma categoria",
+  "Move to %s": "Mover para %s",
+  "Undo changes to this channel": "Anular as alterações a este canal",
+  "Rename category": "Mudar o nome da categoria",
+  "Undo all changes": "Anular todas as alterações",
+  "Audio language": "Idioma do áudio"
 }

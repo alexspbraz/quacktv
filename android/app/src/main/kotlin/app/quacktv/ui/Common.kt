@@ -263,6 +263,14 @@ fun Video(vm: AppViewModel, modifier: Modifier = Modifier) {
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
+                // A forced shape: the frame takes it and the picture fills the frame. Posted, so it follows
+                // the view's own update from the video size.
+                view.post {
+                    val frame = view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
+                    val forced = when (settings.aspect) { 3 -> 16f / 9f; 4 -> 4f / 3f; 5 -> 21f / 9f; else -> null }
+                    val natural = if (state.width > 0 && state.height > 0) state.width.toFloat() / state.height else 0f
+                    frame?.setAspectRatio(forced ?: natural)
+                }
                 view.subtitleView?.setFractionalTextSize(0.0533f * settings.subtitlePercent / 100f)
             },
             onRelease = { it.player = null },
