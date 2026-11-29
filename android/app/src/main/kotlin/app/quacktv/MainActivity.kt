@@ -1,5 +1,7 @@
 package app.quacktv
 
+import app.quacktv.core.UrlSource
+import androidx.lifecycle.ViewModelProvider
 import app.quacktv.tr
 import app.quacktv.Language
 import android.app.PendingIntent
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
             vm.player.map { it.playing }.distinctUntilChanged().collect { updatePip() }
         }
 
+        if (savedInstanceState == null) openFrom(intent)
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val tv = when (settings.interfaceMode) { 1 -> true; 2 -> false; else -> television }
@@ -154,6 +157,17 @@ class MainActivity : ComponentActivity() {
 
     private fun updatePip() {
         if (canPip) runCatching { setPictureInPictureParams(pipParams()) }
+    }
+
+    // A stream or video handed over by another app. Network addresses only: never a file or content of this device.
+    private fun openFrom(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        intent.dataString?.let { ViewModelProvider(this)[AppViewModel::class.java].playAddress(it, UrlSource.REMOTE_PLAYLIST) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
     }
 
     override fun onUserLeaveHint() {

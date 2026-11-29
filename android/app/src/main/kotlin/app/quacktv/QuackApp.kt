@@ -70,7 +70,8 @@ class QuackApp : Application() {
     val engine by lazy {
         PlayerEngine(this, http, log::write).also { engine ->
             engine.onProgress = { channel, position, duration ->
-                scope.launch {
+                // A single address belongs to no playlist, so there is nowhere to keep its position.
+                if (channel.playlistId != 0L) scope.launch {
                     // The playlist may have been removed meanwhile.
                     runCatching {
                         val at = resumeAt(position, duration)

@@ -1,6 +1,6 @@
 # What each app has
 
-"no" means the feature is missing and could be added. "not for this platform" means it would make no sense there.
+"not for this platform" means it would make no sense there.
 This table says what is built. What has been tested differs per app: see the [Windows](../windows/README.md),
 [Linux](../linux/README.md) and [Android](../android/docs/COMPATIBILITY.md) notes.
 
@@ -9,14 +9,14 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Feature | Windows | Linux | Android |
 |---|---|---|---|
 | Several M3U playlists, from an address or a file, refreshed automatically | yes | yes | yes |
-| Play a single stream address or media file without a playlist | yes | yes | **no** |
+| Play a single stream or video address without a playlist | yes | yes | yes |
 | Live TV, films (VOD) and radio kept apart | yes | yes | yes |
 | Search, favourites, recently watched, hidden channels | yes | yes | yes |
 | Put favourites in your own order | yes | yes | yes |
 | Sort channels by name | yes | yes | yes |
 | Continue watching list for unfinished films | yes | yes | yes |
 | Hide, rename, merge and move categories; move single channels; undo | yes | yes | yes |
-| Edit many categories in one go | yes | yes | **no** |
+| Edit many categories in one go | yes | yes | yes |
 
 ## TV guide
 

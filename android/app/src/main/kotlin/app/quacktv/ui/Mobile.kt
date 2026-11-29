@@ -77,6 +77,12 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
     LaunchedEffect(videoVisible) { onVideoVisible(videoVisible) }
 
     fun watch(id: Long) = vm.play(id) { kind -> tab = tabOf(kind) }
+    val addressPlayed by vm.addressPlayed.collectAsStateWithLifecycle()
+    var addressShown by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(addressPlayed) {
+        if (addressPlayed > addressShown) fullscreen = true
+        addressShown = addressPlayed
+    }
     // Movies and Radio appear only when the playlist has something for them.
     val kinds by vm.kinds.collectAsStateWithLifecycle()
     val tabs = Tab.entries.filter { (it != Tab.VOD || Kind.VOD in kinds) && (it != Tab.RADIO || Kind.RADIO in kinds) }

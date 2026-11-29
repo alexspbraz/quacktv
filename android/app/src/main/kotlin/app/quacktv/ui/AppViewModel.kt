@@ -1,5 +1,7 @@
 package app.quacktv.ui
 
+import app.quacktv.data.Channel
+import app.quacktv.core.UrlSource
 import app.quacktv.tr
 import android.app.Application
 import android.content.Intent
@@ -166,6 +168,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (hidden && browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
         repo.setGroupHidden(playlistId.value, group, hidden)
     }
+    /** Counts addresses played without a playlist, so the screens know to show the player. */
+    val addressPlayed = MutableStateFlow(0)
+
+    /** Plays one address. Nothing about it is remembered: it belongs to no playlist. */
+    fun playAddress(address: String, source: UrlSource = UrlSource.TYPED): Boolean {
+        val url = address.trim()
+        if (!UrlPolicy.isAllowed(url, source)) {
+            status.value = tr("That address is not allowed.")
+            return false
+        }
+        // Only the server or file name is shown: the address itself may hold a password.
+        val name = Uri.parse(url).let { it.host?.takeIf(String::isNotEmpty) ?: it.lastPathSegment }.orEmpty()
+        engine.play(
+            Channel(playlistId = 0, key = "", name = name, search = "", grp = "", url = url, tvgId = null, tvgName = null,
+                logo = null, number = 0, shift = 0.0, userAgent = null, referrer = null, headers = null),
+        )
+        addressPlayed.value++
+        return true
+    }
+
+    fun setGroups(groups: Collection<String>, hidden: Boolean) = viewModelScope.launch {
+        browse.value = Browse(kind = browse.value.kind)
+        groups.forEach { repo.setGroupHidden(playlistId.value, it, hidden) }
+    }
+    fun moveGroups(groups: Collection<String>, kind: Int) = viewModelScope.launch {
+        browse.value = Browse(kind = browse.value.kind)
+        groups.forEach { repo.setGroupKind(playlistId.value, it, kind) }
+    }
+
     fun renameGroup(group: String, newName: String) = viewModelScope.launch {
         if (browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
         repo.renameGroup(playlistId.value, group, newName)

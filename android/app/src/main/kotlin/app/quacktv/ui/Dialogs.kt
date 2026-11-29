@@ -58,17 +58,23 @@ import app.quacktv.data.SearchHit
 
 /** A text field a remote can leave: up and down move on instead of moving the text cursor. */
 @Composable
-fun Field(value: String, label: String, modifier: Modifier = Modifier, address: Boolean = false, onChange: (String) -> Unit) {
+fun Field(
+    value: String, label: String, modifier: Modifier = Modifier, address: Boolean = false,
+    /** For a box that is the whole question: the keyboard's confirm key answers it. */
+    onDone: (() -> Unit)? = null,
+    onChange: (String) -> Unit,
+) {
+    val action = if (onDone != null) ImeAction.Done else ImeAction.Next
     val focus = LocalFocusManager.current
     OutlinedTextField(
         value, onChange, label = { Text(label) }, singleLine = true,
         keyboardOptions = if (address) {
-            KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next)
+            KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = action)
         } else {
-            KeyboardOptions(imeAction = ImeAction.Next)
+            KeyboardOptions(imeAction = action)
         },
         // The keyboard's own key moves on: on TV it is the only way out while the keyboard is open.
-        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
+        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }, onDone = { onDone?.invoke() }),
         modifier = modifier.fillMaxWidth().onPreviewKeyEvent {
             val direction = when (it.key) {
                 Key.DirectionUp -> FocusDirection.Up
@@ -341,9 +347,11 @@ private fun NameDialog(vm: AppViewModel, title: String, initial: String, offerCa
         if (name.isNotBlank()) onName(name.trim())
         onDismiss()
     }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Sheet(title, onDismiss, confirm = { TextButton({ choose(text) }, Modifier.focusRing(20.dp)) { Text(tr("Save")) } }) {
         Column {
-            Field(text, tr("Name")) { text = it }
+            Field(text, tr("Name"), Modifier.focusRequester(first), onDone = { choose(text) }) { text = it }
             if (offerCategories) {
                 LazyColumn(Modifier.heightIn(max = 300.dp)) {
                     items(groups.map { it.grp }.distinct()) { name -> Line(name) { choose(name) } }
@@ -359,6 +367,8 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val groups by vm.allGroups.collectAsStateWithLifecycle()
     var chosen by remember { mutableStateOf<GroupInfo?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
+    // Null unless several categories are being picked to change together.
+    var picked by remember { mutableStateOf<Set<String>?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(groups.isNotEmpty(), chosen, renaming) { runCatching { first.requestFocus() } }
 
@@ -385,6 +395,20 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             Text(tr("This playlist has no categories."))
         } else {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                item {
+                    Line(if (picked == null) tr("Select several") else tr("Done")) { picked = if (picked == null) emptySet() else null }
+                }
+                picked?.takeIf { it.isNotEmpty() }?.let { names ->
+                    item {
+                        Column {
+                            Line(tr("Show selected")) { vm.setGroups(names, false); picked = null }
+                            Line(tr("Hide selected")) { vm.setGroups(names, true); picked = null }
+                            for (kind in listOf(Kind.LIVE, Kind.VOD, Kind.RADIO)) {
+                                Line(tr("Move selected to %s", sectionName(kind))) { vm.moveGroups(names, kind); picked = null }
+                            }
+                        }
+                    }
+                }
                 items(groups, key = { "${it.kind}/${it.grp}" }) { g ->
                     // A heading over the first category of each section.
                     if (groups.first { it.kind == g.kind } == g) {
@@ -394,10 +418,32 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         "${g.grp} (${g.count})",
                         if (g.kind == groups.first().kind && g.grp == groups.first().grp) Modifier.focusRequester(first) else Modifier,
                         value = if (g.hidden) tr("Not shown") else tr("Shown"),
-                    ) { chosen = g }
+                        selected = picked?.contains(g.grp) == true,
+                    ) {
+                        val names = picked
+                        if (names == null) chosen = g else picked = if (g.grp in names) names - g.grp else names + g.grp
+                    }
                 }
                 item { Line(tr("Undo all changes")) { vm.resetCategories(); onDismiss() } }
             }
+        }
+    }
+}
+
+/** One stream or video, without adding a playlist. */
+@Composable
+private fun AddressDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val status by vm.status.collectAsStateWithLifecycle()
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    fun play() {
+        if (vm.playAddress(text)) onDismiss()
+    }
+    Sheet(tr("Play an address"), onDismiss, confirm = { TextButton({ play() }, Modifier.focusRing(20.dp)) { Text(tr("Play")) } }) {
+        Column {
+            Field(text, tr("Address"), Modifier.focusRequester(first), address = true, onDone = { play() }) { text = it }
+            status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         }
     }
 }
@@ -432,6 +478,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
             }
         }
         "categories" -> CategoriesDialog(vm) { dialog = null }
+        "address" -> AddressDialog(vm) { dialog = null }
         "diagnostics" -> DiagnosticsDialog { dialog = null }
         "about" -> AboutDialog { dialog = null }
         "export" -> Sheet(tr("Export backup"), { dialog = null }) {
@@ -450,6 +497,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
     val languages = listOf("", "en", "pt", "es", "fr", "de", "it")
 
     return listOf(
+        SettingItem(tr("Play an address")) { vm.status.value = null; dialog = "address" },
         SettingItem(tr("Edit categories")) { dialog = "categories" },
         SettingItem(tr("Language"), Language.name(s.language) ?: tr("System default")) { dialog = "language" },
         SettingItem(tr("Network buffer"), "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },

@@ -112,6 +112,12 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
         vm.play(id)
         screen = Screen.LIVE
     }
+    val addressPlayed by vm.addressPlayed.collectAsStateWithLifecycle()
+    var addressShown by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(addressPlayed) {
+        if (addressPlayed > addressShown) screen = Screen.LIVE
+        addressShown = addressPlayed
+    }
 
     // All three are the full-screen player; they differ in which list lies over it.
     if (player) {

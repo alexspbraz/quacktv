@@ -20,7 +20,7 @@
             <Button x:Name="LiveButton" Content="{l:T 'Move to _Live TV'}" Margin="0,0,8,6" />
             <Button x:Name="RadioButton" Content="{l:T 'Move to Ra_dio'}" Margin="0,0,8,6" />
         </WrapPanel>
-        <ListBox x:Name="Categories" Margin="0,8,0,0" SelectionMode="Multiple,Toggle"
+        <ListBox x:Name="Categories" Margin="0,8,0,0" SelectionMode="Multiple"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Categories'}">
             <ListBox.ItemTemplate>
                 <DataTemplate>

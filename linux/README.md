@@ -6,7 +6,7 @@ It does what the Windows app does: playlists, categories, favourites, the TV gui
 
 ## Install
 
-There is no release yet. The package is built as `QuackTV-<version>-linux-x64.tar.gz` for 64-bit PCs. .NET is inside it; the video engine, libmpv, comes from your distribution.
+There is no release yet. The package is built as `QuackTV-<version>-linux-x64.tar.gz` for 64-bit PCs. .NET is inside it; the video engine, libmpv, comes from your distribution. .NET also uses the ICU and OpenSSL libraries, which desktop distributions already have.
 
 1. Install libmpv:
 
@@ -37,7 +37,7 @@ QuackTV decodes video on the graphics card when the driver offers it, and on the
 | AMD | VA-API | Ubuntu, Debian: `mesa-va-drivers`. Arch: `libva-mesa-driver` or `mesa`. Fedora: `mesa-va-drivers-freeworld` from RPM Fusion, because Fedora's own build leaves out H.264 and HEVC |
 | Intel | VA-API | Ubuntu, Debian: `intel-media-va-driver`. Arch: `intel-media-driver`. Fedora: `intel-media-driver` from RPM Fusion |
 
-Only NVDEC has been seen working, on an NVIDIA card under WSL. The AMD and Intel paths have not been tried: VA-API does not start under WSL.
+The app has been seen decoding with NVDEC (`nvdec-copy`) on an NVIDIA card under WSL. The AMD and Intel paths have not been tried, because VA-API does not start under WSL. The control bar shows which decoder is in use.
 
 ## What has been tried
 

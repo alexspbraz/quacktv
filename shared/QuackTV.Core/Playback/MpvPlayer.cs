@@ -48,7 +48,7 @@ public sealed class MpvPlayer : IDisposable
             // Embedding works through X11 only: left to choose, mpv takes Wayland, ignores wid and aborts the process.
             mpv_set_option_string(_ctx, "gpu-context", "x11egl");
             mpv_set_option_string(_ctx, "vo", "gpu-next,x11"); // x11 needs no graphics card; "gpu" would show black without one
-            mpv_set_option_string(_ctx, "hwdec", "nvdec,vaapi"); // automatic also tries Vulkan decoding, which gave no frames
+            mpv_set_option_string(_ctx, "hwdec", "nvdec,vaapi,nvdec-copy,vaapi-copy"); // automatic also tries Vulkan decoding, which gave no frames
         }
         if (window != 0) mpv_set_option_string(_ctx, "wid", ((long)window).ToString());
         if (overrides != null)

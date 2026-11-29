@@ -200,5 +200,12 @@
   "Undo changes to this channel": "",
   "Rename category": "",
   "Undo all changes": "",
-  "Audio language": ""
+  "Audio language": "",
+  "Play an address": "",
+  "Address": "",
+  "Select several": "",
+  "Done": "",
+  "Show selected": "",
+  "Hide selected": "",
+  "Move selected to %s": ""
 }

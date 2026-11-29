@@ -200,5 +200,12 @@
   "Undo changes to this channel": "Anular as alterações a este canal",
   "Rename category": "Mudar o nome da categoria",
   "Undo all changes": "Anular todas as alterações",
-  "Audio language": "Idioma do áudio"
+  "Audio language": "Idioma do áudio",
+  "Play an address": "Reproduzir um endereço",
+  "Address": "Endereço",
+  "Select several": "Selecionar várias",
+  "Done": "Concluído",
+  "Show selected": "Mostrar as selecionadas",
+  "Hide selected": "Ocultar as selecionadas",
+  "Move selected to %s": "Mover as selecionadas para %s"
 }
