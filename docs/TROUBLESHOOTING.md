@@ -25,6 +25,8 @@ channel → Choose guide channel.
 ## Developers
 
 **"adb server version doesn't match", emulators go offline** Another old `adb.exe` is on PATH (Intel Platform Flash
-Tool ships one). The emulator calls whichever comes first: put the SDK's `platform-tools` first, or uninstall the other.
+Tool ships one). The emulator calls whichever comes first. Windows puts the **system** PATH before the user PATH, so
+adding `platform-tools` to the user PATH does not help: reorder the system PATH or remove the other tool (needs admin),
+or start the emulator from a shell whose PATH has `platform-tools` first.
 
 **Random playback or parse errors against a local test server in the emulator** Use `adb reverse`, not `10.0.2.2`.
