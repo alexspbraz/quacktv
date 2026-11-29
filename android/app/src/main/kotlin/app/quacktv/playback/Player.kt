@@ -152,6 +152,8 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private var exo: ExoPlayer? = null
     private var builtWith: List<Any>? = null
     private var asHls = false
+    /** Set when the device's decoder failed on this channel: the bundled software decoders are tried first. */
+    private var softwareDecoding = false
     private var subtitle: Uri? = null
     /** Where the next load starts; 0 means the beginning (or the live edge). */
     private var startAt = 0L
@@ -190,7 +192,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     }
 
     private fun build(): ExoPlayer {
-        val key = listOf(settings.bufferSeconds, settings.preferFfmpeg, settings.passthrough, settings.subtitleLanguage, settings.audioLanguage)
+        val key = listOf(settings.bufferSeconds, settings.preferFfmpeg || softwareDecoding, settings.passthrough, settings.subtitleLanguage, settings.audioLanguage)
         exo?.let { if (builtWith == key) return it }
         drop()
         builtWith = key
@@ -201,7 +203,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
                 // Without a context the sink assumes a plain stereo device, so everything is decoded here.
                 else @Suppress("DEPRECATION") DefaultAudioSink.Builder().build()
         }.setExtensionRendererMode(
-            if (settings.preferFfmpeg) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+            if (settings.preferFfmpeg || softwareDecoding) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
             else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
         ).setEnableDecoderFallback(true)
 
@@ -283,6 +285,13 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
                     asHls = true
                     load()
                 }
+                // A hardware decoder can accept a stream and then fail on it. Once per channel, before giving up.
+                error.errorCode in 4000..4999 && !softwareDecoding && !settings.preferFfmpeg -> {
+                    log("decoder failed; trying the software decoder")
+                    remember()
+                    softwareDecoding = true
+                    handler.post { load() } // not from inside the failing player's own callback
+                }
                 error.errorCode in 2000..2999 -> recover(true, describe(error))
                 else -> state.update { it.copy(buffering = false, message = describe(error)) }
             }
@@ -321,6 +330,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         handler.removeCallbacksAndMessages(null)
         policy.reset()
         asHls = false
+        softwareDecoding = false
         subtitle = null
         startAt = fromMs
         exo?.setPlaybackSpeed(1f)

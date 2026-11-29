@@ -42,7 +42,11 @@ public sealed class MpvPlayer : IDisposable
         if (_ctx == 0) throw new InvalidOperationException(L.T("libmpv could not be created."));
 
         foreach (var (name, value) in Options) mpv_set_option_string(_ctx, name, value);
-        if (OperatingSystem.IsWindows()) mpv_set_option_string(_ctx, "gpu-api", "d3d11");
+        if (OperatingSystem.IsWindows())
+        {
+            mpv_set_option_string(_ctx, "gpu-api", "d3d11");
+            mpv_set_option_string(_ctx, "vo", "gpu-next,gpu,direct3d"); // if the first cannot start, try the older ones
+        }
         else if (window != 0)
         {
             // Embedding works through X11 only: left to choose, mpv takes Wayland, ignores wid and aborts the process.
