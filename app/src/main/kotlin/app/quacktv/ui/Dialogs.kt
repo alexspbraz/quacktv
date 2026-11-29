@@ -365,11 +365,11 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
 
     when (dialog) {
         "language" -> Sheet(tr("Language"), { dialog = null }) {
-            Column {
-                Language.names.forEachIndexed { index, name ->
-                    // Language names are shown in their own language; only "System default" is translated.
-                    Line(if (index == Language.SYSTEM) tr("System default") else name, selected = s.language == index) {
-                        vm.update { it.copy(language = index) }
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                // Each language is shown under its own name; only "System default" is translated.
+                (listOf("" to tr("System default")) + Language.choices).forEach { (tag, name) ->
+                    Line(name, selected = s.language == tag) {
+                        vm.update { it.copy(language = tag) }
                         dialog = null
                     }
                 }
@@ -395,7 +395,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
 
     return listOf(
         SettingItem(tr("Edit categories")) { dialog = "categories" },
-        SettingItem(tr("Language"), if (s.language == Language.SYSTEM) tr("System default") else Language.names[s.language]) { dialog = "language" },
+        SettingItem(tr("Language"), Language.name(s.language) ?: tr("System default")) { dialog = "language" },
         SettingItem(tr("Network buffer"), "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
         SettingItem(tr("Audio decoder"), if (s.preferFfmpeg) tr("FFmpeg first") else tr("Device first")) { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
         toggle(tr("Audio passthrough to TV/receiver"), s.passthrough) { v -> s.copy(passthrough = v) },

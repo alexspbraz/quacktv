@@ -37,8 +37,8 @@ data class Settings(
     /** Correction for guides with wrong times, in hours. */
     val guideOffsetHours: Int = 0,
     val overscan: Boolean = true,
-    /** See [app.quacktv.Language]. */
-    val language: Int = 0,
+    /** A language tag such as "pt-PT"; empty follows the device. See [app.quacktv.Language]. */
+    val language: String = "",
 )
 
 private val Context.store by preferencesDataStore("settings")
@@ -66,7 +66,7 @@ private val fields: List<Field<*>> = listOf(
     Field(intPreferencesKey("interface"), { it.interfaceMode }, { s, v -> s.copy(interfaceMode = v) }),
     Field(intPreferencesKey("guideOffset"), { it.guideOffsetHours }, { s, v -> s.copy(guideOffsetHours = v) }),
     Field(booleanPreferencesKey("overscan"), { it.overscan }, { s, v -> s.copy(overscan = v) }),
-    Field(intPreferencesKey("language"), { it.language }, { s, v -> s.copy(language = v) }),
+    Field(stringPreferencesKey("languageTag"), { it.language }, { s, v -> s.copy(language = v) }),
 )
 
 class Prefs(private val context: Context) {
@@ -136,7 +136,7 @@ object Backup {
                     startOnLastChannel = j.optBoolean("startOnLast", s.startOnLastChannel),
                     backgroundAudio = j.optBoolean("background", s.backgroundAudio),
                     guideOffsetHours = j.optInt("guideOffset", s.guideOffsetHours), overscan = j.optBoolean("overscan", s.overscan),
-                    language = j.optInt("language", s.language).coerceIn(0, 2),
+                    language = j.optString("language", s.language),
                 )
             }
         }

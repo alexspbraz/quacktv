@@ -83,6 +83,7 @@ class QuackApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Language.load(this)
         redirectMediaLogs(log::write)
         scope.launch {
             prefs.flow.collect {
