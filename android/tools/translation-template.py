@@ -1,4 +1,4 @@
-"""Rewrites docs/translation-template.json from the Portuguese reference. Run from the repo root after adding text."""
+"""Rewrites docs/translation-template.json from the Portuguese reference. Run from the android folder after adding text."""
 import json
 from pathlib import Path
 

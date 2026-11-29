@@ -1,5 +1,7 @@
 # Building and installing
 
+Run the commands on this page from the `android` folder.
+
 ## Tools
 
 Android Studio (its bundled Java is used), SDK Platform 37.2, build-tools 36, platform-tools. Point `JAVA_HOME` at
@@ -22,7 +24,7 @@ Make a key once and keep it somewhere safe outside the repository. Losing it mea
 keytool -genkeypair -v -keystore C:\keys\quacktv.jks -alias quacktv -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Then create `keystore.properties` in the project root (git ignores it):
+Then create `keystore.properties` in the `android` folder (git ignores it):
 
 ```
 storeFile=C:/keys/quacktv.jks
