@@ -156,9 +156,15 @@ public sealed class Library
             grp TEXT, vod INTEGER, PRIMARY KEY(playlist_id, key));
         """;
 
+    // Version 5: where films were left. Keyed by a hash of the address only, so it survives playlist changes and
+    // stores no password.
+    private const string ResumeSchema = """
+        CREATE TABLE resume(key TEXT PRIMARY KEY, position REAL NOT NULL, updated INTEGER NOT NULL);
+        """;
+
     private const int RecentLimit = 100;
     private const int SearchLimit = 200;
-    private const int SchemaVersion = 4;
+    private const int SchemaVersion = 5;
     private readonly string _connection;
 
     public Library(string path)
@@ -174,6 +180,7 @@ public sealed class Library
         if (version < 2) Command(db, GuideSchema).ExecuteNonQuery();
         if (version < 3) Command(db, SearchSchema).ExecuteNonQuery();
         if (version < 4) Command(db, CategorySchema).ExecuteNonQuery();
+        if (version < 5) Command(db, ResumeSchema).ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -540,7 +547,27 @@ public sealed class Library
         command.ExecuteNonQuery();
     }
 
-    public void ClearHistory() => Execute("DELETE FROM history");
+    public void ClearHistory() => Execute("DELETE FROM history; DELETE FROM resume");
+
+    // ---- Resume ----
+
+    /// <summary>Seconds to continue from, or 0.</summary>
+    public double ResumeAt(string url) =>
+        Query("SELECT position FROM resume WHERE key=$p0", r => r.GetDouble(0), ResumeKey(url)).FirstOrDefault();
+
+    /// <summary>Remembers where a recording was left. Nothing is kept for one barely started or all but finished.</summary>
+    public void SaveResume(string url, double position, double duration)
+    {
+        var worthIt = duration >= 120 && position >= 30 && position < duration - Math.Max(60, duration * 0.05);
+        if (worthIt)
+            Execute("""
+                INSERT INTO resume(key, position, updated) VALUES($p0, $p1, $p2)
+                ON CONFLICT(key) DO UPDATE SET position=excluded.position, updated=excluded.updated
+                """, ResumeKey(url), position, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        else Execute("DELETE FROM resume WHERE key=$p0", ResumeKey(url));
+    }
+
+    private static string ResumeKey(string url) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)), 0, 16);
 
     // ---- Categories ----
 

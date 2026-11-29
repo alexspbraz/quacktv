@@ -22,6 +22,10 @@ public partial class ControlBar : UserControl
         }
     }
 
+    private void OnScrubStart(object sender, DragStartedEventArgs e) => ((PlayerViewModel)DataContext).Scrubbing = true;
+
+    private void OnScrubEnd(object sender, DragCompletedEventArgs e) => ((PlayerViewModel)DataContext).Scrubbing = false;
+
     private void OnOptions(object sender, RoutedEventArgs e)
     {
         var menu = BuildOptions((PlayerViewModel)DataContext);
@@ -56,6 +60,13 @@ public partial class ControlBar : UserControl
                      ("21:9", Aspect.Cinema21By9), ("Stretch to window", Aspect.Stretch), ("Zoom to fill", Aspect.Fill),
                  })
             Choice(picture, label, player.Aspect == aspect, () => player.Aspect = aspect);
+
+        if (player.CanSeek)
+        {
+            var again = new MenuItem { Header = "Start from the beginning" };
+            again.Click += (_, _) => player.StartOver();
+            menu.Items.Add(again);
+        }
 
         var speed = Section(menu, "Speed");
         speed.IsEnabled = player.CanChangeSpeed;

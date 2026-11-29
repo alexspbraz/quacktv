@@ -60,12 +60,13 @@ public sealed class MpvPlayer : IDisposable
 
     /// <summary>The caller validates the address with UrlPolicy first. Options apply to this file only.</summary>
     /// <param name="headers">"Name: value" lines; values contain no commas.</param>
-    public void Load(string url, string? userAgent = null, string? referrer = null, string? headers = null)
+    public void Load(string url, string? userAgent = null, string? referrer = null, string? headers = null, double startAt = 0)
     {
         var options = new List<string>();
         Add("user-agent", userAgent);
         Add("referrer", referrer);
         Add("http-header-fields", headers?.Replace('\n', ','));
+        Add("start", startAt > 0 ? startAt.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : null);
         Command("loadfile", url, "replace", "-1", string.Join(',', options));
 
         // %n%value is mpv's length-prefixed quoting (in bytes): the value cannot break out into other options.

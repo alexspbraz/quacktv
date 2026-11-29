@@ -72,7 +72,7 @@ Right-click a channel to favourite, hide or move it, or to correct its guide mat
 |---|---|
 | **Playlists** | several at once, Live TV, VOD and radio apart, editable categories, search, favourites, recently watched, hide what you don't want, automatic refresh |
 | **Guide** | automatic channel matching, manual correction, timeline, search, local time zone, automatic updates |
-| **Playback** | audio tracks, subtitles (also from a file), picture shape, hardware decoding, automatic reconnect, network buffer |
+| **Playback** | seek bar and resume for films and episodes, audio tracks, subtitles (also from a file), picture shape, hardware decoding, automatic reconnect, network buffer |
 | **Window** | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
 
 <details>
@@ -86,6 +86,8 @@ Main window, when not typing in a box:
 | S | Stop |
 | M | Mute |
 | + / - | Volume |
+| Left / Right | Skip 10 seconds back / forward (films and files) |
+| Home | Start the film again (when not in a list) |
 | Up / Down | Previous / next channel (inside a list they move the selection) |
 | Page Up / Page Down | Previous / next channel |
 | 0-9 | Go to a channel number: the playlist's number, else the position in the list |
@@ -122,13 +124,15 @@ TV guide window:
 - DRM-protected channels do not play. They are marked with a lock.
 - Guides compressed as `.xz` are not supported; use `.gz` or plain XML.
 - A live stream that errors or goes silent for 15 seconds is reconnected up to five times.
-- Speed control works for films and local files, not live channels.
+- The seek bar and speed control are for films, episodes and local files, not live channels. A film you leave part-way continues from there next time.
 
 ## Your data and privacy
 
 QuackTV connects to the addresses in your playlists and guides, including the channel logos they name (logos can be turned off in Settings). It sends no telemetry.
 
 Data lives in `%LOCALAPPDATA%\QuackTV`, or in `data\` next to the program for the portable zips. Playlist and guide addresses are encrypted for your Windows account. **Individual stream addresses are not**, and with many providers they contain your password, so treat the database file as private.
+
+Resume positions are stored under a fingerprint of the address, not the address.
 
 Logs keep only the host and file type of each address, for one week.
 

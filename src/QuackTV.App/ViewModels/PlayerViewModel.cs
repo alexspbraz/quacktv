@@ -33,6 +33,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private string? _trackJson;
     private Aspect _aspect;
     private Dictionary<string, string> _engineOptions = [];
+    private readonly DispatcherTimer _progress = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private double _position, _duration;
+    private bool _loaded, _scrubbing;
+    private int _ticks;
+    private double _resumed, _brokeAt;
 
     public PlayerViewModel(Func<nint> videoWindow, AppSettings settings, Action toggleFullscreen, Action toggleMiniPlayer)
     {
@@ -56,8 +61,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _retry.Tick += (_, _) =>
         {
             _retry.Stop();
-            if (_last is { } last) Load(last.Url, last.Channel);
+            if (_last is { } last) Load(last.Url, last.Channel, _brokeAt);
         };
+        _progress.Tick += (_, _) => ReadProgress();
         _stall.Tick += (_, _) =>
         {
             _stall.Stop();
@@ -123,6 +129,104 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Set by the window: where a recording was left, and how to remember it.</summary>
+    public Func<string, double>? ResumeAt { get; set; }
+    public Action<string, double, double>? SaveResume { get; set; }
+
+    /// <summary>Extra engine options, for tests that run without a window.</summary>
+    public IReadOnlyDictionary<string, string>? EngineOverrides { get; set; }
+
+    /// <summary>A film, episode or file that is loaded and has a length: it gets the seek bar.</summary>
+    public bool CanSeek => Active && _loaded && _duration > 0 && CanChangeSpeed;
+
+    public double Duration => _duration;
+
+    /// <summary>Seconds into the recording. Setting it seeks, unless the slider is still being dragged.</summary>
+    public double Position
+    {
+        get => _position;
+        set
+        {
+            if (!CanSeek) return;
+            ShowPosition(Math.Clamp(value, 0, _duration));
+            if (!_scrubbing) SeekTo(_position);
+        }
+    }
+
+    public string TimeText => CanSeek ? $"{Clock(_position)} / {Clock(_duration)}" : "";
+
+    /// <summary>True while the slider's thumb is held; the jump happens on release.</summary>
+    public bool Scrubbing
+    {
+        get => _scrubbing;
+        set
+        {
+            if (_scrubbing == value) return;
+            _scrubbing = value;
+            if (!value && CanSeek) SeekTo(_position);
+        }
+    }
+
+    public void Skip(double seconds)
+    {
+        if (CanSeek) Position = _position + seconds;
+    }
+
+    public void StartOver()
+    {
+        if (!CanSeek) return;
+        _resumed = 0;
+        Position = 0;
+        Status = Paused ? "Paused" : "Playing";
+    }
+
+    private void SeekTo(double seconds) => _player?.Command("seek", Text(seconds), "absolute");
+
+    private void ShowPosition(double seconds)
+    {
+        _position = seconds;
+        Notify(nameof(Position));
+        Notify(nameof(TimeText));
+    }
+
+    private void ReadProgress()
+    {
+        if (_player is null || !_loaded) return;
+        if (Number(_player.Get("duration")) is { } duration && duration != _duration)
+        {
+            _duration = duration;
+            Notify(nameof(Duration));
+            Notify(nameof(CanSeek));
+        }
+        // Right after a seek the engine can still report the old time for a moment; the next tick corrects it.
+        if (!_scrubbing && Number(_player.Get("time-pos")) is { } position) ShowPosition(position);
+        if (++_ticks % 20 == 0) RememberPosition(); // every 10 s, in case the PC goes down
+    }
+
+    private void RememberPosition()
+    {
+        if (CanSeek && _last is { } last) SaveResume?.Invoke(last.Url, _position, _duration);
+    }
+
+    private void ForgetProgress()
+    {
+        _progress.Stop();
+        (_loaded, _scrubbing, _position, _duration, _ticks) = (false, false, 0, 0, 0);
+        Notify(nameof(CanSeek));
+        Notify(nameof(Position));
+        Notify(nameof(Duration));
+        Notify(nameof(TimeText));
+    }
+
+    private static double? Number(string? text) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    private static string Clock(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+    }
+
     /// <summary>Only for recordings: a live stream played faster runs out of data, and slower falls out of its window.</summary>
     public bool CanChangeSpeed => _last is not { } last || !ReconnectPolicy.Applies(last.Url, failed: false, last.Channel?.Kind == ChannelKind.Vod);
 
@@ -178,17 +282,21 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             Status = "That address is not a supported stream or file.";
             return;
         }
+        RememberPosition();
         _reconnect.Reset();
         _last = (url, channel);
         Log.Info($"play {channel?.Name} {url}");
         Speed = 1;
         _player?.Set("speed", "1"); // a live channel cannot take over the speed of the film before it
         Title = channel?.Name ?? "";
-        Load(url, channel);
+        var recording = !ReconnectPolicy.Applies(url, failed: false, channel?.Kind == ChannelKind.Vod);
+        _resumed = recording ? ResumeAt?.Invoke(url) ?? 0 : 0;
+        Load(url, channel, _resumed);
     }
 
-    private void Load(string url, ChannelEntry? channel)
+    private void Load(string url, ChannelEntry? channel, double startAt = 0)
     {
+        ForgetProgress();
         _retry.Stop();
         _stall.Stop();
         try
@@ -198,7 +306,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             _last = (url, channel);
             Active = true;
             player.Set("pause", "no");
-            player.Load(url, channel?.UserAgent, channel?.Referrer, channel?.Headers);
+            player.Load(url, channel?.UserAgent, channel?.Referrer, channel?.Headers, startAt);
             if (ReconnectPolicy.Applies(url, failed: true)) _stall.Start(); // a server that never answers
         }
         catch (Exception ex) when (ex is DllNotFoundException or InvalidOperationException)
@@ -211,6 +319,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private void StopPlayback()
     {
+        RememberPosition();
+        ForgetProgress();
         _retry.Stop();
         _stall.Stop();
         _player?.Command("stop");
@@ -225,6 +335,10 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _stall.Stop();
         if (!Active) return;
         Log.Warn($"stream dropped: {error ?? "ended"}");
+        // A broken-off film continues where it broke; a finished one is forgotten.
+        _brokeAt = CanSeek && failed ? _position : 0;
+        if (CanSeek && _last is { } done) SaveResume?.Invoke(done.Url, failed ? _position : _duration, _duration);
+        ForgetProgress();
         if (_last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.Kind == ChannelKind.Vod) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {
             _player?.Command("stop");
@@ -270,7 +384,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private MpvPlayer CreatePlayer()
     {
         _engineOptions = _settings.EngineOptions();
-        var player = new MpvPlayer(_videoWindow(), _engineOptions);
+        var options = new Dictionary<string, string>(_engineOptions);
+        foreach (var (name, value) in EngineOverrides ?? new Dictionary<string, string>()) options[name] = value;
+        var player = new MpvPlayer(_videoWindow(), options);
         player.Message += (level, text) => Log.Target?.Write(level, text); // redacted by the log
         // Events queued by an engine that has since been replaced (a settings change) are ignored.
         void OnUi(Action action) => _ui.BeginInvoke(() =>
@@ -280,8 +396,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         player.PropertyChanged += (name, value) => OnUi(() => OnPlayerProperty(name, value));
         player.FileLoaded += () => OnUi(() =>
         {
-            Status = "Playing";
+            Status = _resumed > 0 ? $"Resumed at {Clock(_resumed)}" : "Playing";
             _reconnect.Playing(DateTimeOffset.UtcNow);
+            _loaded = true;
+            if (CanChangeSpeed) _progress.Start();
+            ReadProgress();
         });
         player.Ended += error => OnUi(() => Dropped(error, failed: error is not null));
         _player = player;
@@ -360,6 +479,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        RememberPosition();
+        _progress.Stop();
         _retry.Stop();
         _stall.Stop();
         _player?.Dispose();

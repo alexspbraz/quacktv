@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private WindowState _stateBeforeMini;
     private readonly AppSettings _settings;
     private readonly AppPaths _paths;
+    private Task _resumeWrites = Task.CompletedTask;
     private readonly LibraryViewModel _library;
 
     public MainWindow(Library library, PlaylistService playlists, EpgService epg, AppSettings settings, AppPaths paths, string? openOnStart)
@@ -37,6 +38,10 @@ public partial class MainWindow : Window
         LibraryView.DataContext = GuideView.DataContext = model;
         model.Announce = _player.Announce;
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
+        _player.ResumeAt = library.ResumeAt;
+        // Off the UI thread (a write waits while an import holds the database), in order, and finished before exit.
+        _player.SaveResume = (url, position, duration) =>
+            _resumeWrites = _resumeWrites.ContinueWith(_ => library.SaveResume(url, position, duration), TaskScheduler.Default);
         PreviewKeyDown += OnKey;
         // Over the video, which cannot raise WPF events itself.
         PreviewMouseDoubleClick += (_, e) =>
@@ -234,6 +239,11 @@ public partial class MainWindow : Window
         else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.FocusSearch();
         else if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) LibraryView.ShowTimeline();
         else if (typing) return;
+        // Left and right skip in a film. Sliders, drop-downs and the section tabs need the arrows themselves.
+        else if (e.Key is Key.Left or Key.Right && _player.CanSeek && Keyboard.Modifiers == ModifierKeys.None
+                 && e.OriginalSource is not (Slider or ComboBox or ComboBoxItem or RadioButton))
+            _player.Skip(e.Key == Key.Right ? 10 : -10);
+        else if (e.Key == Key.Home && _player.CanSeek && e.OriginalSource is not (ListBoxItem or ListBox or Slider)) _player.StartOver();
         else if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control && !_fullscreen) ShowSettings();
         else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.Control) ToggleMiniPlayer();
         else if (e.Key == Key.T && Keyboard.Modifiers == ModifierKeys.Control) Topmost = _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
@@ -265,6 +275,7 @@ public partial class MainWindow : Window
     {
         SaveSettings();
         _player.Dispose(); // before WPF destroys the video window mpv is drawing into
+        _resumeWrites.Wait(TimeSpan.FromSeconds(3));
         base.OnClosing(e);
     }
 }

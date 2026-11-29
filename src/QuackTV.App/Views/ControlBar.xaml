@@ -3,7 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource PanelBrush}"
              TextElement.Foreground="{DynamicResource TextBrush}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+    </UserControl.Resources>
     <DockPanel Margin="10,8">
+        <!-- Only for films, episodes and files: a live channel has nowhere to seek to. -->
+        <DockPanel x:Name="SeekRow" DockPanel.Dock="Top" Margin="6,0,6,6" Visibility="{Binding CanSeek, Mode=OneWay, Converter={StaticResource Visible}}">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
+            <Slider Maximum="{Binding Duration, Mode=OneWay}" Value="{Binding Position}" IsMoveToPointEnabled="True"
+                    SmallChange="10" LargeChange="60" VerticalAlignment="Center" AutomationProperties.Name="Position"
+                    Thumb.DragStarted="OnScrubStart" Thumb.DragCompleted="OnScrubEnd" />
+        </DockPanel>
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
             <Button Command="{Binding PlayPause}" ToolTip="Play / pause (Space)" AutomationProperties.Name="Play or pause">
                 <Button.Style>
