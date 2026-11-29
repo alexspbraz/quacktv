@@ -285,6 +285,23 @@
     "Guide addresses or files": "Endereços ou ficheiros do guia",
     "Use at most {0} guide addresses.": "Use no máximo {0} endereços de guia.",
     "Each guide must be an http or https address, or an existing file.": "Cada guia tem de ser um endereço http ou https, ou um ficheiro existente.",
-    "Browse for a guide file": "Procurar um ficheiro de guia"
+    "Browse for a guide file": "Procurar um ficheiro de guia",
+    "This server does not answer like an Xtream server.": "Este servidor não responde como um servidor Xtream.",
+    "This account has expired.": "Esta conta expirou.",
+    "The server refused the login. Check the username and password.": "O servidor recusou o início de sessão. Confirme o nome de utilizador e a palavra-passe.",
+    "The server sent an unreadable answer.": "O servidor enviou uma resposta ilegível.",
+    "_M3U address or file": "Endereço ou ficheiro _M3U",
+    "_Xtream login": "Início de sessão _Xtream",
+    "M3U address or file": "Endereço ou ficheiro M3U",
+    "Xtream login": "Início de sessão Xtream",
+    "_Server": "_Servidor",
+    "Server": "Servidor",
+    "_Username": "Nome de _utilizador",
+    "Username": "Nome de utilizador",
+    "_Password": "_Palavra-passe",
+    "Password": "Palavra-passe",
+    "Enter the server, username and password.": "Indique o servidor, o nome de utilizador e a palavra-passe.",
+    "Playlist type": "Tipo de lista",
+    "Browse for a playlist file": "Procurar um ficheiro de lista"
   }
 }

@@ -18,7 +18,17 @@ public sealed partial class PlaylistDialog : Window
         InitializeComponent();
         Title = existing is null ? L.T("Add playlist") : L.T("Edit playlist");
         NameBox.Text = existing?.Name ?? "";
-        SourceBox.Text = existing?.Source ?? "";
+        XtreamChoice.IsCheckedChanged += (_, _) =>
+        {
+            XtreamPanel.IsVisible = XtreamChoice.IsChecked == true;
+            M3uPanel.IsVisible = !XtreamPanel.IsVisible;
+        };
+        if (XtreamAccount.Parse(existing?.Source ?? "") is { } account)
+        {
+            XtreamChoice.IsChecked = true;
+            (ServerBox.Text, UserBox.Text, PasswordBox.Text) = (account.Server, account.User, account.Password);
+        }
+        else SourceBox.Text = existing?.Source ?? "";
         Select(RefreshBox, existing?.RefreshHours ?? 0);
         EpgBox.Text = existing?.EpgOverride ?? "";
         Select(EpgHoursBox, existing?.EpgHours ?? 12);
@@ -50,11 +60,24 @@ public sealed partial class PlaylistDialog : Window
 
     private void Save()
     {
-        var source = (SourceBox.Text ?? "").Trim().Trim('"', '\'');
-        if (!Valid(source))
+        string source;
+        if (XtreamChoice.IsChecked == true)
         {
-            Error.Text = L.T("Enter an http or https address, or choose an existing file.");
-            return;
+            if (XtreamAccount.From(ServerBox.Text ?? "", (UserBox.Text ?? "").Trim(), PasswordBox.Text ?? "") is not { } account)
+            {
+                Error.Text = L.T("Enter the server, username and password.");
+                return;
+            }
+            source = account.Source;
+        }
+        else
+        {
+            source = (SourceBox.Text ?? "").Trim().Trim('"', '\'');
+            if (!Valid(source))
+            {
+                Error.Text = L.T("Enter an http or https address, or choose an existing file.");
+                return;
+            }
         }
         var epg = (EpgBox.Text ?? "").Trim().Trim('"', '\'').ReplaceLineEndings("\n");
         var guides = GuideList.Split(epg, int.MaxValue);

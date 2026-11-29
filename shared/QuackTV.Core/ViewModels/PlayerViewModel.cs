@@ -205,7 +205,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private void RememberPosition()
     {
-        if (CanSeek && _last is { } last) SaveResume?.Invoke(last.Url, _position, _duration);
+        if (CanSeek && _last is { } last) SaveResume?.Invoke(last.Channel?.ResumeAs ?? last.Url, _position, _duration);
     }
 
     private void ForgetProgress()
@@ -305,7 +305,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _player?.Set("speed", "1"); // a live channel cannot take over the speed of the film before it
         Title = channel?.Name ?? "";
         var recording = !ReconnectPolicy.Applies(url, failed: false, channel?.Kind == ChannelKind.Vod);
-        _resumed = recording ? ResumeAt?.Invoke(url) ?? 0 : 0;
+        _resumed = recording ? ResumeAt?.Invoke(channel?.ResumeAs ?? url) ?? 0 : 0;
         Load(url, channel, _resumed);
     }
 
@@ -354,7 +354,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Log.Warn($"stream dropped: {error ?? "ended"}");
         // A broken-off film continues where it broke; a finished one is forgotten.
         _brokeAt = CanSeek && failed ? _position : 0;
-        if (CanSeek && _last is { } done) SaveResume?.Invoke(done.Url, failed ? _position : _duration, _duration);
+        if (CanSeek && _last is { } done) SaveResume?.Invoke(done.Channel?.ResumeAs ?? done.Url, failed ? _position : _duration, _duration);
         ForgetProgress();
         if (_settings.AutoReconnect && _last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.Kind == ChannelKind.Vod) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {

@@ -285,6 +285,23 @@
     "Guide addresses or files": "",
     "Use at most {0} guide addresses.": "",
     "Each guide must be an http or https address, or an existing file.": "",
-    "Browse for a guide file": ""
+    "Browse for a guide file": "",
+    "This server does not answer like an Xtream server.": "",
+    "This account has expired.": "",
+    "The server refused the login. Check the username and password.": "",
+    "The server sent an unreadable answer.": "",
+    "_M3U address or file": "",
+    "_Xtream login": "",
+    "M3U address or file": "",
+    "Xtream login": "",
+    "_Server": "",
+    "Server": "",
+    "_Username": "",
+    "Username": "",
+    "_Password": "",
+    "Password": "",
+    "Enter the server, username and password.": "",
+    "Playlist type": "",
+    "Browse for a playlist file": ""
   }
 }

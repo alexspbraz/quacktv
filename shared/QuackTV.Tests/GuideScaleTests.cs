@@ -8,6 +8,7 @@ using Xunit.Abstractions;
 namespace QuackTV.Tests;
 
 /// <summary>50,000 channels sharing 2,000 guide channels with a week of hourly programmes (336,000).</summary>
+[Collection("Memory and timing")] // measured one at a time
 public sealed class GuideScaleTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("quacktv-scale-").FullName;

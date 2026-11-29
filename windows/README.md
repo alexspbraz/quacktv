@@ -20,7 +20,7 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 
 | | |
 |---|---|
-| Playlists | M3U and M3U8 from a web address or a file, several at once, automatic refresh |
+| Playlists | M3U and M3U8 from a web address or a file, or an Xtream Codes login, several at once, automatic refresh |
 | Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites in your own order, recently watched, continue watching, sort by name |
 | TV guide | XMLTV (plain, `.gz` or `.xz`), up to five guides per playlist, what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
 | Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films |
@@ -67,7 +67,7 @@ Get-FileHash .\QuackTV-x.y.z-setup.exe
 
 ## First steps
 
-1. Click **+** and paste your M3U playlist address, or choose a file.
+1. Click **+** and paste your M3U playlist address, or choose a file. With an Xtream Codes account, choose **Xtream login** and enter the server, user name and password.
 2. For a TV guide, paste its XMLTV address into **Guide addresses or files**, one a line if you have several (up to five; for a channel in more than one, the first wins). Left empty, QuackTV uses the one your playlist names, if it can read it.
 3. Double-click a channel.
 

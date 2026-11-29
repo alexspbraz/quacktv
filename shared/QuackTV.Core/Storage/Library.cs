@@ -171,8 +171,8 @@ public sealed class Library
         UPDATE favourite SET sort=rowid;
         """;
 
-    // Version 7: several guides per playlist. src is the epg_source the rows came from; 0 is a guide stored before.
-    private const string MultiGuideSchema = """
+    // Version 7: several guides per playlist; Xtream logins. src is the epg_source the rows came from; 0 is a guide stored before.
+    private const string Version7Schema = """
         CREATE TABLE epg_source(
             id INTEGER PRIMARY KEY AUTOINCREMENT, playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
             key TEXT NOT NULL, etag TEXT, modified INTEGER, shadowed TEXT NOT NULL DEFAULT '', UNIQUE(playlist_id, key));
@@ -183,6 +183,7 @@ public sealed class Library
         INSERT INTO epg_channel_new(playlist_id, xmltv_id, names, icon) SELECT playlist_id, xmltv_id, names, icon FROM epg_channel;
         DROP TABLE epg_channel;
         ALTER TABLE epg_channel_new RENAME TO epg_channel;
+        ALTER TABLE channel ADD COLUMN resume_as TEXT;
         """;
 
     private const int RecentLimit = 100;
@@ -207,7 +208,7 @@ public sealed class Library
         if (version < 4) Command(db, CategorySchema).ExecuteNonQuery();
         if (version < 5) Command(db, ResumeSchema).ExecuteNonQuery();
         if (version < 6) Command(db, FavouriteOrderSchema).ExecuteNonQuery();
-        if (version < 7) Command(db, MultiGuideSchema).ExecuteNonQuery();
+        if (version < 7) Command(db, Version7Schema).ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -243,10 +244,10 @@ public sealed class Library
         var insert = db.CreateCommand();
         insert.CommandText = """
             INSERT INTO channel(playlist_id, key, name, search, grp, url, tvg_id, tvg_name, logo, language, country,
-                                shift, chno, user_agent, referrer, headers, source_grp, detected_vod, vod, protected)
-            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14,$p15,$p4,$p16,$p16,$p17)
+                                shift, chno, user_agent, referrer, headers, source_grp, detected_vod, vod, protected, resume_as)
+            VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14,$p15,$p4,$p16,$p16,$p17,$p18)
             """;
-        var p = new SqliteParameter[18];
+        var p = new SqliteParameter[19];
         for (var i = 0; i < p.Length; i++) p[i] = insert.Parameters.Add(new SqliteParameter { ParameterName = $"$p{i}" });
 
         var count = 0;
@@ -256,7 +257,7 @@ public sealed class Library
             object?[] values =
             [
                 playlistId, Key(c), c.Name, TextFold.Fold(c.Name), c.Group ?? "", c.Url, c.TvgId, c.TvgName, c.Logo,
-                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, (int)c.Kind, c.IsProtected,
+                c.Language, c.Country, c.Shift, c.ChannelNumber, c.UserAgent, c.Referrer, c.Headers, (int)c.Kind, c.IsProtected, c.ResumeAs,
             ];
             for (var i = 0; i < p.Length; i++) p[i].Value = values[i] ?? DBNull.Value;
             insert.ExecuteNonQuery();
@@ -284,7 +285,7 @@ public sealed class Library
             LEFT JOIN hidden h ON h.playlist_id=c.playlist_id AND h.key=c.key
             LEFT JOIN hidden_group g ON g.playlist_id=c.playlist_id AND g.grp=c.grp
             {(filter.Kind == FilterKind.Recent ? "JOIN history w ON w.playlist_id=c.playlist_id AND w.key=c.key" : "")}
-            {(filter.Kind == FilterKind.Continue ? "JOIN resume s ON s.key=resume_key(c.url)" : "")}
+            {(filter.Kind == FilterKind.Continue ? "JOIN resume s ON s.key=resume_key(IFNULL(c.resume_as, c.url))" : "")}
             WHERE {(filter.Kind == FilterKind.Group ? "" : "+")}c.playlist_id=$p0
             """);
         sql.Append(filter.Kind switch
@@ -334,7 +335,7 @@ public sealed class Library
 
     public ChannelEntry? Get(long channelId) => Query(
         """
-        SELECT name, url, tvg_id, tvg_name, logo, grp, language, country, shift, chno, user_agent, referrer, headers, vod, protected
+        SELECT name, url, tvg_id, tvg_name, logo, grp, language, country, shift, chno, user_agent, referrer, headers, vod, protected, resume_as, key
         FROM channel WHERE id=$p0
         """,
         r => new ChannelEntry(r.GetString(0), r.GetString(1))
@@ -342,6 +343,7 @@ public sealed class Library
             TvgId = Text(r, 2), TvgName = Text(r, 3), Logo = Text(r, 4), Group = Text(r, 5), Language = Text(r, 6),
             Country = Text(r, 7), Shift = r.GetDouble(8), ChannelNumber = Text(r, 9), UserAgent = Text(r, 10),
             Referrer = Text(r, 11), Headers = Text(r, 12), Kind = (ChannelKind)r.GetInt32(13), IsProtected = r.GetBoolean(14),
+            ResumeAs = Text(r, 15), Key = r.GetString(16),
         },
         channelId).FirstOrDefault();
 
@@ -837,7 +839,7 @@ public sealed class Library
         ? $"INSERT OR IGNORE INTO {table}(playlist_id, {column}) VALUES($p0, $p1)"
         : $"DELETE FROM {table} WHERE playlist_id=$p0 AND {column}=$p1", playlistId, value);
 
-    private static string Key(ChannelEntry c) =>
+    private static string Key(ChannelEntry c) => c.Key ??
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{c.TvgId}\n{c.Url}")), 0, 16);
 
     private SqliteConnection Open()

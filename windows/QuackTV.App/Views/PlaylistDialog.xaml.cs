@@ -13,13 +13,21 @@ public partial class PlaylistDialog : Window
     public PlaylistDialog(Playlist? existing)
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height;
         Title = existing is null ? L.T("Add playlist") : L.T("Edit playlist");
         NameBox.Text = existing?.Name ?? "";
-        SourceBox.Text = existing?.Source ?? "";
+        if (XtreamAccount.Parse(existing?.Source ?? "") is { } account)
+        {
+            XtreamChoice.IsChecked = true;
+            (ServerBox.Text, UserBox.Text, PasswordBox.Password) = (account.Server, account.User, account.Password);
+        }
+        else SourceBox.Text = existing?.Source ?? "";
         RefreshBox.SelectedValue = (existing?.RefreshHours ?? 0).ToString();
         EpgBox.Text = existing?.EpgOverride ?? "";
         EpgHoursBox.SelectedValue = (existing?.EpgHours ?? 12).ToString();
         Loaded += (_, _) => (existing is null ? SourceBox : NameBox).Focus();
+        // Chosen by the user, so move on to the first field that appeared.
+        XtreamChoice.Click += (_, _) => Dispatcher.BeginInvoke(() => ServerBox.Focus());
     }
 
     public string PlaylistName { get; private set; } = "";
@@ -27,6 +35,14 @@ public partial class PlaylistDialog : Window
     public int RefreshHours { get; private set; }
     public string EpgAddress { get; private set; } = "";
     public int EpgHours { get; private set; }
+
+    private void OnKind(object sender, RoutedEventArgs e)
+    {
+        if (XtreamPanel is null) return; // while the window is still being built
+        var xtream = XtreamChoice.IsChecked == true;
+        XtreamPanel.Visibility = xtream ? Visibility.Visible : Visibility.Collapsed;
+        M3uPanel.Visibility = xtream ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void OnBrowse(object sender, RoutedEventArgs e)
     {
@@ -43,14 +59,26 @@ public partial class PlaylistDialog : Window
 
     private void OnSave(object sender, RoutedEventArgs e)
     {
-        Source = SourceBox.Text.Trim().Trim('"');
-        var valid = PlaylistService.IsRemote(Source)
-            ? Uri.TryCreate(Source, UriKind.Absolute, out _)
-            : Path.IsPathFullyQualified(Source) && File.Exists(Source);
-        if (!valid)
+        if (XtreamChoice.IsChecked == true)
         {
-            Error.Text = L.T("Enter an http or https address, or choose an existing file.");
-            return;
+            if (XtreamAccount.From(ServerBox.Text, UserBox.Text.Trim(), PasswordBox.Password) is not { } account)
+            {
+                Error.Text = L.T("Enter the server, username and password.");
+                return;
+            }
+            Source = account.Source;
+        }
+        else
+        {
+            Source = SourceBox.Text.Trim().Trim('"');
+            var valid = PlaylistService.IsRemote(Source)
+                ? Uri.TryCreate(Source, UriKind.Absolute, out _)
+                : Path.IsPathFullyQualified(Source) && File.Exists(Source);
+            if (!valid)
+            {
+                Error.Text = L.T("Enter an http or https address, or choose an existing file.");
+                return;
+            }
         }
         EpgAddress = EpgBox.Text.Trim().Trim('"').ReplaceLineEndings("\n");
         var guides = GuideList.Split(EpgAddress, int.MaxValue);

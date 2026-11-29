@@ -26,6 +26,10 @@ public sealed record ChannelEntry(string Name, string Url)
     public ChannelKind Kind { get; init; }
     /// <summary>The playlist marks it as DRM-protected, which is not supported.</summary>
     public bool IsProtected { get; init; }
+    /// <summary>The channel key, where the address must not decide it (an Xtream address holds the password).</summary>
+    public string? Key { get; init; }
+    /// <summary>What the resume point is kept under instead of the address, for the same reason.</summary>
+    public string? ResumeAs { get; init; }
 }
 
 /// <summary>Streaming M3U / extended M3U reader. Everything in the file is untrusted text.</summary>

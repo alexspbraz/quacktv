@@ -22,7 +22,9 @@ To move or back up your library, close QuackTV and copy the whole folder. Playli
 
 | Setting | Meaning |
 |---|---|
-| Address or file | an `http` or `https` M3U address, or a local file |
+| M3U address or file / Xtream login | which of the two the playlist is |
+| Address or file | M3U: an `http` or `https` address, or a local file |
+| Server, Username, Password | Xtream: the provider's address (`host:port` is enough) and your account; the guide comes from the same server unless you give one |
 | Automatic refresh | never, or every 6, 12 or 24 hours |
 | Guide addresses or files | up to five XMLTV addresses or files, one a line, plain, `.gz` or `.xz`; for a channel in more than one, the first wins; empty uses the ones the playlist names |
 | Guide update | only when asked, or every 6, 12 or 24 hours |
