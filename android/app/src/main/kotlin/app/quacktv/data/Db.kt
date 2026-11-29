@@ -392,7 +392,8 @@ interface LibraryDao {
         ORDER BY start LIMIT :limit""")
     suspend fun schedule(playlistId: Long, channel: String, from: Long, to: Long, limit: Int): List<Airing>
 
-    @Query("SELECT id, `key`, tvgId, tvgName, name FROM channel WHERE playlistId = :playlistId AND id > :after ORDER BY id LIMIT :limit")
+    // Not a show's own row: it has no guide and a programme search must not land on it.
+    @Query("SELECT id, `key`, tvgId, tvgName, name FROM channel WHERE playlistId = :playlistId AND id > :after AND url <> '' ORDER BY id LIMIT :limit")
     suspend fun matchRows(playlistId: Long, after: Long, limit: Int): List<MatchRow>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertMaps(items: List<EpgMap>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: EpgMap)

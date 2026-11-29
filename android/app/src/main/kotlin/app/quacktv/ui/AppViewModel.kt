@@ -126,12 +126,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         browse.update { Browse(kind = Kind.VOD, search = it.search, series = on) }
     }
 
+    private var opening: kotlinx.coroutines.Job? = null
+
     fun openShow(row: ChannelRow) {
         val key = row.showKey ?: return
+        // A slower answer for the show opened before must not speak for this one.
+        opening?.cancel()
         showStatus.value = null
         browse.update { it.copy(kind = Kind.VOD, show = ShowRef(key, row.name), season = null) }
         val showId = row.showId ?: return
-        viewModelScope.launch {
+        opening = viewModelScope.launch {
             showStatus.value = tr("Loading episodes…")
             showStatus.value = try {
                 repo.openShow(row.playlistId, showId)
