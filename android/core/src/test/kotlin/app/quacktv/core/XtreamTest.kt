@@ -111,6 +111,46 @@ class XtreamTest {
         assertEquals("5", films[0].name)
     }
 
+    @Test fun aShowIsARowThatCannotBePlayed() {
+        val shows = XtreamReader.shows(account, XtreamReader.categories(sample("series-categories")), sample("series")).toList()
+        assertEquals(listOf("The Fake Show", "Empty Show"), shows.map { it.name })
+        assertEquals(listOf("", ""), shows.map { it.url })
+        assertEquals(listOf("The Fake Show", "Empty Show"), shows.map { it.series })
+        assertEquals(listOf("300", "301"), shows.map { it.showId })
+        assertEquals(listOf("Comedy", null), shows.map { it.group })
+        assertEquals(listOf("http://127.0.0.1:8795/poster.png", null), shows.map { it.logo })
+        assertEquals(listOf(Kind.VOD, Kind.VOD), shows.map { it.kind })
+        assertEquals(account.key("series", "300"), shows[0].key)
+    }
+
+    @Test fun readsTheEpisodesOfAShow() {
+        val episodes = XtreamReader.episodes(account, "300", "The Fake Show", sample("series-info"))
+        assertEquals(listOf(1 to 1, 1 to 2, 2 to 1), episodes.map { it.season to it.episode })
+        assertEquals("The Fake Show - S01E01", episodes[0].name)
+        assertEquals("http://127.0.0.1:8795/series/demo/demo/401.mp4", episodes[0].url)
+        assertEquals(account.key("episode", "401"), episodes[0].key)
+        assertEquals(listOf("The Fake Show" to "300"), episodes.map { it.series to it.showId }.distinct())
+        assertEquals(listOf(Kind.VOD), episodes.map { it.kind }.distinct())
+        assertEquals(emptyList<Any>(), XtreamReader.episodes(account, "301", "Empty Show", sample("series-info-empty")))
+    }
+
+    @Test fun readsUntidyEpisodes() {
+        fun read(json: String) = XtreamReader.episodes(account, "9", "Show", text(json))
+        // Seasons as a list of lists, no season field, no title, no extension, out of order, and junk.
+        val untidy = read(
+            """{"seasons":[1],"episodes":[[{"id":2,"episode_num":"2","season":"3"},{"id":1,"episode_num":1,"season":3}],
+            [{"id":"../x"},7,null]],"info":[]}""",
+        )
+        assertEquals(listOf("Show S03E01", "Show S03E02"), untidy.map { it.name })
+        assertEquals("http://127.0.0.1:8795/series/demo/demo/1.mp4", untidy[0].url)
+        // The season is the object's key when the episode does not say.
+        assertEquals(listOf(4), read("""{"episodes":{"4":[{"id":1}]}}""").map { it.season })
+        for (empty in listOf("{}", """{"episodes":null}""", """{"episodes":[]}""", "[]", "false", ""))
+            assertEquals(empty, emptyList<Any>(), read(empty))
+        assertThrows(PlaylistException::class.java) { read("<html>") }
+        assertThrows(PlaylistException::class.java) { read("""{"episodes":{"1":[{"id":1},""") }
+    }
+
     @Test fun theLoginNeverReachesALog() {
         val secret = XtreamAccount("http://host:8080/panel", "alice", "s3cret")
         val lines = listOf(

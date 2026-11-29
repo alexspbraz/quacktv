@@ -3,12 +3,14 @@ package app.quacktv.core
 
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
+import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * An Xtream login. It is stored as an ordinary playlist source, server/player_api.php?username=&password=, so it needs
@@ -79,6 +81,7 @@ data class XtreamAccount(val server: String, val user: String, val password: Str
 /** Reads the API's answers. They are untrusted and untidy: numbers arrive as strings, fields are null or missing. */
 object XtreamReader {
     private const val UNREADABLE = "The server sent an unreadable answer."
+    private const val MAX_EPISODES = 20_000
 
     /** Checks the answer to the login call. [now] in Unix seconds. */
     fun checkLogin(answer: InputStream, now: Long) {
@@ -104,6 +107,84 @@ object XtreamReader {
         }
     }
 
+    /** One row per show, which cannot be played itself: its empty address says so. */
+    fun shows(account: XtreamAccount, categories: Map<String, String>, input: InputStream): Sequence<ChannelEntry> =
+        objects(input).mapNotNull { item ->
+            val id = item.id("series_id") ?: return@mapNotNull null
+            val show = entry(account, categories, item, id, "", account.key("series", id), Kind.VOD)
+            show.copy(logo = picture(account, item["cover"]), series = show.name, showId = id)
+        }
+
+    /**
+     * The episodes in a get_series_info answer, in order. "episodes" is an object keyed by season, or a list of
+     * lists, or empty. One show is small, so a list is returned; it is still read as a stream.
+     */
+    fun episodes(account: XtreamAccount, showId: String, show: String, input: InputStream): List<ChannelEntry> {
+        val found = ArrayList<ChannelEntry>()
+        fun season(reader: JsonReader, key: Int) {
+            if (reader.peek() != JsonToken.BEGIN_ARRAY) return reader.skipValue()
+            reader.beginArray()
+            while (reader.hasNext()) {
+                if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+                    reader.skipValue()
+                    continue
+                }
+                val item = fields(reader)
+                val id = item.id("id") ?: continue
+                val season = item["season"]?.toIntOrNull() ?: key
+                val episode = item["episode_num"]?.toIntOrNull() ?: 0
+                found.add(
+                    ChannelEntry(
+                        name = item["title"] ?: "%s S%02dE%02d".format(Locale.ROOT, show, season, episode),
+                        url = account.recording("series", id, item.id("container_extension") ?: "mp4"),
+                        kind = Kind.VOD, key = account.key("episode", id),
+                        series = show, season = season, episode = episode, showId = showId,
+                    ),
+                )
+                if (found.size > MAX_EPISODES) throw PlaylistException(UNREADABLE)
+            }
+            reader.endArray()
+        }
+        val stream = input.buffered()
+        if (blank(stream)) return found
+        try {
+            val reader = JsonReader(stream.reader())
+            if (reader.peek() != JsonToken.BEGIN_OBJECT) return found
+            reader.beginObject()
+            while (reader.hasNext()) {
+                if (reader.nextName() != "episodes") {
+                    reader.skipValue()
+                } else if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                    reader.beginObject()
+                    while (reader.hasNext()) season(reader, reader.nextName().toIntOrNull() ?: 0)
+                    reader.endObject()
+                } else if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                    reader.beginArray()
+                    var key = 0
+                    while (reader.hasNext()) season(reader, ++key)
+                    reader.endArray()
+                } else {
+                    reader.skipValue()
+                }
+            }
+            reader.endObject()
+        } catch (_: IOException) {
+            throw PlaylistException(UNREADABLE)
+        } catch (_: IllegalStateException) {
+            throw PlaylistException(UNREADABLE)
+        }
+        return found.sortedWith(compareBy({ it.season }, { it.episode }))
+    }
+
+    /** Leaves the stream at its start. True when there is nothing but white space. */
+    private fun blank(stream: BufferedInputStream): Boolean {
+        stream.mark(1024)
+        var first = stream.read()
+        while (first >= 0 && first.toChar().isWhitespace()) first = stream.read()
+        if (first >= 0) stream.reset()
+        return first < 0
+    }
+
     /** One object's plain values, trimmed and not empty; anything nested is passed over. */
     private fun fields(reader: JsonReader): Map<String, String> {
         val values = HashMap<String, String>()
@@ -122,11 +203,7 @@ object XtreamReader {
     /** The objects of a list, one at a time. A provider with nothing may send false, null, {} or nothing. */
     private fun objects(input: InputStream): Sequence<Map<String, String>> = sequence {
         val stream = input.buffered()
-        stream.mark(1024)
-        var first = stream.read()
-        while (first >= 0 && first.toChar().isWhitespace()) first = stream.read()
-        if (first < 0) return@sequence
-        stream.reset()
+        if (blank(stream)) return@sequence
         try {
             val reader = JsonReader(stream.reader())
             when (reader.peek()) {

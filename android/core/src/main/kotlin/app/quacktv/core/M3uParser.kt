@@ -28,7 +28,25 @@ data class ChannelEntry(
     val kind: Int = Kind.LIVE,
     /** A stable key chosen by the source; null derives one from the address. */
     val key: String? = null,
+    /** The show an episode belongs to, or the show itself. */
+    val series: String? = null,
+    val season: Int = 0,
+    val episode: Int = 0,
+    /** The provider's id of the show (Xtream). */
+    val showId: String? = null,
 )
+
+data class EpisodeName(val show: String, val season: Int, val episode: Int)
+
+private val episodePattern = Regex("""^(.*?)[\s._-]+S(\d{1,2})[\s._-]*E(\d{1,4})\b""", RegexOption.IGNORE_CASE)
+private val edgeSeparators = Regex("""^[\s._-]+|[\s._-]+$""")
+
+/** "The Show - S01E02" is episode 2 of season 1 of "The Show". The same rule as the desktop apps. */
+fun episodeOf(name: String): EpisodeName? {
+    val (show, season, episode) = episodePattern.find(name)?.destructured ?: return null
+    val title = edgeSeparators.replace(show, "")
+    return if (title.isEmpty()) null else EpisodeName(title, season.toInt(), episode.toInt())
+}
 
 /** Where a channel belongs. Stored as these numbers. */
 object Kind {
@@ -141,8 +159,15 @@ class M3uParser(private val source: UrlSource, private val baseAddress: String? 
 
         val a = pending.attributes
         fun value(key: String) = a[key]?.trim()?.takeIf { it.isNotEmpty() }
+        val name = pending.title.ifEmpty { value("tvg-name") ?: nameFromUrl(url) }
+        val kind = kindOf(url, value("tvg-type"), value("group-title") ?: pending.group, value("radio").toBoolean())
+        // Live and radio entries are never grouped.
+        val show = if (kind == Kind.VOD) episodeOf(name) else null
         return ChannelEntry(
-            name = pending.title.ifEmpty { value("tvg-name") ?: nameFromUrl(url) },
+            name = name,
+            series = show?.show,
+            season = show?.season ?: 0,
+            episode = show?.episode ?: 0,
             url = url,
             tvgId = value("tvg-id"),
             tvgName = value("tvg-name"),
@@ -155,7 +180,7 @@ class M3uParser(private val source: UrlSource, private val baseAddress: String? 
             userAgent = pending.userAgent,
             referrer = pending.referrer,
             headers = pending.headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }.ifEmpty { null },
-            kind = kindOf(url, value("tvg-type"), value("group-title") ?: pending.group, value("radio").toBoolean()),
+            kind = kind,
         )
     }
 
