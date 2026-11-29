@@ -6,12 +6,23 @@ using SkiaSharp;
 
 namespace QuackTV.Linux;
 
-/// <summary>Attached property <c>Logo.Url</c> for an Image: loads in the background and keeps a few hundred decoded.</summary>
+/// <summary>
+/// Attached property <c>Logo.Url</c> for an Image: loads in the background and keeps a bounded number decoded at display
+/// size. <c>Logo.Width</c> is that size, for pictures wider than a logo.
+/// </summary>
 public static class Logo
 {
     private const int KeepInMemory = 300;
-    private static readonly Dictionary<string, Bitmap?> Memory = [];
-    private static readonly Queue<string> Order = new();
+    private const long KeepBytes = 32L * 1024 * 1024;
+    private const int LogoWidth = 72;
+    private static readonly Dictionary<(string, int), Bitmap?> Memory = [];
+    private static readonly Queue<(string, int)> Order = new();
+    private static long _bytes;
+
+    public static readonly AttachedProperty<int> WidthProperty = AvaloniaProperty.RegisterAttached<Image, int>("Width", typeof(Logo));
+
+    public static void SetWidth(Image image, int value) => image.SetValue(WidthProperty, value);
+    public static int GetWidth(Image image) => image.GetValue(WidthProperty);
 
     public static LogoCache? Cache { get; set; }
 
@@ -27,26 +38,39 @@ public static class Logo
     {
         image.Source = null; // rows are recycled: never show the previous channel's logo
         if (e.NewValue is not string url || Cache is not { } cache) return;
-        if (Memory.TryGetValue(url, out var known))
+        var poster = GetWidth(image) > 0;
+        var width = poster ? (int)(GetWidth(image) * (TopLevel.GetTopLevel(image)?.RenderScaling ?? 1)) : LogoWidth;
+        var key = (url, width);
+        if (Memory.TryGetValue(key, out var known))
         {
             image.Source = known;
             return;
         }
 
+        if (poster)
+        {
+            // Posters scrolled straight past are not worth downloading.
+            await Task.Delay(150);
+            if (GetUrl(image) != url) return;
+        }
         Bitmap? bitmap = null;
         var path = await cache.GetAsync(url);
-        if (path is not null) bitmap = await Task.Run(() => Decode(path));
+        if (path is not null) bitmap = await Task.Run(() => Decode(path, width));
 
-        if (!Memory.ContainsKey(url))
+        if (!Memory.ContainsKey(key))
         {
-            Memory[url] = bitmap;
-            Order.Enqueue(url);
-            if (Order.Count > KeepInMemory) Memory.Remove(Order.Dequeue());
+            Memory[key] = bitmap;
+            Order.Enqueue(key);
+            _bytes += Size(bitmap);
+            while (Order.Count > KeepInMemory || _bytes > KeepBytes)
+                if (Memory.Remove(Order.Dequeue(), out var old)) _bytes -= Size(old);
         }
         if (GetUrl(image) == url) image.Source = bitmap;
     }
 
-    private static Bitmap? Decode(string path)
+    private static long Size(Bitmap? bitmap) => bitmap is null ? 0 : 4L * bitmap.PixelSize.Width * bitmap.PixelSize.Height;
+
+    private static Bitmap? Decode(string path, int width)
     {
         try
         {
@@ -58,7 +82,7 @@ public static class Logo
                 if (size.Width > 4096 || size.Height > 4096 || size.Height > size.Width * 4) return null;
             }
             using var stream = File.OpenRead(path);
-            return Bitmap.DecodeToWidth(stream, 72);
+            return Bitmap.DecodeToWidth(stream, width);
         }
         catch (Exception) // untrusted bytes: SVG, HTML or a broken image just means no logo
         {

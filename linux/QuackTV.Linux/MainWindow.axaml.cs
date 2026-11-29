@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using QuackTV.Core;
 using QuackTV.Core.Epg;
@@ -47,9 +48,19 @@ public sealed partial class MainWindow : Window
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(LibraryViewModel.Section)) ShowSection();
-            if (e.PropertyName == nameof(LibraryViewModel.SelectedChannel) && model.SelectedChannel is { } row) ChannelList.ScrollIntoView(row);
+            if (e.PropertyName == nameof(LibraryViewModel.SelectedChannel) && model.SelectedChannel is { } row && !model.ShowGrid) ChannelList.ScrollIntoView(row);
+            if (e.PropertyName is nameof(LibraryViewModel.SeriesView) or nameof(LibraryViewModel.PosterGrid)) ShowVodChoices();
+            if (e.PropertyName == nameof(LibraryViewModel.ShowGrid)) ShowLayout();
+            if (e.PropertyName == nameof(LibraryViewModel.PosterGrid)) settings.PosterGrid = model.PosterGrid; // saved on exit
+            // A reload or a resize rebuilds the rows: stay where the user was.
+            if (e.PropertyName == nameof(LibraryViewModel.PosterRows) && model.SelectedChannel is { } kept)
+                Dispatcher.UIThread.Post(() => ScrollToPoster(kept), DispatcherPriority.Background);
         };
+        (model.PosterGrid, model.PosterImages) = (settings.PosterGrid, settings.ShowLogos);
         ShowSection();
+        ShowVodChoices();
+        ShowLayout();
+        WirePosters();
 
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         ChannelList.DoubleTapped += (_, e) =>
@@ -117,13 +128,139 @@ public sealed partial class MainWindow : Window
     private static Geometry? Shape(string name) =>
         Application.Current!.TryGetResource(name, null, out var value) ? value as Geometry : null;
 
-    private void ShowSection() => (_library.Section switch
+    private void ShowSection()
     {
-        Section.Live => LiveTab,
-        Section.Vod => VodTab,
-        Section.Radio => RadioTab,
-        _ => AllTab,
-    }).IsChecked = true;
+        (_library.Section switch
+        {
+            Section.Live => LiveTab,
+            Section.Vod => VodTab,
+            Section.Radio => RadioTab,
+            _ => AllTab,
+        }).IsChecked = true;
+        VodBar.IsVisible = _library.Section == Section.Vod;
+    }
+
+    private void ShowVodChoices()
+    {
+        (_library.SeriesView ? SeriesTab : FilmsTab).IsChecked = true;
+        (_library.PosterGrid ? GridTab : ListTab).IsChecked = true;
+    }
+
+    private void ShowLayout()
+    {
+        PosterList.IsVisible = _library.ShowGrid;
+        ChannelList.IsVisible = !_library.ShowGrid;
+    }
+
+    private void OnVodPart(object? sender, RoutedEventArgs e) => _library.SeriesView = sender == SeriesTab;
+
+    private void OnVodLayout(object? sender, RoutedEventArgs e) => _library.PosterGrid = sender == GridTab;
+
+    private void WirePosters()
+    {
+        // 116: a poster and its margins; 18: the scroll bar.
+        ListArea.SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width > 0) _library.PosterColumns = (int)((e.NewSize.Width - 18) / 116);
+        };
+        PosterList.AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (PosterUnder(e.Source) is { } row) _library.SelectedChannel = row;
+        });
+        PosterList.AddHandler(DoubleTappedEvent, (_, e) =>
+        {
+            if (PosterUnder(e.Source) is { } row) _ = OpenAsync(row);
+        }, handledEventsToo: true);
+        PosterList.ContextRequested += (_, e) => ChannelMenu(e);
+    }
+
+    private static ChannelRow? PosterUnder(object? source) =>
+        (source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext as ChannelRow;
+
+    private void OnPosterClick(object? sender, RoutedEventArgs e) => _library.SelectedChannel = PosterUnder(sender);
+
+    /// <summary>Plays, or opens a show or season and puts the keyboard inside it.</summary>
+    private async Task OpenAsync(ChannelRow row)
+    {
+        _library.Play(row);
+        if (!row.IsFolder) return;
+        await _library.Loading;
+        FocusSelected();
+    }
+
+    private async void OnBack(object? sender, RoutedEventArgs e) => await BackAsync();
+
+    private async Task BackAsync()
+    {
+        await _library.BackAsync();
+        FocusSelected();
+    }
+
+    private void FocusSelected()
+    {
+        if (_library.Channels.Count == 0)
+        {
+            BackButton.Focus(NavigationMethod.Directional);
+            return;
+        }
+        var row = _library.SelectedChannel is { } chosen && _library.Channels.Contains(chosen) ? chosen : _library.Channels[0];
+        _library.SelectedChannel = row;
+        if (_library.ShowGrid)
+        {
+            FocusPoster(row);
+            return;
+        }
+        ChannelList.ScrollIntoView(row);
+        UpdateLayout();
+        ChannelList.ContainerFromItem(row)?.Focus(NavigationMethod.Directional);
+    }
+
+    private int ScrollToPoster(ChannelRow row)
+    {
+        var rows = _library.PosterRows;
+        for (var i = 0; i < rows.Count; i++)
+            if (rows[i].Contains(row))
+            {
+                UpdateLayout();
+                PosterList.ScrollIntoView(i);
+                UpdateLayout();
+                return i;
+            }
+        return -1;
+    }
+
+    private void FocusPoster(ChannelRow row)
+    {
+        if (ScrollToPoster(row) is var line and >= 0 && PosterList.ContainerFromIndex(line) is { } container)
+            container.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext == row)?.Focus(NavigationMethod.Directional);
+    }
+
+    /// <summary>Keys the grid and the series lists use, before the window's own shortcuts see them.</summary>
+    private bool OnLibraryKey(KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None
+            || FocusManager?.GetFocusedElement() is not Control { DataContext: ChannelRow row } control) return false;
+        if (control is ListBoxItem)
+        {
+            if (e.Key != Key.Back || !_library.CanGoBack) return false;
+            _ = BackAsync();
+            return true;
+        }
+        if (control is not Button || !PosterList.IsVisualAncestorOf(control)) return false;
+        (int, int)? move = e.Key switch
+        {
+            Key.Left => (-1, 0), Key.Right => (1, 0), Key.Up => (0, -1), Key.Down => (0, 1),
+            Key.PageUp => (0, -3), Key.PageDown => (0, 3), Key.Home => (-1_000_000, 0), Key.End => (1_000_000, 0),
+            _ => null,
+        };
+        if (move is var (across, down))
+        {
+            if (_library.MoveInGrid(across, down) is { } next) FocusPoster(next);
+        }
+        else if (e.Key == Key.Enter) _ = OpenAsync(row);
+        else if (e.Key != Key.Back) return false;
+        return true;
+    }
 
     private void OnSection(object? sender, RoutedEventArgs e) =>
         _library.Section = sender == LiveTab ? Section.Live : sender == VodTab ? Section.Vod : sender == RadioTab ? Section.Radio : Section.All;
@@ -225,8 +362,21 @@ public sealed partial class MainWindow : Window
 
     private void ChannelMenu(ContextRequestedEventArgs e)
     {
-        if ((RowUnder(e.Source) ?? _library.SelectedChannel) is not { } row) return;
+        if ((PosterUnder(e.Source) ?? RowUnder(e.Source) ?? _library.SelectedChannel) is not { } row) return;
         _library.SelectedChannel = row;
+        var owner = _library.ShowGrid ? PosterList : ChannelList;
+        if (row.IsFolder)
+        {
+            var choices = new List<object> { Item(L.T("Open"), () => _ = OpenAsync(row)) };
+            if (row.CanMark)
+            {
+                choices.Add(Item(row.Favourite ? L.T("Remove from favourites") : L.T("Add to favourites"), () => _ = _library.ToggleFavouriteAsync(row)));
+                choices.Add(Item(row.Hidden ? L.T("Unhide channel") : L.T("Hide channel"), () => _ = _library.ToggleHiddenAsync(row)));
+            }
+            Open(owner, choices);
+            e.Handled = true;
+            return;
+        }
         var items = new List<object>
         {
             Item(L.T("Play"), () => _library.Play(row)),
@@ -246,7 +396,7 @@ public sealed partial class MainWindow : Window
         foreach (var (label, kind) in Kinds)
             if (kind != row.Kind) items.Add(Item(L.F("Move to {0}", label), () => _ = _library.SetChannelKindAsync(row, kind)));
         items.Add(Item(L.T("Undo changes to this channel"), () => _ = _library.ResetChannelAsync(row)));
-        Open(ChannelList, items);
+        Open(owner, items);
         e.Handled = true;
     }
 
@@ -396,6 +546,11 @@ public sealed partial class MainWindow : Window
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        if (OnLibraryKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         var focused = FocusManager?.GetFocusedElement();
         var typing = focused is TextBox;
         var control = e.KeyModifiers == KeyModifiers.Control;
@@ -403,7 +558,7 @@ public sealed partial class MainWindow : Window
 
         if (e.Key == Key.Enter && (focused == SearchBox || RowUnder(focused) is not null))
         {
-            if ((_library.SelectedChannel ?? _library.Channels.FirstOrDefault()) is { } row) _library.Play(row);
+            if ((_library.SelectedChannel ?? _library.Channels.FirstOrDefault()) is { } row) _ = OpenAsync(row);
         }
         else if (e.Key == Key.Enter && focused == AddressBox) PlayTypedAddress();
         else if (e.Key == Key.F11 || e.Key == Key.Escape && _fullscreen) ToggleFullscreen();
