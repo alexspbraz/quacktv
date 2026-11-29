@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.quacktv.data.AppDb
 import app.quacktv.data.MIGRATION_3_4
+import app.quacktv.data.MIGRATION_4_5
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +34,19 @@ class MigrationTest {
             assertEquals("1", one("SELECT COUNT(*) FROM epg_channel WHERE source = ''"))
             assertEquals("0", one("SELECT season + episode FROM channel WHERE id = 1"))
             assertEquals("0", one("SELECT COUNT(*) FROM reminder"))
+        }
+    }
+
+    @Test fun version4To5AddsTheDrmColumnAndKeepsPlaylists() {
+        helper.createDatabase("drm.db", 4).use { db ->
+            db.execSQL("INSERT INTO playlist(id, name, source, refreshHours, refreshed, epgHours, epgUpdated) VALUES(1, 'p', 's', 24, 0, 12, 0)")
+        }
+        helper.runMigrationsAndValidate("drm.db", 5, true, MIGRATION_4_5).use { db ->
+            db.query("SELECT name, drm FROM playlist").use {
+                it.moveToFirst()
+                assertEquals("p", it.getString(0))
+                assertEquals(true, it.isNull(1))
+            }
         }
     }
 }

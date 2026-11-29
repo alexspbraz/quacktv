@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import app.quacktv.core.DrmSettings
 import app.quacktv.core.Kind
 import app.quacktv.core.ReconnectPolicy
 import app.quacktv.core.UrlPolicy
@@ -152,6 +153,8 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private var exo: ExoPlayer? = null
     private var builtWith: List<Any>? = null
     private var asHls = false
+    /** The current channel's licensed playback settings; null for ordinary playback. */
+    private var drm: DrmSettings? = null
     /** Set when the device's decoder failed on this channel: the bundled software decoders are tried first. */
     private var softwareDecoding = false
     private var subtitle: Uri? = null
@@ -264,7 +267,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             // Tracks exist but none can be used: without saying so this is just a silent black screen.
             if (tracks.groups.isNotEmpty() && tracks.groups.none { it.isSelected }) {
                 val protected = tracks.groups.any { g -> (0 until g.length).any { g.getTrackFormat(it).drmInitData != null } }
-                state.update { it.copy(buffering = false, message = if (protected) PROTECTED else tr("This device cannot decode the stream.")) }
+                state.update { it.copy(buffering = false, message = if (!protected) tr("This device cannot decode the stream.") else if (drm == null) PROTECTED else tr("This device cannot play this kind of protection.")) }
             }
         }
 
@@ -304,7 +307,13 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         in 3000..3999 -> tr("This stream's format is not supported.")
         in 4000..4999 -> tr("This device cannot decode the stream.")
         in 5000..5999 -> tr("Audio output failed.")
-        in 6000..6999 -> PROTECTED
+        in 6000..6999 -> when {
+            drm == null -> PROTECTED
+            error.errorCode == PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED -> tr("This device cannot play this kind of protection.")
+            error.errorCode == PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED -> tr("The license server refused or could not be reached.")
+            error.errorCode == PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED -> tr("The license has expired.")
+            else -> tr("Protected playback failed.")
+        }
         else -> tr("Playback failed.")
     }
 
@@ -325,12 +334,13 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         handler.postDelayed({ load() }, delay)
     }
 
-    fun play(channel: Channel, fromMs: Long = 0) {
+    fun play(channel: Channel, fromMs: Long = 0, licence: DrmSettings? = null) {
         remember()
         handler.removeCallbacksAndMessages(null)
         policy.reset()
         asHls = false
         softwareDecoding = false
+        drm = licence
         subtitle = null
         startAt = fromMs
         exo?.setPlaybackSpeed(1f)
@@ -342,6 +352,12 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         val channel = state.value.channel ?: return
         if (!UrlPolicy.isAllowed(channel.url)) {
             state.update { it.copy(message = tr("That address is not allowed."), buffering = false) }
+            return
+        }
+        val licensed = drm
+        if (licensed != null && !DeviceDrm.supports(licensed)) {
+            exo?.stop()
+            state.update { it.copy(message = tr("This device cannot play this kind of protection."), buffering = false) }
             return
         }
         val player = build()
@@ -362,6 +378,19 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             .setUri(channel.url)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.name).build())
             .apply { if (asHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .apply {
+                // Only used if the stream is encrypted. The license address is forced to the user's own, so the
+                // headers (often an access token) never go to an address found inside a stream.
+                licensed?.let {
+                    setDrmConfiguration(
+                        MediaItem.DrmConfiguration.Builder(DeviceDrm.uuid(it))
+                            .setLicenseUri(it.license)
+                            .setLicenseRequestHeaders(it.headerValues())
+                            .setForceDefaultLicenseUri(true)
+                            .build(),
+                    )
+                }
+            }
             .apply {
                 subtitle?.let {
                     val name = it.lastPathSegment.orEmpty().lowercase()

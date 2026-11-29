@@ -237,5 +237,20 @@
   "Done": "Concluído",
   "Show selected": "Mostrar as selecionadas",
   "Hide selected": "Ocultar as selecionadas",
-  "Move selected to %s": "Mover as selecionadas para %s"
+  "Move selected to %s": "Mover as selecionadas para %s",
+  "Choose Widevine or PlayReady.": "Escolha Widevine ou PlayReady.",
+  "The license server must be an https address.": "O servidor de licenças tem de ser um endereço https.",
+  "Write each header on its own line as Name: value.": "Escreva cada cabeçalho na sua linha, como Nome: valor.",
+  "This device cannot play this kind of protection.": "Este dispositivo não consegue reproduzir este tipo de proteção.",
+  "The license server refused or could not be reached.": "O servidor de licenças recusou o pedido ou não foi possível contactá-lo.",
+  "The license has expired.": "A licença expirou.",
+  "Protected playback failed.": "A reprodução protegida falhou.",
+  "Protected channels (licensed playback)": "Canais protegidos (reprodução com licença)",
+  "Not used": "Não usar",
+  "Only with the license your provider gave you. Stored encrypted, and not included in backups.": "Apenas com a licença que o seu fornecedor lhe deu. Fica guardado de forma cifrada e não entra nas cópias de segurança.",
+  "License server": "Servidor de licenças",
+  "License headers, one per line as Name: value": "Cabeçalhos da licença, um por linha, como Nome: valor",
+  "Protected playback on this device:": "Reprodução protegida neste dispositivo:",
+  "not available": "não disponível",
+  "available": "disponível"
 }

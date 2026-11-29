@@ -1,5 +1,7 @@
 package app.quacktv.ui
 
+import app.quacktv.playback.DeviceDrm
+
 import app.quacktv.tr
 import app.quacktv.Language
 import android.Manifest
@@ -159,6 +161,16 @@ fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Uni
             Line(tr("Refresh playlist"), value = hours(form.refreshHours)) { form = form.copy(refreshHours = nextHours(form.refreshHours)) }
             if (initial.id != 0L) {
                 Line(tr("Refresh guide"), value = hours(form.guideHours)) { form = form.copy(guideHours = nextHours(form.guideHours)) }
+            }
+            Line(
+                tr("Protected channels (licensed playback)"),
+                value = when (form.drmSystem) { "widevine" -> "Widevine"; "playready" -> "PlayReady"; else -> tr("Not used") },
+            ) { form = form.copy(drmSystem = when (form.drmSystem) { "" -> "widevine"; "widevine" -> "playready"; else -> "" }) }
+            if (form.drmSystem.isNotEmpty()) {
+                Text(tr("Only with the license your provider gave you. Stored encrypted, and not included in backups."), style = MaterialTheme.typography.bodySmall)
+                remember { DeviceDrm.describe() }.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Field(form.license, tr("License server"), address = true) { form = form.copy(license = it) }
+                Field(form.licenseHeaders, tr("License headers, one per line as Name: value"), address = true, lines = 4) { form = form.copy(licenseHeaders = it) }
             }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         }
@@ -410,8 +422,8 @@ private fun diagnostics(): List<String> {
     return listOf(
         "QuackTV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
-        tr("Decoders on this device:"),
-    ) + decoders
+        tr("Protected playback on this device:"),
+    ) + DeviceDrm.describe() + tr("Decoders on this device:") + decoders
 }
 
 @Composable
@@ -561,6 +573,11 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) vm.import(it) }
     val log = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) {
         if (it != null) vm.exportLog(it)
+    }
+
+    val restored by vm.restored.collectAsStateWithLifecycle()
+    restored?.let { summary ->
+        Sheet(tr("Restore backup"), { vm.restored.value = null }) { Line(summary) { vm.restored.value = null } }
     }
 
     when (dialog) {

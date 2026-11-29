@@ -37,6 +37,8 @@ data class Playlist(
     val epgEtag: String? = null,
     val epgModified: String? = null,
     val epgUpdated: Long = 0,
+    /** Licensed playback settings the user typed ([app.quacktv.core.DrmSettings] as JSON), sealed. */
+    val drm: String? = null,
 )
 
 private const val PLAYLIST = "playlist_id"
@@ -108,6 +110,13 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
             "CREATE TABLE IF NOT EXISTS channel_edit (playlistId INTEGER NOT NULL, `key` TEXT NOT NULL, grp TEXT, kind INTEGER, " +
                 "PRIMARY KEY(playlistId, `key`), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
         )
+    }
+}
+
+/** Version 5: licensed playback settings of a playlist. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE playlist ADD COLUMN drm TEXT")
     }
 }
 
@@ -437,7 +446,7 @@ interface LibraryDao {
     entities = [Playlist::class, Channel::class, Favourite::class, Hidden::class, HiddenGroup::class, History::class,
         GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class, GroupEdit::class, ChannelEdit::class,
         GuideSource::class, Reminder::class],
-    version = 4,
+    version = 5,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): LibraryDao

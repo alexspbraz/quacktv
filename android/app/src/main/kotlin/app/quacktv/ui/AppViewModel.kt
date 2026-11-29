@@ -1,5 +1,7 @@
 package app.quacktv.ui
 
+import app.quacktv.core.DrmSettings
+
 import app.quacktv.data.Channel
 import app.quacktv.core.UrlSource
 import app.quacktv.tr
@@ -68,6 +70,10 @@ data class PlaylistForm(
     val guide: String = "",
     val refreshHours: Int = 24,
     val guideHours: Int = 12,
+    /** Licensed playback: "" (not used), "widevine" or "playready". */
+    val drmSystem: String = "",
+    val license: String = "",
+    val licenseHeaders: String = "",
     /** An Xtream login instead of [source]. */
     val xtream: Boolean = false,
     val server: String = "",
@@ -211,7 +217,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             // Choosing the film that is already running must not jump back to the last saved point.
             val running = player.value.let { it.channel?.id == channel.id && it.message == null && (it.playing || it.buffering) }
             if (!(running && channel.kind == Kind.VOD)) {
-                engine.play(channel, if (channel.kind == Kind.VOD) dao.resumePosition(channel.playlistId, channel.key) ?: 0 else 0)
+                engine.play(channel, if (channel.kind == Kind.VOD) dao.resumePosition(channel.playlistId, channel.key) ?: 0 else 0, repo.drm(channel.playlistId))
             }
             starting = false
             dao.addHistory(channel.playlistId, channel.key)
@@ -381,7 +387,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun form(p: Playlist): PlaylistForm {
         val source = Vault.open(p.source)
-        val form = PlaylistForm(p.id, p.name, source, Vault.open(p.epgOverride), p.refreshHours, p.epgHours)
+        val drm = p.drm?.let { DrmSettings.fromJson(Vault.open(it)) }
+        val form = PlaylistForm(
+            p.id, p.name, source, Vault.open(p.epgOverride), p.refreshHours, p.epgHours,
+            drmSystem = drm?.system.orEmpty(), license = drm?.license.orEmpty(), licenseHeaders = drm?.headers.orEmpty(),
+        )
         // An Xtream login is edited as its parts: the address would show the password.
         val account = XtreamAccount.parse(source) ?: return form
         return form.copy(source = "", xtream = true, server = account.server, user = account.user, password = account.password)
@@ -404,6 +414,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             status.value = tr("The guide address must start with http:// or https://.")
             return false
         }
+        val drm = if (form.drmSystem.isEmpty()) null else DrmSettings(form.drmSystem, form.license.trim(), form.licenseHeaders.trim())
+        drm?.problem()?.let {
+            status.value = tr(it)
+            return false
+        }
         val name = form.name.trim().ifEmpty { tr("Playlist") }
         viewModelScope.launch {
             val id = if (form.id == 0L) {
@@ -412,6 +427,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 repo.editPlaylist(form.id, name, source, form.refreshHours, guide, form.guideHours)
                 form.id
             }
+            repo.setDrm(id, drm)
             app.prefs.update { it.copy(playlistId = id) }
             refresh(id)
         }
@@ -480,11 +496,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         status.value = tr("Backup saved")
     }
 
+    /** What the last restore did, shown until dismissed: the settings screen has no status line. */
+    val restored = MutableStateFlow<String?>(null)
+
     fun import(uri: Uri) = work(tr("Restoring…")) {
         val text = app.contentResolver.openInputStream(uri)!!.use { it.readNBytesLimited(4 * 1024 * 1024) }
         val result = Backup.import(repo, app.prefs, text)
         result.ids.forEach { refresh(it) }
-        status.value = listOfNotNull(
+        restored.value = listOfNotNull(
             tr("Playlists restored: %s", result.added),
             if (result.updated > 0) tr("Playlists updated: %s", result.updated) else null,
             if (result.skipped > 0) {

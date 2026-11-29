@@ -1,5 +1,7 @@
 package app.quacktv.data
 
+import app.quacktv.core.DrmSettings
+
 import app.quacktv.tr
 import android.content.Context
 import android.net.Uri
@@ -184,6 +186,14 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
 
     suspend fun addPlaylist(name: String, source: String, refreshHours: Int, epg: String?): Long =
         dao.insert(Playlist(name = name, source = Vault.seal(source), refreshHours = refreshHours, epgOverride = epg?.ifBlank { null }?.let(Vault::seal)))
+
+    suspend fun drm(playlistId: Long): DrmSettings? =
+        dao.playlist(playlistId)?.drm?.let { DrmSettings.fromJson(Vault.open(it)) }
+
+    suspend fun setDrm(playlistId: Long, drm: DrmSettings?) {
+        val playlist = dao.playlist(playlistId) ?: return
+        dao.update(playlist.copy(drm = drm?.let { Vault.seal(it.toJson()) }))
+    }
 
     suspend fun editPlaylist(id: Long, name: String, source: String, refreshHours: Int, epg: String?, epgHours: Int) {
         val old = dao.playlist(id) ?: return
