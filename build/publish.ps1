@@ -1,7 +1,6 @@
-# Builds the release downloads into dist\:
-#   QuackTV-<version>-win-x64.zip                 small; needs the .NET 10 Desktop Runtime
-#   QuackTV-<version>-win-x64-standalone.zip      larger; needs nothing installed
-#   QuackTV-<version>-setup.exe                   only if Inno Setup 6 is installed
+# Builds the release downloads into dist\. Both include .NET, so users install nothing else.
+#   QuackTV-<version>-win-x64.zip     portable
+#   QuackTV-<version>-setup.exe       only if Inno Setup 6 is installed
 #   SHA256SUMS.txt
 # Run tools\fetch-libmpv.ps1 first.
 param([switch]$SkipTests)
@@ -21,9 +20,9 @@ if (-not $SkipTests) {
 if (Test-Path $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
 New-Item -ItemType Directory $dist | Out-Null
 
-function New-Build([string]$Name, [bool]$Standalone) {
+function New-Build([string]$Name) {
     $folder = Join-Path $dist $Name
-    dotnet publish $project -c Release -r win-x64 --self-contained $Standalone -o $folder --nologo `
+    dotnet publish $project -c Release -r win-x64 --self-contained true -o $folder --nologo `
         -p:PublishReadyToRun=true -p:DebugType=none -p:DebugSymbols=false | Out-Host   # or it becomes part of the return value
     if ($LASTEXITCODE) { throw "Publishing $Name failed." }
     Copy-Item "$root\README.md", "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.md" $folder
@@ -38,19 +37,17 @@ function New-Zip([string]$Folder) {
     Remove-Item (Join-Path $Folder 'portable.txt')
 }
 
-$small = New-Build "QuackTV-$version-win-x64" $false
-$full = New-Build "QuackTV-$version-win-x64-standalone" $true
+$app = New-Build "QuackTV-$version-win-x64"
 
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
           "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($iscc) {
-    & $iscc /Qp "/DAppVersion=$version" "/DSource=$small" "/DOutput=$dist" "$root\installer\quacktv.iss"
+    & $iscc /Qp "/DAppVersion=$version" "/DSource=$app" "/DOutput=$dist" "$root\installer\quacktv.iss"
     if ($LASTEXITCODE) { throw 'The installer did not build.' }
 }
 else { Write-Warning 'Inno Setup 6 not found: no installer built.' }
 
-New-Zip $small
-New-Zip $full
+New-Zip $app
 
 Get-ChildItem $dist -File | Where-Object Extension -In '.zip', '.exe' | ForEach-Object {
     '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name

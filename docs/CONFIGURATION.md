@@ -5,7 +5,7 @@
 | How you run QuackTV | Folder |
 |---|---|
 | Installed, or from source | `%LOCALAPPDATA%\QuackTV` |
-| From a zip, or with a `portable.txt` beside `QuackTV.exe` | `data\` beside the program |
+| From the portable zip, or with a `portable.txt` beside `QuackTV.exe` | `data\` beside the program |
 | With the `QUACKTV_DATA` environment variable set | the folder it names (this wins over both) |
 
 | File | Contents |

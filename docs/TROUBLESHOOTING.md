@@ -4,7 +4,6 @@ Look at the log first (**Settings**, then **Open log folder**). **Copy diagnosti
 
 ## QuackTV does not start
 
-- A message about .NET: the smaller downloads need the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). The `standalone` zip does not.
 - "Playback engine unavailable": `libmpv-2.dll` is missing from the program folder. Extract the whole zip. From source, run `tools\fetch-libmpv.ps1`.
 - Windows warns about an unknown publisher: the program is not code-signed. Compare your download with `SHA256SUMS.txt`.
 

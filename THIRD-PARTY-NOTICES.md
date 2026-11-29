@@ -18,4 +18,4 @@ sources of the other libraries linked into it, are at https://github.com/zhongfl
 The person who maintains that build does not guarantee that every part incompatible with the LGPL is switched off. Check this
 before you redistribute it in anything other than a personal or open-source project.
 
-The standalone download also includes the .NET runtime (MIT).
+Both downloads include the .NET runtime (MIT).

@@ -37,21 +37,19 @@ Playback uses [mpv](https://mpv.io) and FFmpeg. RTP, RTSP and RTMP addresses are
 
 ## Install
 
-Download one of these from [Releases](https://github.com/alexspbraz/quacktv/releases/latest):
+Download one of these from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). Both include everything they need.
 
-| File | Choose it if | Needs |
-|---|---|---|
-| `QuackTV-x.y.z-setup.exe` | you want it installed, with a Start menu shortcut (no administrator rights needed) | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
-| `QuackTV-x.y.z-win-x64-standalone.zip` | you want a portable copy that runs without installing anything else | nothing |
-| `QuackTV-x.y.z-win-x64.zip` | you want the smallest portable copy | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| File | Choose it if |
+|---|---|
+| `QuackTV-x.y.z-setup.exe` | you want it installed, with a Start menu shortcut (no administrator rights needed) |
+| `QuackTV-x.y.z-win-x64.zip` | you want a portable copy that runs from any folder |
 
 With the installer:
 
-1. Install the .NET 10 Desktop Runtime (x64) from the link above, if you don't have it.
-2. Run `QuackTV-x.y.z-setup.exe`.
-3. Open QuackTV from the Start menu.
+1. Run `QuackTV-x.y.z-setup.exe`.
+2. Open QuackTV from the Start menu.
 
-With a zip:
+With the zip:
 
 1. Right-click it, choose **Extract All**, and pick a folder you can write to (not `Program Files`).
 2. Run `QuackTV.exe`. Your settings and playlists are kept in the `data` folder beside it.
@@ -63,8 +61,6 @@ Get-FileHash .\QuackTV-x.y.z-setup.exe
 ```
 
 ## First steps
-
-Em português: abra as **Definições** (a roda dentada), escolha **Português (Portugal)** em *Language / Idioma* e volte a abrir o QuackTV.
 
 1. Click **+** and paste your M3U playlist address, or choose a file.
 2. For a TV guide, paste its XMLTV address into **Programme guide**. Left empty, QuackTV uses the one your playlist names, if it can read it.
@@ -130,7 +126,7 @@ TV guide window:
 
 QuackTV connects to the addresses in your playlists and guides, including the logo addresses they contain. You can turn logos off in Settings.
 
-Data is stored in `%LOCALAPPDATA%\QuackTV`, or in `data\` beside the program for the zips. Playlist and guide addresses are encrypted for your Windows account. Individual stream addresses are not encrypted, and with many providers they contain your password, so treat the database file as private. Resume positions are saved against a fingerprint of the address.
+Data is stored in `%LOCALAPPDATA%\QuackTV`, or in `data\` beside the program for the portable zip. Playlist and guide addresses are encrypted for your Windows account. Individual stream addresses are not encrypted, and with many providers they contain your password, so treat the database file as private. Resume positions are saved against a fingerprint of the address.
 
 Logs are kept for a week. They shorten every address to the server name and file type.
 
@@ -152,7 +148,7 @@ cd quacktv
 .\tools\fetch-libmpv.ps1      # once: downloads and checks the playback engine
 dotnet test
 dotnet run --project src\QuackTV.App -c Release
-.\build\publish.ps1           # release zips, and the installer if Inno Setup 6 is installed
+.\build\publish.ps1           # portable zip, and the installer if Inno Setup 6 is installed
 ```
 
 `.\tools\test-streams.ps1` serves local test streams (needs ffmpeg and Python), and `python tools\gen-testdata.py` writes test playlists, including one with 50,000 channels. `QuackTV.exe <address>` opens a file, playlist or stream on start.
