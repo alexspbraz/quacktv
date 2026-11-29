@@ -29,6 +29,7 @@ import java.io.File
 class SeriesImportTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val provider = "http://" + (InstrumentationRegistry.getArguments().getString("provider") ?: "127.0.0.1:8795")
+    private val films = InstrumentationRegistry.getArguments().getString("films")?.toInt() ?: 3
     private lateinit var db: AppDb
     private lateinit var repo: Repository
     private val file by lazy { File(context.cacheDir, "series.m3u") }
@@ -87,8 +88,8 @@ class SeriesImportTest {
         assertEquals(listOf("The Fake Show", "Empty Show"), shows.map { it.name })
         assertEquals(listOf("300", "301"), shows.map { it.showId })
         // The show itself is never played: not in the films, not in "everything", not in the zap list.
-        assertEquals(3, rows(vod(id, VodView.FILMS)).size)
-        assertEquals(6, rows(ChannelQuery(id)).size)
+        assertEquals(films, rows(vod(id, VodView.FILMS)).size)
+        assertEquals(3 + films, rows(ChannelQuery(id)).size)
         assertEquals(0, rows(vod(id, show = "300")).size)
         // Search finds a show that has not been opened.
         assertEquals(listOf(true), rows(vod(id, search = "fake show")).map { it.show })
