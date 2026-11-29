@@ -269,8 +269,23 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         StopPlayback();
         _last = null;
         Title = channel.Name;
-        Status = "is DRM-protected: can't play.";
+        Status = "can't play (DRM-protected)";
+        NoticeTitle = $"{channel.Name} is protected (DRM)";
     }
+
+    private string _noticeTitle = "";
+
+    /// <summary>Why there is no picture, shown in place of the video. Empty when there is nothing to explain.</summary>
+    public string NoticeTitle
+    {
+        get => _noticeTitle;
+        private set
+        {
+            if (Change(ref _noticeTitle, value)) Notify(nameof(HasNotice));
+        }
+    }
+
+    public bool HasNotice => _noticeTitle.Length > 0;
 
     /// <summary>Shows a short message, such as the channel number being typed.</summary>
     public void Announce(string message) => Status = message;
@@ -297,6 +312,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private void Load(string url, ChannelEntry? channel, double startAt = 0)
     {
         ForgetProgress();
+        NoticeTitle = "";
         _retry.Stop();
         _stall.Stop();
         try
@@ -321,6 +337,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         RememberPosition();
         ForgetProgress();
+        NoticeTitle = "";
         _retry.Stop();
         _stall.Stop();
         _player?.Command("stop");

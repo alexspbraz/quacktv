@@ -14,7 +14,8 @@ Start with the log (Settings → Open log folder) and **Copy diagnostics**. Logs
 |---|---|
 | "Can't play this stream: loading failed" | the server is down, the address has expired, or it refuses your region or app. Try the address in a browser or VLC. |
 | "Reconnecting… (attempt n of 5)" | a live stream broke or went silent for 15 seconds |
-| Nothing for DRM-protected channels | not supported, by design |
+| "… is protected (DRM)" and a lock in the list | the broadcaster encrypts the channel; not supported, by design. Use its official website or app. |
+| Black picture on a channel with no lock | it may be encrypted without the playlist saying so |
 | "That address is not a supported stream or file" | the address uses a protocol QuackTV does not accept |
 
 ## Picture or sound problems

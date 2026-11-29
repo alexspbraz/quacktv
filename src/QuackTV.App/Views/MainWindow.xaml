@@ -26,7 +26,38 @@
         </DockPanel>
         <views:ControlBar x:Name="Bar" DockPanel.Dock="Bottom" />
         <views:GuidePanel x:Name="GuideView" DockPanel.Dock="Bottom" Height="168" />
-        <controls:VideoHost x:Name="Video" />
+        <Grid>
+            <controls:VideoHost x:Name="Video">
+                <controls:VideoHost.Style>
+                    <Style TargetType="controls:VideoHost">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasNotice}" Value="True">
+                                <Setter Property="Visibility" Value="Hidden" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </controls:VideoHost.Style>
+            </controls:VideoHost>
+            <!-- WPF cannot draw over the video window, so the window is hidden while this is shown. -->
+            <Border x:Name="Notice" Background="Black">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasNotice}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Margin="24" TextElement.Foreground="White">
+                    <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="44" HorizontalAlignment="Center" Foreground="#FFC83D" />
+                    <TextBlock Text="{Binding NoticeTitle}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,14,0,8" AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock TextAlignment="Center" TextWrapping="Wrap" Foreground="#C8CCD4"
+                               Text="This channel is encrypted by its broadcaster, so QuackTV can't play it. Watch it on the broadcaster's official website or app, or choose another channel." />
+                </StackPanel>
+            </Border>
+        </Grid>
     </DockPanel>
     </Grid>
 </Window>
