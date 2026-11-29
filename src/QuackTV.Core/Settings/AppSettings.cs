@@ -33,7 +33,9 @@ public sealed class AppSettings
     /// <summary>The player options these settings ask for; a change means the engine has to be restarted.</summary>
     public Dictionary<string, string> EngineOptions()
     {
-        var options = new Dictionary<string, string> { ["hwdec"] = Hwdec };
+        var options = new Dictionary<string, string>();
+        // Elsewhere "automatic" is left to the player's own choice, which avoids Vulkan decoding.
+        if (Hwdec != "auto-safe" || OperatingSystem.IsWindows()) options["hwdec"] = Hwdec;
         if (Adapter.Length > 0) options["d3d11-adapter"] = Adapter;
         if (AudioDevice.Length > 0) options["audio-device"] = AudioDevice;
         if (AudioLanguage.Length > 0) options["alang"] = AudioLanguage;

@@ -1,0 +1,13 @@
+using QuackTV.Core.Settings;
+
+namespace QuackTV.Tests;
+
+public class EngineOptionsTests
+{
+    [Fact]
+    public void Automatic_decoding_is_left_to_the_player_outside_Windows()
+    {
+        Assert.Equal(OperatingSystem.IsWindows(), new AppSettings().EngineOptions().ContainsKey("hwdec"));
+        Assert.Equal("no", new AppSettings { Hwdec = "no" }.EngineOptions()["hwdec"]);
+    }
+}
