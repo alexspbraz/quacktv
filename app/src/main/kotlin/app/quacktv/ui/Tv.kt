@@ -1,5 +1,6 @@
 package app.quacktv.ui
 
+import app.quacktv.tr
 import android.app.Activity
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -119,7 +120,7 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
     }
 
     var exitAt by remember { mutableStateOf(0L) }
-    val exitHint = "Press Back again to leave"
+    val exitHint = tr("Press Back again to leave")
     LaunchedEffect(exitAt) {
         kotlinx.coroutines.delay(2500)
         vm.status.compareAndSet(exitHint, null)
@@ -156,7 +157,7 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
                     }
                     screen = item
                 }, modifier = Modifier.fillMaxWidth().focusRequester(menu.getValue(item)).testTag("menu-${item.name}")) {
-                    TvText((if (item == screen) "▌ " else "   ") + item.label, Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
+                    TvText((if (item == screen) "▌ " else "   ") + tr(item.label), Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
                 }
             }
         }
@@ -231,22 +232,22 @@ private fun TvHome(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, Str
             Column {
                 status?.let { Text(it) }
                 if (playlists.isEmpty()) {
-                    Shelf("Get started", listOf("Add a playlist")) { Card(vm, it, onClick = addPlaylist) }
+                    Shelf(tr("Get started"), listOf(tr("Add a playlist"))) { Card(vm, it, onClick = addPlaylist) }
                 }
-                Shelf("Continue watching", listOfNotNull(last)) { Card(vm, it.name, "Resume", it.logo) { watch(it.id) } }
-                Shelf("Recently watched", recent) { Card(vm, it.name, it.grp, it.logo) { watch(it.id) } }
-                Shelf("Favourites", favourites) { Card(vm, it.name, it.grp, it.logo) { watch(it.id) } }
+                Shelf(tr("Continue watching"), listOfNotNull(last)) { Card(vm, it.name, tr("Resume"), it.logo) { watch(it.id) } }
+                Shelf(tr("Recently watched"), recent) { Card(vm, it.name, it.grp, it.logo) { watch(it.id) } }
+                Shelf(tr("Favourites"), favourites) { Card(vm, it.name, it.grp, it.logo) { watch(it.id) } }
                 for (kind in kinds) {
-                    Shelf("${sectionName(kind)} categories", groups.filter { !it.hidden && it.kind == kind }) { g ->
+                    Shelf(tr("%s categories", sectionName(kind)), groups.filter { !it.hidden && it.kind == kind }) { g ->
                         Card(vm, g.grp, "${g.count}") { browse(Filter.GROUP, g.grp, kind) }
                     }
                 }
                 if (playlists.isNotEmpty()) {
-                    Shelf("Everything", kinds) { kind -> Card(vm, allName(kind)) { browse(Filter.ALL, "", kind) } }
+                    Shelf(tr("Everything"), kinds) { kind -> Card(vm, allName(kind)) { browse(Filter.ALL, "", kind) } }
                 }
-                Shelf("Manage", if (groups.isEmpty()) emptyList() else listOf("✎ Edit categories")) { Card(vm, it) { categories = true } }
+                Shelf(tr("Manage"), if (groups.isEmpty()) emptyList() else listOf(tr("✎ Edit categories"))) { Card(vm, it) { categories = true } }
                 if (playlists.size > 1) {
-                    Shelf("Playlists", playlists) { p -> Card(vm, p.name, if (p.id == playlist) "In use" else null) { vm.selectPlaylist(p.id) } }
+                    Shelf(tr("Playlists"), playlists) { p -> Card(vm, p.name, if (p.id == playlist) tr("In use") else null) { vm.selectPlaylist(p.id) } }
                 }
             }
         }
@@ -260,8 +261,8 @@ private fun TvGuide(vm: AppViewModel, watch: (Long) -> Unit) {
     if (search) GuideSearchDialog(vm, { search = false; watch(it) }) { search = false }
     Column(Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(onClick = { search = true }) { TvText("Search programmes", Modifier.padding(12.dp)) }
-            Text("OK: watch · hold OK: details · CH±: page", style = MaterialTheme.typography.bodySmall)
+            Surface(onClick = { search = true }) { TvText(tr("Search programmes"), Modifier.padding(12.dp)) }
+            Text(tr("OK: watch · hold OK: details · CH±: page"), style = MaterialTheme.typography.bodySmall)
         }
         GuideGrid(vm, Modifier.fillMaxSize().padding(top = 8.dp), channelWidth = 180.dp, spanSeconds = 3 * 3600L, rowHeight = 52.dp, focus = focus, onPlay = watch)
     }
@@ -367,11 +368,11 @@ private fun Banner(vm: AppViewModel, modifier: Modifier) {
                 Text("${timeText(now.start)} – ${timeText(now.stop)}  ${now.title}", color = Color.White, maxLines = 1)
                 LinearProgressIndicator(progress = { progress(now, minute) }, Modifier.fillMaxWidth().padding(vertical = 4.dp).height(4.dp), drawStopIndicator = {})
             }
-            airings.firstOrNull { it.start > minute }?.let { Text("Next ${timeText(it.start)}  ${it.title}", color = Color.LightGray, maxLines = 1) }
+            airings.firstOrNull { it.start > minute }?.let { Text(tr("Next %s", "${timeText(it.start)}  ${it.title}"), color = Color.LightGray, maxLines = 1) }
             SeekBar(vm, Modifier.padding(vertical = 8.dp), touch = false, color = Color.White)
         }
         Text(
-            if (state.seekable) "◀ ▶ skip 10 s\nOK OK list · ▼ options" else "◀ channels   options ▶",
+            if (state.seekable) tr("◀ ▶ skip 10 s\nOK OK list · ▼ options") else tr("◀ channels   options ▶"),
             Modifier.padding(start = 20.dp), color = Color.LightGray,
         )
     }
@@ -396,9 +397,9 @@ private fun ChannelOverlay(vm: AppViewModel, chosen: () -> Unit) {
     }
     val categoryName = when (browse.filter) {
         Filter.ALL -> allName(browse.kind)
-        Filter.FAVOURITES -> "Favourites"
-        Filter.RECENT -> "Recently watched"
-        Filter.HIDDEN -> "Hidden"
+        Filter.FAVOURITES -> tr("Favourites")
+        Filter.RECENT -> tr("Recently watched")
+        Filter.HIDDEN -> tr("Hidden")
         Filter.GROUP -> browse.group
     }
     fun category(step: Int) {
@@ -436,7 +437,7 @@ private fun ChannelOverlay(vm: AppViewModel, chosen: () -> Unit) {
         if (channels.itemCount == 0) {
             val empty = remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos {}; runCatching { empty.requestFocus() } }
-            Line("Nothing here", Modifier.focusRequester(empty)) { vm.show(Filter.ALL) }
+            Line(tr("Nothing here"), Modifier.focusRequester(empty)) { vm.show(Filter.ALL) }
         }
         LazyColumn(Modifier.fillMaxSize().focusRestorer(), state = list) {
             items(channels.itemCount) { index ->

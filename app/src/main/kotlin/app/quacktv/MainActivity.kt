@@ -1,5 +1,7 @@
 package app.quacktv
 
+import app.quacktv.tr
+import app.quacktv.Language
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
@@ -82,6 +84,7 @@ class MainActivity : ComponentActivity() {
         val app = application as QuackApp
         lifecycleScope.launch {
             val saved = app.prefs.flow.first()
+            Language.set(saved.language) // before the first screen is drawn
             val resume = saved.startOnLastChannel && saved.lastChannelId > 0 && savedInstanceState == null
             if (resume) vm.play(saved.lastChannelId)
             startOnLive = resume
@@ -140,9 +143,9 @@ class MainActivity : ComponentActivity() {
             .setAspectRatio(Rational(16, 9))
             .setActions(
                 listOf(
-                    action(-1, android.R.drawable.ic_media_previous, "Previous channel"),
-                    action(0, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, "Play or pause"),
-                    action(1, android.R.drawable.ic_media_next, "Next channel"),
+                    action(-1, android.R.drawable.ic_media_previous, tr("Previous channel")),
+                    action(0, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, tr("Play or pause")),
+                    action(1, android.R.drawable.ic_media_next, tr("Next channel")),
                 ),
             )
         if (Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(videoVisible && playing)

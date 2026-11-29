@@ -1,5 +1,7 @@
 package app.quacktv.ui
 
+import app.quacktv.tr
+import app.quacktv.Language
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -75,11 +77,11 @@ fun QuackTheme(lightTheme: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-fun sectionName(kind: Int) = when (kind) { Kind.VOD -> "Movies & Series"; Kind.RADIO -> "Radio & Music"; else -> "Live TV" }
-fun allName(kind: Int) = when (kind) { Kind.VOD -> "All movies & series"; Kind.RADIO -> "All radio & music"; else -> "All channels" }
+fun sectionName(kind: Int) = when (kind) { Kind.VOD -> tr("Movies & Series"); Kind.RADIO -> tr("Radio & Music"); else -> tr("Live TV") }
+fun allName(kind: Int) = when (kind) { Kind.VOD -> tr("All movies & series"); Kind.RADIO -> tr("All radio & music"); else -> tr("All channels") }
 
-private val clock: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-private val day: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
+private val clock: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Language.locale)
+private val day: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE d MMM", Language.locale)
 
 fun timeText(seconds: Long): String = clock.format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
 fun dayText(seconds: Long): String = day.format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
@@ -274,7 +276,7 @@ fun Video(vm: AppViewModel, modifier: Modifier = Modifier) {
                     .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(8.dp)).padding(12.dp),
             )
         }
-        if (state.channel == null) Text("Choose a channel", color = Color.Gray)
+        if (state.channel == null) Text(tr("Choose a channel"), color = Color.Gray)
         // Radio has no picture; show what is on instead of a black screen.
         state.channel?.takeIf { it.kind == Kind.RADIO && state.width == 0 }?.let {
             Text("♫  ${it.name}", color = Accent, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(24.dp))

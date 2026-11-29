@@ -1,5 +1,6 @@
 package app.quacktv.ui
 
+import app.quacktv.tr
 import android.app.Activity
 import android.content.res.Configuration
 import android.media.AudioManager
@@ -109,7 +110,7 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             NavigationRail {
                 tabs.forEach {
-                    NavigationRailItem(tab == it, { tab = it }, { Text(it.symbol) }, label = { Text(it.label) })
+                    NavigationRailItem(tab == it, { tab = it }, { Text(it.symbol) }, label = { Text(tr(it.label)) })
                 }
             }
             content(Modifier.weight(1f).fillMaxHeight())
@@ -119,7 +120,7 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
             bottomBar = {
                 NavigationBar {
                     tabs.forEach {
-                        NavigationBarItem(tab == it, { tab = it }, { Text(it.symbol) }, label = { Text(it.label, maxLines = 1) }, alwaysShowLabel = tabs.size <= 5)
+                        NavigationBarItem(tab == it, { tab = it }, { Text(it.symbol) }, label = { Text(tr(it.label), maxLines = 1) }, alwaysShowLabel = tabs.size <= 5)
                     }
                 }
             },
@@ -149,17 +150,17 @@ private fun Home(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, Strin
     LazyColumn(Modifier.fillMaxSize()) {
         item { Text("QuackTV", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineMedium) }
         status?.let { item { Text(it, Modifier.padding(horizontal = 16.dp)) } }
-        if (playlists.isEmpty()) item { Line("Add your first playlist", onClick = addPlaylist) }
+        if (playlists.isEmpty()) item { Line(tr("Add your first playlist"), onClick = addPlaylist) }
         else {
-            if (settings.lastChannelId > 0) item { Line("▶ Continue watching") { watch(settings.lastChannelId) } }
+            if (settings.lastChannelId > 0) item { Line(tr("▶ Continue watching")) { watch(settings.lastChannelId) } }
             if (playlists.size > 1) item {
                 LazyRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(playlists, key = { it.id }) { FilterChip(it.id == playlist, { vm.selectPlaylist(it.id) }, { Text(it.name) }) }
                 }
             }
-            if (recent.isNotEmpty()) item { Heading("Recently watched") }
+            if (recent.isNotEmpty()) item { Heading(tr("Recently watched")) }
             items(recent, key = { "r${it.id}" }) { row -> ChannelLine(vm, row) { watch(row.id) } }
-            if (favourites.isNotEmpty()) item { Heading("Favourites") }
+            if (favourites.isNotEmpty()) item { Heading(tr("Favourites")) }
             items(favourites, key = { "f${it.id}" }) { row -> ChannelLine(vm, row) { watch(row.id) } }
             for (kind in kinds) {
                 item { Heading(sectionName(kind)) }
@@ -168,7 +169,7 @@ private fun Home(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, Strin
                     Line(g.grp, value = "${g.count}") { browse(Filter.GROUP, g.grp, kind) }
                 }
             }
-            if (groups.isNotEmpty()) item { Line("✎ Edit categories") { categories = true } }
+            if (groups.isNotEmpty()) item { Line(tr("✎ Edit categories")) { categories = true } }
         }
     }
 }
@@ -178,7 +179,7 @@ private fun Filters(vm: AppViewModel) {
     val browse by vm.browse.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
     LazyRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(listOf(Filter.ALL to "All", Filter.RECENT to "Recent", Filter.HIDDEN to "Hidden")) { (filter, name) ->
+        items(listOf(Filter.ALL to tr("All"), Filter.RECENT to tr("Recent"), Filter.HIDDEN to tr("Hidden"))) { (filter, name) ->
             FilterChip(browse.filter == filter, { vm.show(filter) }, { Text(name) })
         }
         items(groups.filter { !it.hidden }, key = { it.grp }) { g ->
@@ -194,7 +195,7 @@ private fun Channels(vm: AppViewModel, modifier: Modifier, watch: (Long) -> Unit
     var menu by remember { mutableStateOf<ChannelRow?>(null) }
     menu?.let { ChannelMenu(vm, it) { menu = null } }
     Column(modifier) {
-        Field(browse.search, if (browse.kind == Kind.LIVE) "Search channels" else "Search ${sectionName(browse.kind).lowercase()}", Modifier.padding(horizontal = 12.dp)) { vm.browse.value = browse.copy(search = it) }
+        Field(browse.search, if (browse.kind == Kind.LIVE) tr("Search channels") else tr("Search %s", sectionName(browse.kind).lowercase()), Modifier.padding(horizontal = 12.dp)) { vm.browse.value = browse.copy(search = it) }
         Filters(vm)
         LazyColumn(Modifier.fillMaxSize().testTag("channels")) {
             items(channels.itemCount) { index ->
@@ -262,7 +263,7 @@ private fun NowPlaying(vm: AppViewModel) {
         Column(Modifier.weight(1f)) {
             Text(channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             airings.forEachIndexed { i, a ->
-                TextButton({ details = a }) { Text((if (i == 0) "" else "Next ") + "${timeText(a.start)} ${a.title}", maxLines = 1) }
+                TextButton({ details = a }) { Text("${timeText(a.start)} ${a.title}".let { if (i == 0) it else tr("Next %s", it) }, maxLines = 1) }
             }
         }
         TextButton({ vm.engine.togglePause() }) { Text(if (state.playing) "❚❚" else "▶") }
@@ -349,12 +350,12 @@ private fun FullscreenPlayer(vm: AppViewModel, exit: () -> Unit) {
                         TextButton({ vm.engine.seekBy(-10_000); used++ }) { Text("-10 s") }
                         TextButton({ vm.engine.seekBy(10_000); used++ }) { Text("+10 s") }
                     }
-                    TextButton({ vm.zap(-1) }) { Text("Previous") }
-                    TextButton({ vm.engine.togglePause() }) { Text(if (state.playing) "Pause" else "Play") }
-                    TextButton({ vm.engine.stop(); currentExit() }) { Text("Stop") }
-                    TextButton({ vm.zap(1) }) { Text("Next") }
-                    TextButton({ playback = true }) { Text("Options") }
-                    TextButton({ currentExit() }) { Text("Exit") }
+                    TextButton({ vm.zap(-1) }) { Text(tr("Previous")) }
+                    TextButton({ vm.engine.togglePause() }) { Text(if (state.playing) tr("Pause") else tr("Play")) }
+                    TextButton({ vm.engine.stop(); currentExit() }) { Text(tr("Stop")) }
+                    TextButton({ vm.zap(1) }) { Text(tr("Next")) }
+                    TextButton({ playback = true }) { Text(tr("Options")) }
+                    TextButton({ currentExit() }) { Text(tr("Exit")) }
                 }
             }
         }
@@ -367,7 +368,7 @@ private fun Guide(vm: AppViewModel, watch: (Long) -> Unit) {
     if (search) GuideSearchDialog(vm, { search = false; watch(it) }) { search = false }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     Column(Modifier.fillMaxSize()) {
-        TextButton({ search = true }) { Text("Search programmes") }
+        TextButton({ search = true }) { Text(tr("Search programmes")) }
         Filters(vm)
         GuideGrid(
             vm, Modifier.fillMaxSize(), channelWidth = if (wide) 200.dp else 110.dp,
@@ -387,7 +388,7 @@ private fun Favourites(vm: AppViewModel, watch: (Long) -> Unit) {
     LaunchedEffect(Unit) { vm.show(Filter.FAVOURITES) }
     DisposableEffect(Unit) { onDispose { vm.show(Filter.ALL) } }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { Heading(if (channels.itemCount == 0) "No favourites yet. Tap ☆ next to a channel." else "Favourites") }
+        item { Heading(if (channels.itemCount == 0) tr("No favourites yet. Tap ☆ next to a channel.") else tr("Favourites")) }
         items(channels.itemCount) { index ->
             val row = channels[index]
             ChannelLine(vm, row, onLongClick = { menu = row }) { row?.let { watch(it.id) } }
@@ -400,8 +401,8 @@ private fun More(vm: AppViewModel) {
     var settings by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!settings, { settings = false }, { Text("Playlists") })
-            FilterChip(settings, { settings = true }, { Text("Settings") })
+            FilterChip(!settings, { settings = false }, { Text(tr("Playlists")) })
+            FilterChip(settings, { settings = true }, { Text(tr("Settings")) })
         }
         if (settings) {
             val items = settingItems(vm)

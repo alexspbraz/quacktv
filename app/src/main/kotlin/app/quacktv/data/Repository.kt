@@ -1,5 +1,6 @@
 package app.quacktv.data
 
+import app.quacktv.tr
 import android.content.Context
 import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
@@ -164,9 +165,9 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
 
     suspend fun refreshPlaylist(id: Long, progress: (Int) -> Unit = {}): ImportResult = withContext(Dispatchers.IO) {
         lock.withLock {
-            val playlist = dao.playlist(id) ?: throw PlaylistException("That playlist no longer exists.")
+            val playlist = dao.playlist(id) ?: throw PlaylistException(tr("That playlist no longer exists."))
             val source = Vault.open(playlist.source)
-            if (source.isEmpty()) throw PlaylistException("The playlist address could not be read. Enter it again.")
+            if (source.isEmpty()) throw PlaylistException(tr("The playlist address could not be read. Enter it again."))
             if (UrlPolicy.isRemote(source)) {
                 // Downloaded in full first so the database is write-locked only while parsing.
                 withTemp { temp ->
@@ -203,7 +204,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
                 )
                 progress(count)
             }
-            if (count == 0) throw PlaylistException("No playable channels were found.")
+            if (count == 0) throw PlaylistException(tr("No playable channels were found."))
             val playlist = dao.playlist(id) ?: return@withTransaction
             dao.update(playlist.copy(refreshed = now(), epgUrl = parser.epgUrl?.let(Vault::seal)))
         }
@@ -213,8 +214,8 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
     /** @return null when the server says nothing changed, else the number of programmes stored. */
     suspend fun refreshGuide(id: Long, force: Boolean = false): Int? = withContext(Dispatchers.IO) {
         val stored = lock.withLock {
-            val playlist = dao.playlist(id) ?: throw PlaylistException("That playlist no longer exists.")
-            val source = guideSource(playlist) ?: throw PlaylistException("This playlist has no guide address.")
+            val playlist = dao.playlist(id) ?: throw PlaylistException(tr("That playlist no longer exists."))
+            val source = guideSource(playlist) ?: throw PlaylistException(tr("This playlist has no guide address."))
             if (UrlPolicy.isRemote(source)) {
                 withTemp { temp ->
                     val download = fetch(
@@ -270,7 +271,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
             }
             dao.insertGuideChannels(channels)
             dao.insertAirings(airings)
-            if (count == 0) throw PlaylistException("The guide has no programmes for the coming days.")
+            if (count == 0) throw PlaylistException(tr("The guide has no programmes for the coming days."))
             dao.fillStops(id)
             val playlist = dao.playlist(id) ?: return@withTransaction
             dao.update(playlist.copy(epgEtag = etag, epgModified = modified, epgUpdated = now()))
@@ -359,16 +360,16 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
     }
 
     private fun openLocal(source: String): InputStream {
-        if (!source.startsWith("content://") && !source.startsWith("file://")) throw PlaylistException("That address is not supported.")
+        if (!source.startsWith("content://") && !source.startsWith("file://")) throw PlaylistException(tr("That address is not supported."))
         return try {
             context.contentResolver.openInputStream(Uri.parse(source))
         } catch (_: Exception) {
             null
-        } ?: throw PlaylistException("The file could not be opened. Pick it again.")
+        } ?: throw PlaylistException(tr("The file could not be opened. Pick it again."))
     }
 
     private fun fetch(address: String, target: File, maxBytes: Long, etag: String? = null, modified: String? = null): Download {
-        val url = address.toHttpUrlOrNull() ?: throw PlaylistException("That is not a valid web address.")
+        val url = address.toHttpUrlOrNull() ?: throw PlaylistException(tr("That is not a valid web address."))
         val request = Request.Builder().url(url).header("User-Agent", "QuackTV")
         if (url.username.isNotEmpty()) request.header("Authorization", Credentials.basic(url.username, url.password))
         if (etag != null) request.header("If-None-Match", etag)
@@ -376,7 +377,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
         try {
             http.newCall(request.build()).execute().use { response ->
                 if (response.code == 304) return Download(true, null)
-                if (!response.isSuccessful) throw PlaylistException("The server answered with error ${response.code}.")
+                if (!response.isSuccessful) throw PlaylistException(tr("The server answered with error %s.", response.code))
                 response.body.byteStream().use { input ->
                     target.outputStream().use { output ->
                         val buffer = ByteArray(64 * 1024)
@@ -385,7 +386,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
                             val n = input.read(buffer)
                             if (n < 0) break
                             total += n
-                            if (total > maxBytes) throw PlaylistException("The download is too large.")
+                            if (total > maxBytes) throw PlaylistException(tr("The download is too large."))
                             output.write(buffer, 0, n)
                         }
                     }
@@ -394,7 +395,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
             }
         } catch (e: IOException) {
             // The library's message would contain the address.
-            throw PlaylistException("Could not download: check the address and your connection.")
+            throw PlaylistException(tr("Could not download: check the address and your connection."))
         }
     }
 

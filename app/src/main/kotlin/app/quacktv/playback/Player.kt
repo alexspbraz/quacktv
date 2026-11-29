@@ -1,5 +1,6 @@
 package app.quacktv.playback
 
+import app.quacktv.tr
 import android.content.Context
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -134,7 +135,7 @@ private class RoutingSource(private val other: DataSource, private val datagram:
     override fun close() = current.close()
 }
 
-private const val PROTECTED = "This channel is protected (DRM), which QuackTV does not play."
+private val PROTECTED get() = tr("This channel is protected (DRM), which QuackTV does not play.")
 
 /**
  * The one player of the app. It is reused for every channel, so zapping does not rebuild decoders' owners,
@@ -244,7 +245,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             }
             if (playbackState == Player.STATE_ENDED) {
                 // A finished film stays finished; only live streams are reconnected.
-                if (state.value.channel?.kind == Kind.VOD) startAt = 0 else recover(false, "The stream ended.")
+                if (state.value.channel?.kind == Kind.VOD) startAt = 0 else recover(false, tr("The stream ended."))
             }
         }
 
@@ -253,7 +254,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             // Tracks exist but none can be used: without saying so this is just a silent black screen.
             if (tracks.groups.isNotEmpty() && tracks.groups.none { it.isSelected }) {
                 val protected = tracks.groups.any { g -> (0 until g.length).any { g.getTrackFormat(it).drmInitData != null } }
-                state.update { it.copy(buffering = false, message = if (protected) PROTECTED else "This device cannot decode the stream.") }
+                state.update { it.copy(buffering = false, message = if (protected) PROTECTED else tr("This device cannot decode the stream.")) }
             }
         }
 
@@ -281,13 +282,13 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     }
 
     private fun describe(error: PlaybackException) = when (error.errorCode) {
-        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The server refused the stream."
-        in 2000..2999 -> "Cannot reach the stream."
-        in 3000..3999 -> "This stream's format is not supported."
-        in 4000..4999 -> "This device cannot decode the stream."
-        in 5000..5999 -> "Audio output failed."
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> tr("The server refused the stream.")
+        in 2000..2999 -> tr("Cannot reach the stream.")
+        in 3000..3999 -> tr("This stream's format is not supported.")
+        in 4000..4999 -> tr("This device cannot decode the stream.")
+        in 5000..5999 -> tr("Audio output failed.")
         in 6000..6999 -> PROTECTED
-        else -> "Playback failed."
+        else -> tr("Playback failed.")
     }
 
     private fun recover(failed: Boolean, reason: String) {
@@ -302,7 +303,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             return
         }
         remember() // the reload continues where the film broke off
-        state.update { it.copy(message = "$reason Reconnecting (${policy.attempt}/${ReconnectPolicy.maxAttempts})…") }
+        state.update { it.copy(message = reason + " " + tr("Reconnecting (%s/%s)…", policy.attempt, ReconnectPolicy.maxAttempts)) }
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ load() }, delay)
     }
@@ -322,7 +323,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private fun load() {
         val channel = state.value.channel ?: return
         if (!UrlPolicy.isAllowed(channel.url)) {
-            state.update { it.copy(message = "That address is not allowed.", buffering = false) }
+            state.update { it.copy(message = tr("That address is not allowed."), buffering = false) }
             return
         }
         val player = build()

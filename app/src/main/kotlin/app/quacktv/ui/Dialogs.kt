@@ -1,5 +1,7 @@
 package app.quacktv.ui
 
+import app.quacktv.tr
+import app.quacktv.Language
 import android.content.ActivityNotFoundException
 import android.media.MediaCodecList
 import android.os.Build
@@ -84,7 +86,7 @@ private fun Sheet(title: String, onDismiss: () -> Unit, confirm: @Composable () 
         title = { Text(title, maxLines = 2) },
         text = { content() },
         confirmButton = confirm,
-        dismissButton = { TextButton(onDismiss, Modifier.focusRing(20.dp)) { Text("Close") } },
+        dismissButton = { TextButton(onDismiss, Modifier.focusRing(20.dp)) { Text(tr("Close")) } },
     )
 }
 
@@ -97,10 +99,10 @@ fun <T> ManagedActivityResultLauncher<T, *>.launchOr(input: T, missing: () -> Un
     }
 }
 
-val noPicker = "This device has no file picker. Use a web address instead."
+val noPicker get() = tr("This device has no file picker. Use a web address instead.")
 
 private val hourChoices = listOf(0, 6, 12, 24, 72)
-private fun hours(value: Int) = if (value == 0) "Manual" else "Every $value h"
+private fun hours(value: Int) = if (value == 0) tr("Manual") else tr("Every %s h", value)
 private fun nextHours(value: Int) = hourChoices[(hourChoices.indexOf(value) + 1) % hourChoices.size]
 
 @Composable
@@ -116,17 +118,17 @@ fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Uni
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Sheet(
-        if (initial.id == 0L) "Add playlist" else "Edit playlist", onDismiss,
-        confirm = { TextButton({ if (vm.save(form)) onDismiss() }, Modifier.focusRing(20.dp)) { Text("Save") } },
+        if (initial.id == 0L) tr("Add playlist") else tr("Edit playlist"), onDismiss,
+        confirm = { TextButton({ if (vm.save(form)) onDismiss() }, Modifier.focusRing(20.dp)) { Text(tr("Save")) } },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(form.name, "Name", Modifier.focusRequester(first)) { form = form.copy(name = it) }
-            Field(form.source, "M3U address", address = true) { form = form.copy(source = it) }
-            Line("Pick a file instead") { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
-            Field(form.guide, "Guide (XMLTV) address, optional", address = true) { form = form.copy(guide = it) }
-            Line("Refresh playlist", value = hours(form.refreshHours)) { form = form.copy(refreshHours = nextHours(form.refreshHours)) }
+            Field(form.name, tr("Name"), Modifier.focusRequester(first)) { form = form.copy(name = it) }
+            Field(form.source, tr("M3U address"), address = true) { form = form.copy(source = it) }
+            Line(tr("Pick a file instead")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            Field(form.guide, tr("Guide (XMLTV) address, optional"), address = true) { form = form.copy(guide = it) }
+            Line(tr("Refresh playlist"), value = hours(form.refreshHours)) { form = form.copy(refreshHours = nextHours(form.refreshHours)) }
             if (initial.id != 0L) {
-                Line("Refresh guide", value = hours(form.guideHours)) { form = form.copy(guideHours = nextHours(form.guideHours)) }
+                Line(tr("Refresh guide"), value = hours(form.guideHours)) { form = form.copy(guideHours = nextHours(form.guideHours)) }
             }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         }
@@ -148,20 +150,20 @@ fun ChannelMenu(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Unit) {
     Sheet(row.name, onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             next.forEach { Text("${timeText(it.start)}  ${it.title}", style = MaterialTheme.typography.bodySmall) }
-            Line(if (row.favourite) "Remove from favourites" else "Add to favourites", Modifier.focusRequester(first)) {
+            Line(if (row.favourite) tr("Remove from favourites") else tr("Add to favourites"), Modifier.focusRequester(first)) {
                 vm.toggleFavourite(row); onDismiss()
             }
             if (row.favourite && query.filter == Filter.FAVOURITES) {
-                Line("Move up") { vm.moveFavourite(row, -1); onDismiss() }
-                Line("Move down") { vm.moveFavourite(row, 1); onDismiss() }
+                Line(tr("Move up")) { vm.moveFavourite(row, -1); onDismiss() }
+                Line(tr("Move down")) { vm.moveFavourite(row, 1); onDismiss() }
             }
-            Line(if (row.hidden) "Unhide channel" else "Hide channel") { vm.toggleHidden(row); onDismiss() }
+            Line(if (row.hidden) tr("Unhide channel") else tr("Hide channel")) { vm.toggleHidden(row); onDismiss() }
             if (row.grp.isNotEmpty()) {
-                Line(if (row.hidden) "Unhide category ${row.grp}" else "Hide category ${row.grp}") {
+                Line(if (row.hidden) tr("Unhide category %s", row.grp) else tr("Hide category %s", row.grp)) {
                     vm.setGroupHidden(row.grp, !row.hidden); onDismiss()
                 }
             }
-            Line("Choose guide channel") { mapping = true }
+            Line(tr("Choose guide channel")) { mapping = true }
         }
     }
 }
@@ -173,12 +175,12 @@ private fun MappingDialog(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Un
     val shown = remember(all, search) {
         all.filter { search.isBlank() || it.names.contains(search, true) || it.xmltvId.contains(search, true) }.take(200)
     }
-    Sheet("Guide for ${row.name}", onDismiss) {
+    Sheet(tr("Guide for %s", row.name), onDismiss) {
         Column {
-            Field(search, "Search the guide") { search = it }
+            Field(search, tr("Search the guide")) { search = it }
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                item { Line("Automatic") { vm.setMapping(row, null); onDismiss() } }
-                item { Line("No guide") { vm.setMapping(row, ""); onDismiss() } }
+                item { Line(tr("Automatic")) { vm.setMapping(row, null); onDismiss() } }
+                item { Line(tr("No guide")) { vm.setMapping(row, ""); onDismiss() } }
                 items(shown, key = { it.xmltvId }) { g ->
                     Line(g.names.substringBefore('\n').ifEmpty { g.xmltvId }, selected = g.xmltvId == row.epgId) {
                         vm.setMapping(row, g.xmltvId); onDismiss()
@@ -195,7 +197,7 @@ fun ProgrammeDialog(airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Sheet(
         airing.title, onDismiss,
-        confirm = { TextButton(onPlay, Modifier.focusRequester(first).focusRing(20.dp)) { Text("Watch channel") } },
+        confirm = { TextButton(onPlay, Modifier.focusRequester(first).focusRing(20.dp)) { Text(tr("Watch channel")) } },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("${dayText(airing.start)}, ${timeText(airing.start)} – ${timeText(airing.stop)}")
@@ -216,9 +218,9 @@ fun GuideSearchDialog(vm: AppViewModel, onPlay: (Long) -> Unit, onDismiss: () ->
     }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    Sheet("Search programmes", onDismiss) {
+    Sheet(tr("Search programmes"), onDismiss) {
         Column {
-            Field(text, "Title", Modifier.focusRequester(first)) { text = it }
+            Field(text, tr("Title"), Modifier.focusRequester(first)) { text = it }
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
                 items(hits) { hit ->
                     Line("${hit.title}\n${dayText(hit.start)} ${timeText(hit.start)} · ${hit.channelName}") { onPlay(hit.channelId) }
@@ -242,45 +244,45 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
-    Sheet("Playback", onDismiss) {
+    Sheet(tr("Playback"), onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Line("Picture", Modifier.focusRequester(first), value = aspectName(settings.aspect)) {
+            Line(tr("Picture"), Modifier.focusRequester(first), value = aspectName(settings.aspect)) {
                 vm.update { it.copy(aspect = (it.aspect + 1) % 3) }
             }
-            Line(if (state.volume == 0f) "Unmute" else "Mute") { vm.engine.setVolume(if (state.volume == 0f) 1f else 0f) }
-            Line("Volume up", value = "${(state.volume * 100).toInt()}%") { vm.engine.setVolume(state.volume + 0.1f) }
-            Line("Volume down") { vm.engine.setVolume(state.volume - 0.1f) }
-            if (state.seekable) Line("Start from the beginning") { vm.engine.seekTo(0); onDismiss() }
+            Line(if (state.volume == 0f) tr("Unmute") else tr("Mute")) { vm.engine.setVolume(if (state.volume == 0f) 1f else 0f) }
+            Line(tr("Volume up"), value = "${(state.volume * 100).toInt()}%") { vm.engine.setVolume(state.volume + 0.1f) }
+            Line(tr("Volume down")) { vm.engine.setVolume(state.volume - 0.1f) }
+            if (state.seekable) Line(tr("Start from the beginning")) { vm.engine.seekTo(0); onDismiss() }
             if (!state.live) {
-                Line("Speed", value = "${state.speed}×") {
+                Line(tr("Speed"), value = "${state.speed}×") {
                     vm.engine.setSpeed(speeds[(speeds.indexOf(state.speed) + 1) % speeds.size])
                 }
             }
-            for ((type, heading) in listOf(C.TRACK_TYPE_AUDIO to "Audio", C.TRACK_TYPE_TEXT to "Subtitles")) {
+            for ((type, heading) in listOf(C.TRACK_TYPE_AUDIO to tr("Audio"), C.TRACK_TYPE_TEXT to tr("Subtitles"))) {
                 val groups = state.tracks.groups.filter { it.type == type }
                 if (groups.isEmpty()) continue
                 Text(heading, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.primary)
                 if (type == C.TRACK_TYPE_TEXT) {
-                    Line("Off", selected = groups.none { it.isSelected }) { vm.engine.selectTrack(groups.first(), null) }
+                    Line(tr("Off"), selected = groups.none { it.isSelected }) { vm.engine.selectTrack(groups.first(), null) }
                 }
                 var number = 0
                 for (group in groups) for (i in 0 until group.length) {
                     number++
                     val format = group.getTrackFormat(i)
-                    val name = listOfNotNull(format.label, format.language, format.codecs).joinToString(" · ").ifEmpty { "Track $number" }
+                    val name = listOfNotNull(format.label, format.language, format.codecs).joinToString(" · ").ifEmpty { tr("Track %s", number) }
                     val channels = if (format.channelCount > 2) " (${format.channelCount} ch)" else ""
-                    Line(name + channels + if (group.isTrackSupported(i)) "" else " – not supported", selected = group.isTrackSelected(i)) {
+                    Line(name + channels + if (group.isTrackSupported(i)) "" else " (${tr("not supported")})", selected = group.isTrackSelected(i)) {
                         vm.engine.selectTrack(group, i)
                     }
                 }
             }
-            Line("Load a subtitle file") { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
-            if (state.width > 0) Text("Video ${state.width}×${state.height}", Modifier.padding(top = 8.dp))
+            Line(tr("Load a subtitle file")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            if (state.width > 0) Text(tr("Video %s", "${state.width}×${state.height}"), Modifier.padding(top = 8.dp))
         }
     }
 }
 
-fun aspectName(value: Int) = when (value) { 1 -> "Stretch"; 2 -> "Zoom"; else -> "Fit" }
+fun aspectName(value: Int) = when (value) { 1 -> tr("Stretch"); 2 -> tr("Zoom"); else -> tr("Fit") }
 
 private fun diagnostics(): List<String> {
     val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
@@ -288,18 +290,18 @@ private fun diagnostics(): List<String> {
         .filter { it.first.startsWith("video/") || it.first.startsWith("audio/") }
         .groupBy({ it.first }, { it.second })
         .toSortedMap()
-        .map { (type, hardware) -> type + if (hardware.any { it }) "  (hardware)" else "  (software)" }
+        .map { (type, hardware) -> type + "  (" + (if (hardware.any { it }) tr("hardware") else tr("software")) + ")" }
     return listOf(
         "QuackTV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
-        "Decoders on this device:",
+        tr("Decoders on this device:"),
     ) + decoders
 }
 
 @Composable
 fun DiagnosticsDialog(onDismiss: () -> Unit) {
     val lines = remember { diagnostics() }
-    Sheet("Diagnostics", onDismiss) {
+    Sheet(tr("Diagnostics"), onDismiss) {
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
             // Each line is focusable so a remote can scroll the list.
             items(lines) { Line(it) {} }
@@ -308,11 +310,11 @@ fun DiagnosticsDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-fun AboutDialog(onDismiss: () -> Unit) = Sheet("About QuackTV", onDismiss) {
+fun AboutDialog(onDismiss: () -> Unit) = Sheet(tr("About QuackTV"), onDismiss) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
-            "A player for your own playlists. It contains no channels, has no accounts and sends no telemetry.\n\n" +
-                "Free software under the GPL 3.0.\nUses AndroidX Media3, FFmpeg through NextLib (GPL 3.0), OkHttp, Coil and Room.",
+            tr("A player for your own playlists. It contains no channels, has no accounts and sends no telemetry.\n\n" +
+                "Free software under the GPL 3.0.\nUses AndroidX Media3, FFmpeg through NextLib (GPL 3.0), OkHttp, Coil and Room."),
         )
     }
 }
@@ -323,9 +325,9 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val groups by vm.allGroups.collectAsStateWithLifecycle()
     val first = remember { FocusRequester() }
     LaunchedEffect(groups.isNotEmpty()) { runCatching { first.requestFocus() } }
-    Sheet("Edit categories", onDismiss) {
+    Sheet(tr("Edit categories"), onDismiss) {
         if (groups.isEmpty()) {
-            Text("This playlist has no categories.")
+            Text(tr("This playlist has no categories."))
         } else {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(groups, key = { "${it.kind}/${it.grp}" }) { g ->
@@ -336,7 +338,7 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                     Line(
                         "${g.grp} (${g.count})",
                         if (g.kind == groups.first().kind && g.grp == groups.first().grp) Modifier.focusRequester(first) else Modifier,
-                        value = if (g.hidden) "Hidden" else "Shown",
+                        value = if (g.hidden) tr("Hidden") else tr("Shown"),
                     ) { vm.setGroupHidden(g.grp, !g.hidden) }
                 }
             }
@@ -362,51 +364,63 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
     }
 
     when (dialog) {
+        "language" -> Sheet(tr("Language"), { dialog = null }) {
+            Column {
+                Language.names.forEachIndexed { index, name ->
+                    // Language names are shown in their own language; only "System default" is translated.
+                    Line(if (index == Language.SYSTEM) tr("System default") else name, selected = s.language == index) {
+                        vm.update { it.copy(language = index) }
+                        dialog = null
+                    }
+                }
+            }
+        }
         "categories" -> CategoriesDialog(vm) { dialog = null }
         "diagnostics" -> DiagnosticsDialog { dialog = null }
         "about" -> AboutDialog { dialog = null }
-        "export" -> Sheet("Export backup", { dialog = null }) {
+        "export" -> Sheet(tr("Export backup"), { dialog = null }) {
             Column {
-                Text("Playlist addresses often contain your password.")
-                Line("Without addresses") { includeAddresses = false; dialog = null; export.launchOr("quacktv-backup.json") { vm.status.value = noPicker } }
-                Line("With addresses (keep the file private)") { includeAddresses = true; dialog = null; export.launchOr("quacktv-backup.json") { vm.status.value = noPicker } }
+                Text(tr("Playlist addresses often contain your password."))
+                Line(tr("Without addresses")) { includeAddresses = false; dialog = null; export.launchOr("quacktv-backup.json") { vm.status.value = noPicker } }
+                Line(tr("With addresses (keep the file private)")) { includeAddresses = true; dialog = null; export.launchOr("quacktv-backup.json") { vm.status.value = noPicker } }
             }
         }
     }
 
     fun <T> cycle(list: List<T>, current: T) = list[(list.indexOf(current) + 1) % list.size]
-    fun onOff(value: Boolean) = if (value) "On" else "Off"
+    fun onOff(value: Boolean) = if (value) tr("On") else tr("Off")
     fun toggle(title: String, value: Boolean, change: (Boolean) -> app.quacktv.data.Settings) =
         SettingItem(title, onOff(value)) { vm.update { change(!value) } }
     val languages = listOf("", "en", "pt", "es", "fr", "de", "it")
 
     return listOf(
-        SettingItem("Edit categories") { dialog = "categories" },
-        SettingItem("Network buffer", "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
-        SettingItem("Audio decoder", if (s.preferFfmpeg) "FFmpeg first" else "Device first") { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
-        toggle("Audio passthrough to TV/receiver", s.passthrough) { v -> s.copy(passthrough = v) },
-        toggle("Reconnect automatically", s.autoReconnect) { v -> s.copy(autoReconnect = v) },
-        SettingItem("Picture", aspectName(s.aspect)) { vm.update { it.copy(aspect = (it.aspect + 1) % 3) } },
-        SettingItem("Subtitle language", s.subtitleLanguage.ifEmpty { "Stream default" }) {
+        SettingItem(tr("Edit categories")) { dialog = "categories" },
+        SettingItem(tr("Language"), if (s.language == Language.SYSTEM) tr("System default") else Language.names[s.language]) { dialog = "language" },
+        SettingItem(tr("Network buffer"), "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
+        SettingItem(tr("Audio decoder"), if (s.preferFfmpeg) tr("FFmpeg first") else tr("Device first")) { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
+        toggle(tr("Audio passthrough to TV/receiver"), s.passthrough) { v -> s.copy(passthrough = v) },
+        toggle(tr("Reconnect automatically"), s.autoReconnect) { v -> s.copy(autoReconnect = v) },
+        SettingItem(tr("Picture"), aspectName(s.aspect)) { vm.update { it.copy(aspect = (it.aspect + 1) % 3) } },
+        SettingItem(tr("Subtitle language"), s.subtitleLanguage.ifEmpty { tr("Stream default") }) {
             vm.update { it.copy(subtitleLanguage = cycle(languages, it.subtitleLanguage)) }
         },
-        SettingItem("Subtitle size", "${s.subtitlePercent}%") { vm.update { it.copy(subtitlePercent = cycle(listOf(75, 100, 125, 150), it.subtitlePercent)) } },
-        toggle("Resume last channel at start", s.startOnLastChannel) { v -> s.copy(startOnLastChannel = v) },
-        toggle("Keep audio playing in background", s.backgroundAudio) { v -> s.copy(backgroundAudio = v) },
-        toggle("Light theme (phone and tablet)", s.lightTheme) { v -> s.copy(lightTheme = v) },
-        toggle("Channel logos", s.showLogos) { v -> s.copy(showLogos = v) },
-        toggle("Sort channels by name", s.sortByName) { v -> s.copy(sortByName = v) },
-        toggle("TV edge margin (overscan)", s.overscan) { v -> s.copy(overscan = v) },
-        SettingItem("Interface", listOf("Automatic", "TV", "Phone/tablet")[s.interfaceMode]) { vm.update { it.copy(interfaceMode = (it.interfaceMode + 1) % 3) } },
-        SettingItem("Guide time correction", "${if (s.guideOffsetHours > 0) "+" else ""}${s.guideOffsetHours} h") {
+        SettingItem(tr("Subtitle size"), "${s.subtitlePercent}%") { vm.update { it.copy(subtitlePercent = cycle(listOf(75, 100, 125, 150), it.subtitlePercent)) } },
+        toggle(tr("Resume last channel at start"), s.startOnLastChannel) { v -> s.copy(startOnLastChannel = v) },
+        toggle(tr("Keep audio playing in background"), s.backgroundAudio) { v -> s.copy(backgroundAudio = v) },
+        toggle(tr("Light theme (phone and tablet)"), s.lightTheme) { v -> s.copy(lightTheme = v) },
+        toggle(tr("Channel logos"), s.showLogos) { v -> s.copy(showLogos = v) },
+        toggle(tr("Sort channels by name"), s.sortByName) { v -> s.copy(sortByName = v) },
+        toggle(tr("TV edge margin (overscan)"), s.overscan) { v -> s.copy(overscan = v) },
+        SettingItem(tr("Interface"), listOf(tr("Automatic"), tr("TV"), tr("Phone/tablet"))[s.interfaceMode]) { vm.update { it.copy(interfaceMode = (it.interfaceMode + 1) % 3) } },
+        SettingItem(tr("Guide time correction"), "${if (s.guideOffsetHours > 0) "+" else ""}${s.guideOffsetHours} h") {
             vm.update { it.copy(guideOffsetHours = if (it.guideOffsetHours >= 12) -12 else it.guideOffsetHours + 1) }
         },
-        SettingItem("Export backup") { dialog = "export" },
-        SettingItem("Restore backup") { import.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } },
-        SettingItem("Export log") { log.launchOr("quacktv-log.txt") { vm.status.value = noPicker } },
-        SettingItem("Clear cache and history") { vm.clearCache() },
-        SettingItem("Diagnostics") { dialog = "diagnostics" },
-        SettingItem("About", BuildConfig.VERSION_NAME) { dialog = "about" },
+        SettingItem(tr("Export backup")) { dialog = "export" },
+        SettingItem(tr("Restore backup")) { import.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } },
+        SettingItem(tr("Export log")) { log.launchOr("quacktv-log.txt") { vm.status.value = noPicker } },
+        SettingItem(tr("Clear cache and history")) { vm.clearCache() },
+        SettingItem(tr("Diagnostics")) { dialog = "diagnostics" },
+        SettingItem(tr("About"), BuildConfig.VERSION_NAME) { dialog = "about" },
     )
 }
 
@@ -422,20 +436,20 @@ fun PlaylistsPane(vm: AppViewModel, modifier: Modifier = Modifier) {
     playlists.firstOrNull { it.id == actions }?.let { p ->
         Sheet(p.name, { actions = null }) {
             Column {
-                Line("Use this playlist") { vm.selectPlaylist(p.id); actions = null }
-                Line("Refresh now") { vm.refresh(p.id); actions = null }
-                Line("Refresh guide now") { vm.refreshGuide(p.id); actions = null }
-                Line("Edit") { editing = vm.form(p); actions = null }
-                Line("Remove") { vm.delete(p.id); actions = null }
+                Line(tr("Use this playlist")) { vm.selectPlaylist(p.id); actions = null }
+                Line(tr("Refresh now")) { vm.refresh(p.id); actions = null }
+                Line(tr("Refresh guide now")) { vm.refreshGuide(p.id); actions = null }
+                Line(tr("Edit")) { editing = vm.form(p); actions = null }
+                Line(tr("Remove")) { vm.delete(p.id); actions = null }
             }
         }
     }
     LazyColumn(modifier) {
-        item { Line("＋ Add playlist") { vm.status.value = null; editing = PlaylistForm() } }
+        item { Line(tr("＋ Add playlist")) { vm.status.value = null; editing = PlaylistForm() } }
         items(playlists, key = { it.id }) { p ->
             Line(
                 p.name, selected = p.id == current,
-                value = if (p.refreshed == 0L) "Not imported" else "${dayText(p.refreshed)} ${timeText(p.refreshed)}",
+                value = if (p.refreshed == 0L) tr("Not imported") else "${dayText(p.refreshed)} ${timeText(p.refreshed)}",
             ) { actions = p.id }
         }
         status?.let { item { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.primary) } }

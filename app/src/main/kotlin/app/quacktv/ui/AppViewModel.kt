@@ -1,5 +1,6 @@
 package app.quacktv.ui
 
+import app.quacktv.tr
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -151,7 +152,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun playNumber(number: Int) {
         viewModelScope.launch {
             val id = dao.channelByNumber(playlistId.value, number, browse.value.kind)
-            if (id != null) play(id) else status.value = "No channel $number"
+            if (id != null) play(id) else status.value = tr("No channel %s", number)
         }
     }
 
@@ -215,14 +216,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val source = form.source.trim()
         val guide = form.guide.trim()
         if (!UrlPolicy.isAllowed(source) || !(source.startsWith("content:") || source.startsWith("file:") || UrlPolicy.isRemote(source))) {
-            status.value = "Enter an http(s) address or pick a file."
+            status.value = tr("Enter an http(s) address or pick a file.")
             return false
         }
         if (guide.isNotEmpty() && !(UrlPolicy.isRemote(guide) || guide.startsWith("content:"))) {
-            status.value = "The guide address must start with http:// or https://."
+            status.value = tr("The guide address must start with http:// or https://.")
             return false
         }
-        val name = form.name.trim().ifEmpty { "Playlist" }
+        val name = form.name.trim().ifEmpty { tr("Playlist") }
         viewModelScope.launch {
             val id = if (form.id == 0L) {
                 repo.addPlaylist(name, source, form.refreshHours, guide)
@@ -247,21 +248,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // The application scope: an import must finish even if the screen is rebuilt or closed.
-    fun refresh(id: Long) = work("Importing playlist…") {
-        val result = repo.refreshPlaylist(id) { status.value = "Importing playlist… $it channels" }
-        val skipped = if (result.rejected > 0) ", ${result.rejected} skipped" else ""
-        status.value = "${result.channels} channels$skipped"
+    fun refresh(id: Long) = work(tr("Importing playlist…")) {
+        val result = repo.refreshPlaylist(id) { status.value = tr("Importing playlist… %s channels", it) }
+        val skipped = if (result.rejected > 0) ", " + tr("%s skipped", result.rejected) else ""
+        val summary = tr("%s channels", result.channels) + skipped
+        status.value = summary
         val playlist = dao.playlist(id)
         if (playlist != null && repo.guideSource(playlist) != null) {
-            status.value = "${result.channels} channels$skipped. Loading the guide…"
+            status.value = "$summary. " + tr("Loading the guide…")
             val programmes = repo.refreshGuide(id)
-            status.value = "${result.channels} channels$skipped. " + (programmes?.let { "$it programmes" } ?: "Guide unchanged")
+            status.value = "$summary. " + (programmes?.let { tr("%s programmes", it) } ?: tr("Guide unchanged"))
         }
     }
 
-    fun refreshGuide(id: Long) = work("Loading the guide…") {
+    fun refreshGuide(id: Long) = work(tr("Loading the guide…")) {
         val programmes = repo.refreshGuide(id, force = true)
-        status.value = "$programmes programmes, ${repo.matchGuide(id)} channels with a guide"
+        status.value = tr("%s programmes, %s channels with a guide", programmes, repo.matchGuide(id))
     }
 
     private fun work(title: String, block: suspend () -> Unit) {
@@ -276,9 +278,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 app.log.write("$title ${e.javaClass.simpleName}: ${e.message}")
                 // Only our own messages are shown: library errors can contain the address.
                 status.value = if (e is app.quacktv.core.PlaylistException || e is app.quacktv.core.GuideException) {
-                    e.message
+                    tr(e.message.orEmpty())
                 } else {
-                    "That did not work. See the log in Settings."
+                    tr("That did not work. See the log in Settings.")
                 }
             } finally {
                 busy.value = false
@@ -288,32 +290,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Data ----
 
-    fun export(uri: Uri, includeAddresses: Boolean) = work("Exporting…") {
+    fun export(uri: Uri, includeAddresses: Boolean) = work(tr("Exporting…")) {
         val text = Backup.export(repo, settings.value, includeAddresses)
         app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
-        status.value = "Backup saved"
+        status.value = tr("Backup saved")
     }
 
-    fun import(uri: Uri) = work("Restoring…") {
+    fun import(uri: Uri) = work(tr("Restoring…")) {
         val text = app.contentResolver.openInputStream(uri)!!.use { it.readNBytesLimited(4 * 1024 * 1024) }
         val added = Backup.import(repo, app.prefs, text)
-        status.value = "Restored $added playlists"
+        status.value = tr("Restored %s playlists", added)
         dao.playlists().takeLast(added).forEach { refresh(it.id) }
     }
 
-    fun exportLog(uri: Uri) = work("Exporting log…") {
+    fun exportLog(uri: Uri) = work(tr("Exporting log…")) {
         app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(app.log.read().toByteArray()) }
-        status.value = "Log saved"
+        status.value = tr("Log saved")
     }
 
-    fun clearCache() = work("Clearing cache…") {
+    fun clearCache() = work(tr("Clearing cache…")) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
         }
         coil3.SingletonImageLoader.get(app).memoryCache?.clear()
         dao.clearHistory()
         dao.clearAllResume()
-        status.value = "Cache and history cleared"
+        status.value = tr("Cache and history cleared")
     }
 
     init {
@@ -328,7 +330,7 @@ private fun java.io.InputStream.readNBytesLimited(limit: Int): String {
     while (true) {
         val n = read(buffer)
         if (n < 0) break
-        require(out.size() + n <= limit) { "The file is too large." }
+        require(out.size() + n <= limit) { tr("The file is too large.") }
         out.write(buffer, 0, n)
     }
     return out.toString("UTF-8")

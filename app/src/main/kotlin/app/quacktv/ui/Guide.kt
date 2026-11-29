@@ -1,5 +1,6 @@
 package app.quacktv.ui
 
+import app.quacktv.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -153,7 +154,7 @@ fun GuideGrid(
             val steps = (spanSeconds / HALF_HOUR).toInt()
             repeat(steps) { Text(timeText(start + it * HALF_HOUR), Modifier.weight(1f), maxLines = 1) }
         }
-        if (channels.itemCount == 0) Text("No channels", Modifier.padding(16.dp))
+        if (channels.itemCount == 0) Text(tr("No channels"), Modifier.padding(16.dp))
         var drag by remember { mutableFloatStateOf(0f) }
         val stepPixels = with(LocalDensity.current) { 80.dp.toPx() }
         LazyColumn(
@@ -219,7 +220,7 @@ fun GuideGrid(
                             }
                         }
                         if (airings.none { it.stop > start && it.start < start + spanSeconds }) {
-                            Text("No guide", Modifier.align(Alignment.CenterStart).padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("No guide"), Modifier.align(Alignment.CenterStart).padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (selected && !covered) Box(Modifier.fillMaxSize().border(2.dp, Accent))
                         // The "now" line.

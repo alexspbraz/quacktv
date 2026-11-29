@@ -84,7 +84,12 @@ class QuackApp : Application() {
     override fun onCreate() {
         super.onCreate()
         redirectMediaLogs(log::write)
-        scope.launch { prefs.flow.collect(engine::configure) }
+        scope.launch {
+            prefs.flow.collect {
+                Language.set(it.language)
+                engine.configure(it)
+            }
+        }
         // One periodic job; what is actually due depends on each playlist's own intervals.
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh", ExistingPeriodicWorkPolicy.KEEP,

@@ -11,6 +11,7 @@ contains no channels, has no accounts and sends no telemetry.
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
 - Audio and subtitle tracks, external subtitles, aspect, speed, buffer size, automatic reconnection
 - Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface
+- English and European Portuguese (Settings → Language)
 - Encrypted playlist addresses, redacted local log, backup and restore
 
 See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for what has actually been tested, [docs/BUILD.md](docs/BUILD.md)

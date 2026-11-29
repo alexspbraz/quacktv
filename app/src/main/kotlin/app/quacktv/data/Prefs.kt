@@ -1,5 +1,6 @@
 package app.quacktv.data
 
+import app.quacktv.tr
 import android.content.Context
 import app.quacktv.core.UrlPolicy
 import androidx.datastore.preferences.core.MutablePreferences
@@ -36,6 +37,8 @@ data class Settings(
     /** Correction for guides with wrong times, in hours. */
     val guideOffsetHours: Int = 0,
     val overscan: Boolean = true,
+    /** See [app.quacktv.Language]. */
+    val language: Int = 0,
 )
 
 private val Context.store by preferencesDataStore("settings")
@@ -63,6 +66,7 @@ private val fields: List<Field<*>> = listOf(
     Field(intPreferencesKey("interface"), { it.interfaceMode }, { s, v -> s.copy(interfaceMode = v) }),
     Field(intPreferencesKey("guideOffset"), { it.guideOffsetHours }, { s, v -> s.copy(guideOffsetHours = v) }),
     Field(booleanPreferencesKey("overscan"), { it.overscan }, { s, v -> s.copy(overscan = v) }),
+    Field(intPreferencesKey("language"), { it.language }, { s, v -> s.copy(language = v) }),
 )
 
 class Prefs(private val context: Context) {
@@ -96,14 +100,14 @@ object Backup {
             .put("reconnect", prefs.autoReconnect).put("subtitleLanguage", prefs.subtitleLanguage)
             .put("subtitleSize", prefs.subtitlePercent).put("aspect", prefs.aspect).put("light", prefs.lightTheme)
             .put("logos", prefs.showLogos).put("sortByName", prefs.sortByName).put("startOnLast", prefs.startOnLastChannel)
-            .put("background", prefs.backgroundAudio).put("guideOffset", prefs.guideOffsetHours).put("overscan", prefs.overscan)
+            .put("background", prefs.backgroundAudio).put("guideOffset", prefs.guideOffsetHours).put("overscan", prefs.overscan).put("language", prefs.language)
         return JSONObject().put("version", 1).put("playlists", playlists).put("settings", settings).toString(2)
     }
 
     /** Adds the playlists of a backup. Entries exported without an address are skipped. */
     suspend fun import(repo: Repository, prefs: Prefs, text: String): Int {
         val root = JSONObject(text)
-        require(root.optInt("version") == 1) { "This is not a QuackTV backup." }
+        require(root.optInt("version") == 1) { tr("This is not a QuackTV backup.") }
         var added = 0
         val list = root.getJSONArray("playlists")
         for (i in 0 until list.length()) {
@@ -132,6 +136,7 @@ object Backup {
                     startOnLastChannel = j.optBoolean("startOnLast", s.startOnLastChannel),
                     backgroundAudio = j.optBoolean("background", s.backgroundAudio),
                     guideOffsetHours = j.optInt("guideOffset", s.guideOffsetHours), overscan = j.optBoolean("overscan", s.overscan),
+                    language = j.optInt("language", s.language).coerceIn(0, 2),
                 )
             }
         }

@@ -62,6 +62,11 @@ Movies & Series and Radio & Music appear only when they have visible content. Ed
 Entries are sorted by what the playlist says (`tvg-type`, `radio="true"`), then address, file type and category
 name, so a playlist that says nothing can be sorted wrongly. Films have a seek bar and resume where they were left (`ResumeTest`).
 
+## Language
+
+English and European Portuguese. A unit test fails if on-screen text has no Portuguese entry. Settings and home
+were looked at in Portuguese on the TV and phone emulators; other screens and error messages were not read on screen.
+
 ## DRM
 
 Not supported, by design. Protected channels show a message.
