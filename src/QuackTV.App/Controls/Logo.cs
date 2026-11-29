@@ -48,11 +48,15 @@ public static class Logo
         if (GetUrl(image) == url) image.Source = bitmap;
     }
 
-    private static BitmapImage? Decode(string path)
+    public static BitmapImage? Decode(string path)
     {
         try
         {
             using var stream = File.OpenRead(path);
+            // Size first, from the header: a thin 1 x 20000 image scaled to 72 wide would need gigabytes.
+            var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+            if (frame.PixelWidth > 4096 || frame.PixelHeight > 4096 || frame.PixelHeight > frame.PixelWidth * 4) return null;
+            stream.Position = 0;
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;

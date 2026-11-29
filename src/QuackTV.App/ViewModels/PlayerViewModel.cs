@@ -260,13 +260,18 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _engineOptions = _settings.EngineOptions();
         var player = new MpvPlayer(_videoWindow(), _engineOptions);
         player.Message += (level, text) => Log.Target?.Write(level, text); // redacted by the log
-        player.PropertyChanged += (name, value) => _ui.BeginInvoke(() => OnPlayerProperty(name, value));
-        player.FileLoaded += () => _ui.BeginInvoke(() =>
+        // Events queued by an engine that has since been replaced (a settings change) are ignored.
+        void OnUi(Action action) => _ui.BeginInvoke(() =>
+        {
+            if (player == _player) action();
+        });
+        player.PropertyChanged += (name, value) => OnUi(() => OnPlayerProperty(name, value));
+        player.FileLoaded += () => OnUi(() =>
         {
             Status = "Playing";
             _reconnect.Playing(DateTimeOffset.UtcNow);
         });
-        player.Ended += error => _ui.BeginInvoke(() => Dropped(error, failed: error is not null));
+        player.Ended += error => OnUi(() => Dropped(error, failed: error is not null));
         _player = player;
         player.Set("volume", Text(_volume));
         player.Set("mute", Muted ? "yes" : "no");
