@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val saved = app.prefs.flow.first()
             Language.set(saved.language) // before the first screen is drawn
-            val resume = saved.startOnLastChannel && saved.lastChannelId > 0 && savedInstanceState == null
+            val resume = saved.startOnLastChannel && saved.lastChannelId > 0 && savedInstanceState == null && intent?.action != WATCH_REMINDER
             if (resume) vm.play(saved.lastChannelId)
             startOnLive = resume
         }
@@ -166,6 +166,12 @@ class MainActivity : ComponentActivity() {
 
     // A stream or video handed over by another app. Network addresses only: never a file or content of this device.
     private fun openFrom(intent: Intent?) {
+        if (intent?.action == WATCH_REMINDER) {
+            // The Watch button of a reminder's notification.
+            (application as QuackApp).reminders.dismiss(intent.getIntExtra("id", 0))
+            ViewModelProvider(this)[AppViewModel::class.java]
+                .watchChannel(intent.getLongExtra("playlist", 0), intent.getStringExtra("key").orEmpty())
+        }
         if (intent?.action != Intent.ACTION_VIEW) return
         intent.dataString?.let { ViewModelProvider(this)[AppViewModel::class.java].playAddress(it, UrlSource.REMOTE_PLAYLIST) }
     }
@@ -190,6 +196,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        (application as QuackApp).reminders.foreground.value = true
         if (resumeOnReturn && videoVisible) vm.engine.resume()
         resumeOnReturn = false
     }
@@ -197,6 +204,10 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        val app = application as QuackApp
+        app.reminders.foreground.value = false
+        // An alarm ignored while the app was open must be set again now the timer is off.
+        app.scope.launch { app.reminders.arm() }
         val state = vm.player.value
         // A message means a reconnect may be pending; it must not start playing behind the user's back.
         val active = state.playing || state.buffering || state.message != null

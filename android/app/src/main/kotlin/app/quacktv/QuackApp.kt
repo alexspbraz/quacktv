@@ -16,6 +16,7 @@ import app.quacktv.core.resumeAt
 import app.quacktv.data.AppDb
 import app.quacktv.data.MIGRATION_1_2
 import app.quacktv.data.MIGRATION_2_3
+import app.quacktv.data.MIGRATION_3_4
 import app.quacktv.data.Prefs
 import app.quacktv.data.Repository
 import app.quacktv.data.ResumePoint
@@ -74,9 +75,10 @@ class QuackApp : Application(), SingletonImageLoader.Factory {
     val http by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     }
-    val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build() }
+    val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build() }
     val repository by lazy { Repository(this, database, http) }
     val prefs by lazy { Prefs(this) }
+    val reminders by lazy { Reminders(this, repository.dao, scope) }
     val engine by lazy {
         PlayerEngine(this, http, log::write).also { engine ->
             engine.onProgress = { channel, position, duration ->
@@ -105,6 +107,7 @@ class QuackApp : Application(), SingletonImageLoader.Factory {
                 engine.configure(it)
             }
         }
+        reminders.start()
         // One periodic job; what is actually due depends on each playlist's own intervals.
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh", ExistingPeriodicWorkPolicy.KEEP,

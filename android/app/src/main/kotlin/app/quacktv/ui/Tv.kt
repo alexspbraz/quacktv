@@ -5,6 +5,7 @@ import android.app.Activity
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -40,7 +41,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
@@ -104,12 +107,16 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
     var screen by rememberSaveable { mutableStateOf(if (startOnLive) Screen.LIVE else Screen.HOME) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val player = screen == Screen.LIVE || screen == Screen.VOD || screen == Screen.RADIO
-    LaunchedEffect(screen) { onVideoVisible(player) }
+    // With the poster grid, films have a screen of their own; as a list they lie over the picture as before.
+    val player = screen == Screen.LIVE || screen == Screen.RADIO || (screen == Screen.VOD && !settings.posterGrid)
+    LaunchedEffect(player) { onVideoVisible(player) }
     val kinds by vm.kinds.collectAsStateWithLifecycle()
+    /** Where Back goes from the picture. */
+    var returnTo by rememberSaveable { mutableStateOf(Screen.HOME) }
 
     fun watch(id: Long) {
         vm.play(id)
+        returnTo = if (screen == Screen.VOD) Screen.VOD else Screen.HOME
         screen = Screen.LIVE
     }
     val addressPlayed by vm.addressPlayed.collectAsStateWithLifecycle()
@@ -119,9 +126,15 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
         addressShown = addressPlayed
     }
 
+    // Before the full-screen return, so it also shows over the picture.
+    ReminderBanner(vm) { watch(it) }
+
     // All three are the full-screen player; they differ in which list lies over it.
     if (player) {
-        TvLive(vm) { screen = Screen.HOME }
+        TvLive(vm, grid = { screen = Screen.VOD }) {
+            screen = returnTo
+            returnTo = Screen.HOME
+        }
         return
     }
 
@@ -144,9 +157,10 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
 
     val menu = remember { Screen.entries.associateWith { FocusRequester() } }
     // Also after a screen change started from the content: the focused item is gone, so park on the menu.
+    // The poster screen takes the focus itself.
     LaunchedEffect(screen) {
         withFrameNanos {}
-        runCatching { menu.getValue(screen).requestFocus() }
+        if (screen != Screen.VOD) runCatching { menu.getValue(screen).requestFocus() }
     }
     val margin = if (settings.overscan) PaddingValues(horizontal = 40.dp, vertical = 24.dp) else PaddingValues(8.dp)
 
@@ -172,7 +186,8 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
                 Screen.HOME -> TvHome(vm, ::watch, { filter, group, kind ->
                     vm.section(kind)
                     vm.show(filter, group, kind)
-                    screen = Screen.LIVE
+                    returnTo = Screen.HOME
+                    screen = if (kind == Kind.VOD && settings.posterGrid) Screen.VOD else Screen.LIVE
                 }) { screen = Screen.PLAYLISTS }
                 Screen.GUIDE -> TvGuide(vm, ::watch)
                 Screen.PLAYLISTS -> PlaylistsPane(vm, Modifier.fillMaxSize())
@@ -184,7 +199,8 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
                         LazyColumn(Modifier.fillMaxSize()) { items(items) { Line(it.title, value = it.value, onClick = it.onClick) } }
                     }
                 }
-                Screen.LIVE, Screen.VOD, Screen.RADIO -> {}
+                Screen.VOD -> TvFilms(vm, ::watch)
+                Screen.LIVE, Screen.RADIO -> {}
             }
         }
     }
@@ -274,11 +290,56 @@ private fun TvGuide(vm: AppViewModel, watch: (Long) -> Unit) {
     }
 }
 
+@Composable
+private fun TvButton(text: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = modifier) {
+        TvText((if (selected) "▌ " else "") + text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The films screen: a switch and a category chooser above the posters. */
+@Composable
+@kotlin.OptIn(ExperimentalComposeUiApi::class)
+private fun TvFilms(vm: AppViewModel, watch: (Long) -> Unit) {
+    val browse by vm.browse.collectAsStateWithLifecycle()
+    val groups by vm.groups.collectAsStateWithLifecycle()
+    var choosing by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+    // The posters take the focus when they arrive; until then, and when there are none, the switch has it.
+    LaunchedEffect(Unit) { withFrameNanos {}; runCatching { first.requestFocus() } }
+    val choices = listOf(Filter.ALL to "", Filter.FAVOURITES to "", Filter.RECENT to "") + groups.filter { !it.hidden }.map { Filter.GROUP to it.grp }
+    fun name(filter: Filter, group: String) = when (filter) {
+        Filter.ALL -> allName(Kind.VOD)
+        Filter.FAVOURITES -> tr("Favourites")
+        Filter.RECENT -> tr("Recently watched")
+        Filter.HIDDEN -> tr("Hidden")
+        Filter.GROUP -> group
+    }
+    if (choosing) {
+        CategoryChooser(choices.map { name(it.first, it.second) }, { choosing = false }) {
+            vm.show(choices[it].first, choices[it].second)
+            choosing = false
+        }
+    }
+    // Down on the last row stays there; without this it jumps to a menu item lower on the screen.
+    Column(Modifier.fillMaxSize().focusProperties { exit = { if (it == FocusDirection.Down) FocusRequester.Cancel else FocusRequester.Default } }.focusGroup()) {
+        if (browse.show == null) {
+            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvButton(tr("Films"), Modifier.focusRequester(first), selected = !browse.series) { vm.showSeries(false) }
+                TvButton(tr("Series"), selected = browse.series) { vm.showSeries(true) }
+                TvButton(tr("List view")) { vm.update { it.copy(posterGrid = false) } }
+                TvButton(name(browse.filter, browse.group) + " ▾", Modifier.weight(1f, fill = false)) { choosing = true }
+            }
+        }
+        Titles(vm, Modifier.fillMaxSize(), grid = true, remote = true, cell = 120.dp, onPlay = watch)
+    }
+}
+
 private enum class Overlay { NONE, BANNER, CHANNELS, OPTIONS }
 
 /** Full-screen live television. The video is always there; everything else lies on top and goes away. */
 @Composable
-private fun TvLive(vm: AppViewModel, exit: () -> Unit) {
+private fun TvLive(vm: AppViewModel, grid: () -> Unit, exit: () -> Unit) {
     val state by vm.player.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf(Overlay.NONE) }
     var digits by remember { mutableStateOf("") }
@@ -350,7 +411,7 @@ private fun TvLive(vm: AppViewModel, exit: () -> Unit) {
             )
         }
         if (overlay == Overlay.BANNER) Banner(vm, Modifier.align(Alignment.BottomCenter))
-        if (overlay == Overlay.CHANNELS) ChannelOverlay(vm) { overlay = Overlay.BANNER }
+        if (overlay == Overlay.CHANNELS) ChannelOverlay(vm, grid) { overlay = Overlay.BANNER }
     }
 }
 
@@ -387,7 +448,7 @@ private fun Banner(vm: AppViewModel, modifier: Modifier) {
 /** The channel list over the left of the picture, with the category chooser above it. */
 @kotlin.OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ChannelOverlay(vm: AppViewModel, chosen: () -> Unit) {
+private fun ChannelOverlay(vm: AppViewModel, grid: () -> Unit, chosen: () -> Unit) {
     val channels = vm.channels.collectAsLazyPagingItems()
     val browse by vm.browse.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
@@ -416,8 +477,10 @@ private fun ChannelOverlay(vm: AppViewModel, chosen: () -> Unit) {
 
     // Start on the channel that is playing, or the first one.
     var target by remember { mutableIntStateOf(0) }
+    val films = browse.kind == Kind.VOD
     LaunchedEffect(channels.itemCount > 0, browse) {
-        if (channels.itemCount == 0) return@LaunchedEffect
+        // Films place the focus themselves.
+        if (films || channels.itemCount == 0) return@LaunchedEffect
         val playingIndex = playing.channel?.let { vm.position(it.id) }?.coerceAtMost(channels.itemCount - 1) ?: 0
         target = playingIndex
         list.scrollToItem((playingIndex - 3).coerceAtLeast(0))
@@ -434,18 +497,34 @@ private fun ChannelOverlay(vm: AppViewModel, chosen: () -> Unit) {
                     android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
                     else -> return@onPreviewKeyEvent false
                 }
+                if (browse.show != null) return@onPreviewKeyEvent false
                 // Left and right change category.
                 if (event.type == KeyEventType.KeyDown) category(step)
                 true
             },
     ) {
         Text("◀  $categoryName  ▶", Modifier.padding(8.dp), color = Accent, style = MaterialTheme.typography.titleMedium)
-        if (channels.itemCount == 0) {
+        if (films) {
+            val first = remember { FocusRequester() }
+            LaunchedEffect(Unit) { withFrameNanos {}; runCatching { first.requestFocus() } }
+            if (browse.show == null) {
+                Line(tr("Films"), Modifier.focusRequester(first), selected = !browse.series) { vm.showSeries(false) }
+                Line(tr("Series"), selected = browse.series) { vm.showSeries(true) }
+                Line(tr("Grid view")) {
+                    vm.update { it.copy(posterGrid = true) }
+                    grid()
+                }
+            }
+            Titles(vm, Modifier.fillMaxSize(), grid = false, remote = true) {
+                vm.play(it)
+                chosen()
+            }
+        } else if (channels.itemCount == 0) {
             val empty = remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos {}; runCatching { empty.requestFocus() } }
             Line(tr("Nothing here"), Modifier.focusRequester(empty)) { vm.show(Filter.ALL) }
         }
-        LazyColumn(Modifier.fillMaxSize().focusRestorer(), state = list) {
+        if (!films) LazyColumn(Modifier.fillMaxSize().focusRestorer(), state = list) {
             items(channels.itemCount) { index ->
                 val row = channels[index]
                 ChannelLine(

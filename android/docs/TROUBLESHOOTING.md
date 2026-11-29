@@ -10,7 +10,7 @@ headers the playlist does not provide. The app retries 5 times (1, 2, 4, 8, 8 s)
 
 **Picture but no sound with a receiver** Turn off Settings → Audio passthrough.
 
-**Guide is empty** The playlist may not name a guide, or only an `.xz` one (not supported). Add the XMLTV address
+**Guide is empty** The playlist may not name a guide. Add one or more XMLTV addresses (one per line, up to five)
 under Playlists → your playlist → Edit, then "Refresh guide now". Match single channels with a long press on a
 channel → Choose guide channel.
 

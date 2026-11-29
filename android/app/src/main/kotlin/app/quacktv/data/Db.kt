@@ -43,7 +43,7 @@ private const val PLAYLIST = "playlist_id"
 
 @Entity(
     tableName = "channel",
-    indices = [Index("playlistId", "grp"), Index("playlistId", "key"), Index("playlistId", "number")],
+    indices = [Index("playlistId", "grp"), Index("playlistId", "key"), Index("playlistId", "number"), Index("playlistId", "series")],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)],
 )
 data class Channel(
@@ -67,6 +67,12 @@ data class Channel(
     /** What the playlist itself says; [grp] and [kind] are what is shown, after the user's edits. */
     @ColumnInfo(defaultValue = "''") val sourceGrp: String = grp,
     @ColumnInfo(defaultValue = "0") val detectedKind: Int = kind,
+    /** The show an episode belongs to (also set on an Xtream show's own row). */
+    val series: String? = null,
+    @ColumnInfo(defaultValue = "0") val season: Int = 0,
+    @ColumnInfo(defaultValue = "0") val episode: Int = 0,
+    /** The provider's id of the show, for Xtream: two shows may share a name. */
+    val showId: String? = null,
 )
 
 /** Version 2 separates films and radio. Existing rows are sorted by address and category until the next refresh. */
@@ -105,6 +111,45 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** Version 4: several guides per playlist, series and reminders. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE channel ADD COLUMN series TEXT")
+        db.execSQL("ALTER TABLE channel ADD COLUMN season INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE channel ADD COLUMN episode INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE channel ADD COLUMN showId TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_channel_playlistId_series ON channel (playlistId, series)")
+        // Which guide each row came from. Rows from before have none and are replaced by the next guide download.
+        db.execSQL("ALTER TABLE programme ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE epg_channel ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS guide_source (playlistId INTEGER NOT NULL, sourceKey TEXT NOT NULL, etag TEXT, modified TEXT, " +
+                "PRIMARY KEY(playlistId, sourceKey), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS reminder (playlistId INTEGER NOT NULL, `key` TEXT NOT NULL, start INTEGER NOT NULL, title TEXT NOT NULL, " +
+                "PRIMARY KEY(playlistId, `key`, start), FOREIGN KEY(playlistId) REFERENCES playlist(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+    }
+}
+
+/** HTTP validators of one guide address. [sourceKey] is a hash: addresses carry passwords. */
+@Entity(tableName = "guide_source", primaryKeys = ["playlistId", "sourceKey"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
+data class GuideSource(val playlistId: Long, val sourceKey: String, val etag: String?, val modified: String?)
+
+/** [start] is the programme's start as shown (UTC seconds, corrections applied). */
+@Entity(tableName = "reminder", primaryKeys = ["playlistId", "key", "start"],
+    foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
+data class Reminder(val playlistId: Long, val key: String, val start: Long, val title: String)
+
+/** A reminder with what its channel is called and numbered now; both change on a refresh. */
+data class PendingReminder(val playlistId: Long, val key: String, val start: Long, val title: String, val channel: String?)
+
+private const val REMINDERS = """SELECT r.playlistId, r.`key`, r.start, r.title,
+    (SELECT c.name FROM channel c WHERE c.playlistId = r.playlistId AND c.`key` = r.`key` LIMIT 1) AS channel
+    FROM reminder r ORDER BY r.start, r.title"""
+
 /** A renamed or moved category, by the name the playlist gives it. */
 @Entity(tableName = "group_edit", primaryKeys = ["playlistId", "sourceGrp"],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
@@ -133,7 +178,10 @@ data class History(val playlistId: Long, val key: String, val watched: Long)
 
 @Entity(tableName = "epg_channel", primaryKeys = ["playlistId", "xmltvId"],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
-data class GuideChannel(val playlistId: Long, val xmltvId: String, val names: String, val icon: String?)
+data class GuideChannel(
+    val playlistId: Long, val xmltvId: String, val names: String, val icon: String?,
+    @ColumnInfo(defaultValue = "''") val source: String = "",
+)
 
 @Entity(
     tableName = "programme",
@@ -153,6 +201,7 @@ data class Airing(
     val description: String?,
     val category: String?,
     val episode: String?,
+    @ColumnInfo(defaultValue = "''") val source: String = "",
 )
 
 /** xmltvId "" means the user chose "no guide"; manual rows survive re-matching. */
@@ -179,9 +228,18 @@ data class ChannelRow(
     val hidden: Boolean,
     val epgId: String?,
     val kind: Int,
-)
+    val series: String? = null,
+    val showId: String? = null,
+    val season: Int = 0,
+    /** A tile that opens a show; it cannot be played. */
+    val show: Boolean = false,
+) {
+    /** What tells one show from another: Xtream's id, else the name. */
+    val showKey get() = showId ?: series
+}
 
-data class GroupInfo(val grp: String, val count: Int, val hidden: Boolean, val kind: Int)
+/** [count] counts a show once; [films] and [shows] are its two halves. */
+data class GroupInfo(val grp: String, val count: Int, val hidden: Boolean, val kind: Int, val films: Int, val shows: Int)
 data class MatchRow(val id: Long, val key: String, val tvgId: String?, val tvgName: String?, val name: String)
 data class SearchHit(
     val channelId: Long,
@@ -207,8 +265,25 @@ interface LibraryDao {
     @Query("SELECT * FROM channel WHERE id = :id") suspend fun channel(id: Long): Channel?
     @Query("SELECT id FROM channel WHERE playlistId = :playlistId AND `key` = :key LIMIT 1")
     suspend fun channelId(playlistId: Long, key: String): Long?
-    @Query("SELECT id FROM channel WHERE playlistId = :playlistId AND number = :number AND kind = :kind ORDER BY id LIMIT 1")
+    // Xtream episodes are numbered within their show, and a show's own row cannot be played.
+    @Query("""SELECT id FROM channel WHERE playlistId = :playlistId AND number = :number AND kind = :kind AND url <> '' AND showId IS NULL
+        ORDER BY id LIMIT 1""")
     suspend fun channelByNumber(playlistId: Long, number: Int, kind: Int): Long?
+
+    // Series. :show is the show's key (see ChannelRow.showKey).
+    @Query("""SELECT DISTINCT season FROM channel WHERE playlistId = :playlistId AND kind = 1 AND series IS NOT NULL
+        AND IFNULL(showId, series) = :show AND url <> '' ORDER BY season""")
+    fun seasons(playlistId: Long, show: String): Flow<List<Int>>
+    @Query("SELECT * FROM channel WHERE playlistId = :playlistId AND showId = :showId AND url = '' LIMIT 1")
+    suspend fun showRow(playlistId: Long, showId: String): Channel?
+    @Query("SELECT * FROM channel WHERE playlistId = :playlistId AND showId = :showId AND url <> '' ORDER BY id")
+    suspend fun episodes(playlistId: Long, showId: String): List<Channel>
+    /** Shows with a favourite, history or resume point: their episodes are fetched again on a refresh. */
+    @Query("""SELECT DISTINCT c.showId FROM channel c WHERE c.playlistId = :playlistId AND c.showId IS NOT NULL AND c.url <> '' AND (
+        EXISTS(SELECT 1 FROM favourite f WHERE f.playlistId = c.playlistId AND f.`key` = c.`key`)
+        OR EXISTS(SELECT 1 FROM history h WHERE h.playlistId = c.playlistId AND h.`key` = c.`key`)
+        OR EXISTS(SELECT 1 FROM resume_point r WHERE r.playlistId = c.playlistId AND r.`key` = c.`key`))""")
+    suspend fun usedShows(playlistId: Long): List<String>
 
     /** Which sections have something to show. */
     @Query("""SELECT DISTINCT c.kind FROM channel c WHERE c.playlistId = :playlistId
@@ -223,7 +298,12 @@ interface LibraryDao {
     @RawQuery suspend fun ids(query: SupportSQLiteQuery): List<Long>
 
     @Query("""
-        SELECT c.grp AS grp, COUNT(*) AS count, g.grp IS NOT NULL AS hidden, c.kind AS kind FROM channel c
+        SELECT c.grp AS grp, g.grp IS NOT NULL AS hidden, c.kind AS kind,
+            CASE WHEN c.kind = 1 THEN COUNT(CASE WHEN c.series IS NULL THEN 1 END)
+                + COUNT(DISTINCT CASE WHEN c.series IS NOT NULL THEN IFNULL(c.showId, c.series) END) ELSE COUNT(*) END AS count,
+            CASE WHEN c.kind = 1 THEN COUNT(CASE WHEN c.series IS NULL THEN 1 END) ELSE COUNT(*) END AS films,
+            CASE WHEN c.kind = 1 THEN COUNT(DISTINCT CASE WHEN c.series IS NOT NULL THEN IFNULL(c.showId, c.series) END) ELSE 0 END AS shows
+        FROM channel c
         LEFT JOIN hidden_group g ON g.playlistId = c.playlistId AND g.grp = c.grp
         WHERE c.playlistId = :playlistId AND c.grp <> '' GROUP BY c.kind, c.grp ORDER BY c.kind, MIN(c.id)""")
     // shortcut: hiding is by name, so a category found in two sections is hidden in both.
@@ -288,11 +368,31 @@ interface LibraryDao {
     @Query("DELETE FROM group_edit WHERE playlistId = :playlistId") suspend fun deleteGroupEdits(playlistId: Long)
     @Query("DELETE FROM channel_edit WHERE playlistId = :playlistId") suspend fun deleteChannelEdits(playlistId: Long)
 
+    // Reminders
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: Reminder)
+    @Query(REMINDERS) fun reminders(): Flow<List<PendingReminder>>
+    @Query(REMINDERS) suspend fun reminderList(): List<PendingReminder>
+    /** @return 0 when it was already gone. */
+    @Query("DELETE FROM reminder WHERE playlistId = :playlistId AND `key` = :key AND start = :start")
+    suspend fun deleteReminder(playlistId: Long, key: String, start: Long): Int
+    @Query("DELETE FROM reminder WHERE start < :before") suspend fun deletePastReminders(before: Long)
+
     // Guide
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertGuideChannels(items: List<GuideChannel>)
     @Insert suspend fun insertAirings(items: List<Airing>)
-    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId") suspend fun deleteGuideChannels(playlistId: Long)
-    @Query("DELETE FROM programme WHERE playlistId = :playlistId") suspend fun deleteAirings(playlistId: Long)
+    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId AND source = :source") suspend fun deleteGuideChannels(playlistId: Long, source: String)
+    @Query("DELETE FROM programme WHERE playlistId = :playlistId AND source = :source") suspend fun deleteAirings(playlistId: Long, source: String)
+    @Query("SELECT DISTINCT channel FROM programme WHERE playlistId = :playlistId AND source = :source") suspend fun airingIds(playlistId: Long, source: String): List<String>
+    @Query("SELECT xmltvId FROM epg_channel WHERE playlistId = :playlistId AND source = :source") suspend fun guideChannelIds(playlistId: Long, source: String): List<String>
+    @Query("DELETE FROM programme WHERE playlistId = :playlistId AND source = :source AND channel IN (:ids)")
+    suspend fun deleteAiringsOf(playlistId: Long, source: String, ids: List<String>)
+    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId AND source = :source AND xmltvId IN (:ids)")
+    suspend fun deleteGuideChannelsOf(playlistId: Long, source: String, ids: List<String>)
+    @Query("DELETE FROM programme WHERE playlistId = :playlistId AND source NOT IN (:keep)") suspend fun deleteOtherAirings(playlistId: Long, keep: List<String>): Int
+    @Query("DELETE FROM epg_channel WHERE playlistId = :playlistId AND source NOT IN (:keep)") suspend fun deleteOtherGuideChannels(playlistId: Long, keep: List<String>): Int
+    @Query("SELECT * FROM guide_source WHERE playlistId = :playlistId AND sourceKey = :sourceKey") suspend fun guideValidators(playlistId: Long, sourceKey: String): GuideSource?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: GuideSource)
+    @Query("DELETE FROM guide_source WHERE playlistId = :playlistId") suspend fun deleteGuideValidators(playlistId: Long)
     @Query("DELETE FROM programme WHERE stop < :before") suspend fun deleteOldAirings(before: Long)
 
     // No stop time: it lasts until the next programme starts, or an hour.
@@ -308,7 +408,8 @@ interface LibraryDao {
         ORDER BY start LIMIT :limit""")
     suspend fun schedule(playlistId: Long, channel: String, from: Long, to: Long, limit: Int): List<Airing>
 
-    @Query("SELECT id, `key`, tvgId, tvgName, name FROM channel WHERE playlistId = :playlistId AND id > :after ORDER BY id LIMIT :limit")
+    // Not a show's own row: it has no guide and a programme search must not land on it.
+    @Query("SELECT id, `key`, tvgId, tvgName, name FROM channel WHERE playlistId = :playlistId AND id > :after AND url <> '' ORDER BY id LIMIT :limit")
     suspend fun matchRows(playlistId: Long, after: Long, limit: Int): List<MatchRow>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertMaps(items: List<EpgMap>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(item: EpgMap)
@@ -334,8 +435,9 @@ interface LibraryDao {
 
 @Database(
     entities = [Playlist::class, Channel::class, Favourite::class, Hidden::class, HiddenGroup::class, History::class,
-        GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class, GroupEdit::class, ChannelEdit::class],
-    version = 3,
+        GuideChannel::class, Airing::class, EpgMap::class, ResumePoint::class, GroupEdit::class, ChannelEdit::class,
+        GuideSource::class, Reminder::class],
+    version = 4,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): LibraryDao

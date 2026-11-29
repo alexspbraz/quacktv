@@ -1,0 +1,23 @@
+[
+ {
+  "num": 1,
+  "name": "Fake News",
+  "stream_id": 101,
+  "stream_icon": "",
+  "epg_channel_id": "news.fake",
+  "category_id": "1"
+ },
+ {
+  "num": "2",
+  "name": "Fake Sport",
+  "stream_id": "102",
+  "stream_icon": null,
+  "epg_channel_id": null,
+  "category_id": 2
+ },
+ {
+  "name": "No Number",
+  "stream_id": 103,
+  "category_id": "99"
+ }
+]

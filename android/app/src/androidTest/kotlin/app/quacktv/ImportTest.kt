@@ -77,7 +77,7 @@ class ImportTest {
         val count = repo.refreshPlaylist(id).channels
         val first = db.dao().channelRows(rowsSql(ChannelQuery(id))).first()
         repo.setFavourite(first, true)
-        assertTrue(repo.refreshGuide(id)!! > 0)
+        assertTrue(repo.refreshGuide(id).programmes!! > 0)
         repo.refreshPlaylist(id)
         val rows = db.dao().channelRows(rowsSql(ChannelQuery(id)))
         assertEquals(count, rows.size)
@@ -126,7 +126,7 @@ class ImportTest {
         assertEquals(50_000, channels)
         timed("channel search") { runBlocking { db.dao().channelRows(rowsSql(ChannelQuery(id, search = "channel 4999"))).size } }
         timed("category list") { runBlocking { db.dao().channelRows(rowsSql(ChannelQuery(id, Filter.GROUP, "Group 7"))).size } }
-        val programmes = timed("guide import") { runBlocking { repo.refreshGuide(id) } }
+        val programmes = timed("guide import") { runBlocking { repo.refreshGuide(id).programmes } }
         assertTrue(programmes!! > 100_000)
         timed("programme search") { runBlocking { repo.searchGuide(id, "of channel 199").size } }
         val row = db.dao().channelRows(rowsSql(ChannelQuery(id, search = "channel 1234"))).first()

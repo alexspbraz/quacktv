@@ -2,7 +2,13 @@ package app.quacktv.ui
 
 import app.quacktv.tr
 import app.quacktv.Language
+import android.Manifest
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
+import android.content.res.Configuration
+import androidx.core.app.NotificationManagerCompat
+import app.quacktv.core.ReminderRules
+import app.quacktv.reminderText
 import android.media.MediaCodecList
 import android.os.Build
 import androidx.activity.compose.ManagedActivityResultLauncher
@@ -44,6 +50,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
@@ -62,13 +70,20 @@ fun Field(
     value: String, label: String, modifier: Modifier = Modifier, address: Boolean = false,
     /** For a box that is the whole question: the keyboard's confirm key answers it. */
     onDone: (() -> Unit)? = null,
+    /** For a box that takes a list, one per line. */
+    lines: Int = 1,
+    secret: Boolean = false,
     onChange: (String) -> Unit,
 ) {
-    val action = if (onDone != null) ImeAction.Done else ImeAction.Next
+    // A list keeps the keyboard's Enter key, to start the next line.
+    val action = if (lines > 1) ImeAction.Default else if (onDone != null) ImeAction.Done else ImeAction.Next
     val focus = LocalFocusManager.current
     OutlinedTextField(
-        value, onChange, label = { Text(label) }, singleLine = true,
-        keyboardOptions = if (address) {
+        value, onChange, label = { Text(label) }, singleLine = lines == 1, maxLines = lines,
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = if (secret) {
+            KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = action)
+        } else if (address) {
             KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = action)
         } else {
             KeyboardOptions(imeAction = action)
@@ -131,14 +146,32 @@ fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Uni
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(form.name, tr("Name"), Modifier.focusRequester(first)) { form = form.copy(name = it) }
-            Field(form.source, tr("M3U address"), address = true) { form = form.copy(source = it) }
-            Line(tr("Pick a file instead")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
-            Field(form.guide, tr("Guide (XMLTV) address, optional"), address = true) { form = form.copy(guide = it) }
+            Line(tr("Type"), value = if (form.xtream) "Xtream Codes" else tr("M3U address or file")) { form = form.copy(xtream = !form.xtream) }
+            if (form.xtream) {
+                Field(form.server, tr("Server address"), address = true) { form = form.copy(server = it) }
+                Field(form.user, tr("Username"), address = true) { form = form.copy(user = it) }
+                Field(form.password, tr("Password"), secret = true) { form = form.copy(password = it) }
+            } else {
+                Field(form.source, tr("M3U address"), address = true) { form = form.copy(source = it) }
+                Line(tr("Pick a file instead")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            }
+            Field(form.guide, tr("Guide (XMLTV) addresses, optional, one per line"), address = true, lines = 5) { form = form.copy(guide = it) }
             Line(tr("Refresh playlist"), value = hours(form.refreshHours)) { form = form.copy(refreshHours = nextHours(form.refreshHours)) }
             if (initial.id != 0L) {
                 Line(tr("Refresh guide"), value = hours(form.guideHours)) { form = form.copy(guideHours = nextHours(form.guideHours)) }
             }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        }
+    }
+}
+
+@Composable
+fun CategoryChooser(names: List<String>, onDismiss: () -> Unit, onChoose: (Int) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Sheet(tr("Category"), onDismiss) {
+        LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            items(names.size) { Line(names[it], if (it == 0) Modifier.focusRequester(first) else Modifier) { onChoose(it) } }
         }
     }
 }
@@ -210,8 +243,15 @@ private fun MappingDialog(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Un
 }
 
 @Composable
-fun ProgrammeDialog(airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
+fun ProgrammeDialog(vm: AppViewModel, row: ChannelRow?, airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
+    val set = row != null && reminders.any { it.playlistId == row.playlistId && it.key == row.key && it.start == airing.start }
+    var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+    // Televisions show no notifications, so there is nothing to ask for.
+    val television = context.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Sheet(
         airing.title, onDismiss,
@@ -223,6 +263,63 @@ fun ProgrammeDialog(airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
                 Text(it.joinToString(" · "), color = MaterialTheme.colorScheme.primary)
             }
             airing.description?.let { Text(it, Modifier.padding(top = 8.dp)) }
+            if (row != null && (set || airing.start - ReminderRules.LEAD > System.currentTimeMillis() / 1000)) {
+                Line(if (set) tr("Remove reminder") else tr("Remind me"), Modifier.padding(top = 8.dp)) {
+                    if (!set && !television && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    vm.toggleReminder(row, airing)
+                }
+                if (set && (television || !allowed)) {
+                    Text(tr("This reminder shows only while QuackTV is open."), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+/** The announcement over whatever is on screen. [watch] opens the channel the way this interface does. */
+@Composable
+fun ReminderBanner(vm: AppViewModel, watch: (Long) -> Unit) {
+    val banners by vm.reminderBanners.collectAsStateWithLifecycle()
+    val request by vm.watchRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(request) {
+        request?.let {
+            vm.watchRequest.value = null
+            watch(it)
+        }
+    }
+    val r = banners.firstOrNull() ?: return
+    // Left over from before the app was put away.
+    if (ReminderRules.isPast(r.start, System.currentTimeMillis() / 1000)) {
+        LaunchedEffect(r) { vm.dismissReminder(r) }
+        return
+    }
+    val first = remember(r) { FocusRequester() }
+    LaunchedEffect(r) { runCatching { first.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = { vm.dismissReminder(r) },
+        text = { Text(reminderText(r), style = MaterialTheme.typography.titleMedium) },
+        confirmButton = {
+            TextButton({ vm.dismissReminder(r); vm.watchChannel(r.playlistId, r.key) }, Modifier.focusRequester(first).focusRing(20.dp)) { Text(tr("Watch")) }
+        },
+        dismissButton = { TextButton({ vm.dismissReminder(r) }, Modifier.focusRing(20.dp)) { Text(tr("Dismiss")) } },
+    )
+}
+
+/** What is waiting to be announced; choosing one cancels it. */
+@Composable
+private fun RemindersDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
+    Sheet(tr("Reminders"), onDismiss) {
+        if (reminders.isEmpty()) {
+            Text(tr("No reminders. Choose a programme in the guide to set one."))
+        } else {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(reminders) { r ->
+                    Line("${r.title}\n${dayText(r.start)} ${timeText(r.start)} · ${r.channel.orEmpty()}", value = tr("Remove")) {
+                        vm.removeReminder(r)
+                    }
+                }
+            }
         }
     }
 }
@@ -454,6 +551,7 @@ class SettingItem(val title: String, val value: String? = null, val onClick: () 
 @Composable
 fun settingItems(vm: AppViewModel): List<SettingItem> {
     val s by vm.settings.collectAsStateWithLifecycle()
+    val pending by vm.reminders.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     var includeAddresses by remember { mutableStateOf(false) }
@@ -479,6 +577,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
             }
         }
         "categories" -> CategoriesDialog(vm) { dialog = null }
+        "reminders" -> RemindersDialog(vm) { dialog = null }
         "address" -> AddressDialog(vm) { dialog = null }
         "diagnostics" -> DiagnosticsDialog { dialog = null }
         "about" -> AboutDialog { dialog = null }
@@ -500,6 +599,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
     return listOf(
         SettingItem(tr("Play an address")) { vm.status.value = null; dialog = "address" },
         SettingItem(tr("Edit categories")) { dialog = "categories" },
+        SettingItem(tr("Reminders"), pending.size.takeIf { it > 0 }?.toString()) { dialog = "reminders" },
         SettingItem(tr("Language"), Language.name(s.language) ?: tr("System default")) { dialog = "language" },
         SettingItem(tr("Network buffer"), "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
         SettingItem(tr("Audio decoder"), if (s.preferFfmpeg) tr("FFmpeg first") else tr("Device first")) { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
@@ -517,6 +617,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
         toggle(tr("Keep audio playing in background"), s.backgroundAudio) { v -> s.copy(backgroundAudio = v) },
         toggle(tr("Light theme (phone and tablet)"), s.lightTheme) { v -> s.copy(lightTheme = v) },
         toggle(tr("Channel logos"), s.showLogos) { v -> s.copy(showLogos = v) },
+        toggle(tr("Poster grid for films and series"), s.posterGrid) { v -> s.copy(posterGrid = v) },
         toggle(tr("Sort channels by name"), s.sortByName) { v -> s.copy(sortByName = v) },
         toggle(tr("TV edge margin (overscan)"), s.overscan) { v -> s.copy(overscan = v) },
         SettingItem(tr("Interface"), listOf(tr("Automatic"), tr("TV"), tr("Phone/tablet"))[s.interfaceMode]) { vm.update { it.copy(interfaceMode = (it.interfaceMode + 1) % 3) } },

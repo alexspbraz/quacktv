@@ -22,9 +22,15 @@ import app.quacktv.data.ChannelQuery
 import app.quacktv.data.ChannelRow
 import app.quacktv.data.Filter
 import app.quacktv.data.GuideChannel
+import app.quacktv.data.GuideResult
+import app.quacktv.data.PendingReminder
+import app.quacktv.notificationId
+import app.quacktv.core.splitGuides
+import app.quacktv.core.XtreamAccount
 import app.quacktv.data.Playlist
 import app.quacktv.data.Settings
 import app.quacktv.data.Vault
+import app.quacktv.data.VodView
 import app.quacktv.data.idsSql
 import app.quacktv.data.rowsSql
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,12 +41,25 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class Browse(val filter: Filter = Filter.ALL, val group: String = "", val search: String = "", val kind: Int = Kind.LIVE)
+data class Browse(
+    val filter: Filter = Filter.ALL,
+    val group: String = "",
+    val search: String = "",
+    val kind: Int = Kind.LIVE,
+    /** In the films section: shows rather than films. */
+    val series: Boolean = false,
+    /** The show that is open, and the season chosen in it. */
+    val show: ShowRef? = null,
+    val season: Int? = null,
+)
+
+data class ShowRef(val key: String, val name: String)
 
 data class PlaylistForm(
     val id: Long = 0,
@@ -49,6 +68,11 @@ data class PlaylistForm(
     val guide: String = "",
     val refreshHours: Int = 24,
     val guideHours: Int = 12,
+    /** An Xtream login instead of [source]. */
+    val xtream: Boolean = false,
+    val server: String = "",
+    val user: String = "",
+    val password: String = "",
 )
 
 @OptIn(UnstableApi::class)
@@ -74,8 +98,66 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val busy = MutableStateFlow(false)
 
     val query = combine(playlistId, browse, settings.map { it.sortByName }.distinctUntilChanged()) { id, b, byName ->
-        ChannelQuery(id, b.filter, b.group, b.search, byName, b.kind)
+        val view = if (b.kind != Kind.VOD) null else if (b.series) VodView.SHOWS else VodView.FILMS
+        if (b.show != null) ChannelQuery(id, kind = Kind.VOD, show = b.show.key, season = b.season)
+        else ChannelQuery(id, b.filter, b.group, b.search, byName, b.kind, view)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ChannelQuery(0))
+
+    /** The seasons of the open show. */
+    val seasons = combine(playlistId, browse.map { it.show?.key }.distinctUntilChanged()) { id, show -> id to show }
+        .flatMapLatest { (id, show) -> if (show == null) flowOf(emptyList()) else dao.seasons(id, show) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
+
+    /** Loading, or why the episodes of the open show could not be read. */
+    val showStatus = MutableStateFlow<String?>(null)
+
+    /** The title last chosen, where the remote's focus goes back to. */
+    var titleAt = 0
+
+    /** The playing title if it is in the list, else [titleAt]. */
+    suspend fun titleIndex(): Int {
+        val playing = player.value.channel?.id ?: return titleAt
+        return dao.ids(idsSql(query.value)).indexOf(playing).let { if (it < 0) titleAt else it }
+    }
+
+    /** The same section and tab with nothing chosen. */
+    private fun unfiltered() = browse.value.let { Browse(kind = it.kind, series = it.series) }
+
+    fun showSeries(on: Boolean) {
+        titleAt = 0
+        browse.update { Browse(kind = Kind.VOD, search = it.search, series = on) }
+    }
+
+    private var opening: kotlinx.coroutines.Job? = null
+
+    fun openShow(row: ChannelRow) {
+        val key = row.showKey ?: return
+        // A slower answer for the show opened before must not speak for this one.
+        opening?.cancel()
+        showStatus.value = null
+        browse.update { it.copy(kind = Kind.VOD, show = ShowRef(key, row.name), season = null) }
+        val showId = row.showId ?: return
+        opening = viewModelScope.launch {
+            showStatus.value = tr("Loading episodes…")
+            showStatus.value = try {
+                repo.openShow(row.playlistId, showId)
+                null
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                app.log.write("episodes ${e.javaClass.simpleName}: ${e.message}")
+                // Only our own messages are shown: library errors can contain the address.
+                if (e is app.quacktv.core.PlaylistException) tr(e.message.orEmpty()) else tr("That did not work. You can export the log in Settings.")
+            }
+        }
+    }
+
+    fun season(number: Int) = browse.update { it.copy(season = number) }
+
+    /** One level up: from a season to the seasons, else out of the show. */
+    fun closeShow() = browse.update {
+        if (it.season != null && seasons.value.size > 1) it.copy(season = null) else it.copy(show = null, season = null)
+    }
 
     val channels = query.flatMapLatest { q -> pager(q) }.cachedIn(viewModelScope)
     val favourites = playlistId.flatMapLatest { pager(ChannelQuery(it, Filter.FAVOURITES)) }.cachedIn(viewModelScope)
@@ -83,9 +165,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Sections that have something in them; Live TV is always offered. */
     val kinds = playlistId.flatMapLatest { dao.kinds(it) }.map { found -> Kind.all.filter { it == Kind.LIVE || it in found } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, listOf(Kind.LIVE))
-    /** The categories of the section being browsed. */
-    val groups = combine(allGroups, browse.map { it.kind }.distinctUntilChanged()) { all, kind -> all.filter { it.kind == kind } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** The categories of the section (and, for films, the tab) being browsed. */
+    val groups = combine(allGroups, browse.map { it.kind to it.series }.distinctUntilChanged()) { all, (kind, series) ->
+        all.filter { it.kind == kind && (kind != Kind.VOD || (if (series) it.shows else it.films) > 0) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private fun pager(q: ChannelQuery) =
         Pager(PagingConfig(pageSize = 60, initialLoadSize = 120, enablePlaceholders = true, jumpThreshold = 600)) {
@@ -110,12 +193,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun play(channelId: Long, from: ChannelQuery = query.value, started: (kind: Int) -> Unit = {}) {
         starting = true
         viewModelScope.launch {
-            val channel = dao.channel(channelId) ?: return@launch
-            zapQuery = if (from.playlistId == channel.playlistId && from.filter != Filter.RECENT &&
-                (from.kind == null || from.kind == channel.kind)
-            ) from else ChannelQuery(channel.playlistId, kind = channel.kind)
+            // A show's own row has no address; it is opened, never played.
+            val channel = dao.channel(channelId)?.takeIf { it.url.isNotEmpty() } ?: run {
+                starting = false
+                return@launch
+            }
+            val episodeOf = if (channel.kind == Kind.VOD && channel.series != null) channel.showId ?: channel.series else null
+            val browsing = from.search.isBlank() && (from.filter == Filter.ALL || from.filter == Filter.GROUP)
+            zapQuery = when {
+                // An episode chosen from the library moves through its show.
+                episodeOf != null && browsing -> ChannelQuery(channel.playlistId, kind = Kind.VOD, show = episodeOf)
+                from.playlistId == channel.playlistId && from.filter != Filter.RECENT && (from.kind == null || from.kind == channel.kind) -> from
+                else -> ChannelQuery(channel.playlistId, kind = channel.kind)
+            }.copy(playable = true)
             // The lists follow what is playing: a film opened from Home belongs with the films.
-            if (browse.value.kind != channel.kind) browse.value = Browse(kind = channel.kind)
+            if (browse.value.kind != channel.kind) browse.value = Browse(kind = channel.kind, series = episodeOf != null)
             // Choosing the film that is already running must not jump back to the last saved point.
             val running = player.value.let { it.channel?.id == channel.id && it.message == null && (it.playing || it.buffering) }
             if (!(running && channel.kind == Kind.VOD)) {
@@ -165,7 +257,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleHidden(row: ChannelRow) = viewModelScope.launch { repo.setHidden(row, !row.hidden) }
     fun setGroupHidden(group: String, hidden: Boolean) = viewModelScope.launch {
         // Do not leave the list showing a category that was just hidden.
-        if (hidden && browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
+        if (hidden && browse.value.group == group) browse.value = unfiltered()
         repo.setGroupHidden(playlistId.value, group, hidden)
     }
     /** Counts addresses played without a playlist, so the screens know to show the player. */
@@ -189,27 +281,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setGroups(groups: Collection<String>, hidden: Boolean) = viewModelScope.launch {
-        browse.value = Browse(kind = browse.value.kind)
+        browse.value = unfiltered()
         groups.forEach { repo.setGroupHidden(playlistId.value, it, hidden) }
     }
     fun moveGroups(groups: Collection<String>, kind: Int) = viewModelScope.launch {
-        browse.value = Browse(kind = browse.value.kind)
+        browse.value = unfiltered()
         groups.forEach { repo.setGroupKind(playlistId.value, it, kind) }
     }
 
     fun renameGroup(group: String, newName: String) = viewModelScope.launch {
-        if (browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
+        if (browse.value.group == group) browse.value = unfiltered()
         repo.renameGroup(playlistId.value, group, newName)
     }
     fun setGroupKind(group: String, kind: Int) = viewModelScope.launch {
-        if (browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
+        if (browse.value.group == group) browse.value = unfiltered()
         repo.setGroupKind(playlistId.value, group, kind)
     }
     fun moveChannel(row: ChannelRow, group: String) = viewModelScope.launch { repo.moveChannel(row.playlistId, row.key, group) }
     fun setChannelKind(row: ChannelRow, kind: Int) = viewModelScope.launch { repo.setChannelKind(row.playlistId, row.key, kind) }
     fun resetChannel(row: ChannelRow) = viewModelScope.launch { repo.resetChannel(row.playlistId, row.key) }
     fun resetCategories() = viewModelScope.launch {
-        browse.value = Browse(kind = browse.value.kind)
+        browse.value = unfiltered()
         repo.resetCategories(playlistId.value)
     }
     fun selectPlaylist(id: Long) = viewModelScope.launch {
@@ -217,7 +309,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.prefs.update { it.copy(playlistId = id) }
     }
     fun update(change: (Settings) -> Settings) = viewModelScope.launch { app.prefs.update(change) }
-    fun show(filter: Filter, group: String = "", kind: Int = browse.value.kind) = browse.update { Browse(filter, group, kind = kind) }
+    fun show(filter: Filter, group: String = "", kind: Int = browse.value.kind) {
+        titleAt = 0
+        val half = allGroups.value.firstOrNull { filter == Filter.GROUP && it.grp == group && it.kind == kind }
+        browse.update {
+            // A category with only films, or only shows, opens on that tab.
+            val series = if (half?.films == 0) true else if (half?.shows == 0) false else it.kind == kind && it.series
+            Browse(filter, group, kind = kind, series = series)
+        }
+    }
+
+    // ---- Reminders ----
+
+    val reminders = dao.reminders().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val reminderBanners get() = app.reminders.banners
+
+    /** A channel asked for from a reminder; the interface on screen shows it its own way. */
+    val watchRequest = MutableStateFlow<Long?>(null)
+
+    fun watchChannel(playlistId: Long, key: String) {
+        // The channel's id changes with every refresh; its key does not.
+        app.scope.launch { dao.channelId(playlistId, key)?.let { watchRequest.value = it } }
+    }
+
+    fun toggleReminder(row: ChannelRow, airing: Airing) = app.scope.launch {
+        if (reminders.value.any { it.playlistId == row.playlistId && it.key == row.key && it.start == airing.start }) {
+            app.reminders.remove(row.playlistId, row.key, airing.start)
+        } else {
+            app.reminders.add(row.playlistId, row.key, airing.start, airing.title)
+        }
+    }
+
+    fun removeReminder(r: PendingReminder) = app.scope.launch { app.reminders.remove(r.playlistId, r.key, r.start) }
+    fun dismissReminder(r: PendingReminder) = app.reminders.dismiss(r.notificationId)
 
     // ---- Guide ----
 
@@ -255,17 +379,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Playlists ----
 
-    fun form(p: Playlist) = PlaylistForm(p.id, p.name, Vault.open(p.source), Vault.open(p.epgOverride), p.refreshHours, p.epgHours)
+    fun form(p: Playlist): PlaylistForm {
+        val source = Vault.open(p.source)
+        val form = PlaylistForm(p.id, p.name, source, Vault.open(p.epgOverride), p.refreshHours, p.epgHours)
+        // An Xtream login is edited as its parts: the address would show the password.
+        val account = XtreamAccount.parse(source) ?: return form
+        return form.copy(source = "", xtream = true, server = account.server, user = account.user, password = account.password)
+    }
 
     /** @return false when the address is not usable, with the reason in [status]. */
     fun save(form: PlaylistForm): Boolean {
-        val source = form.source.trim()
+        var source = form.source.trim()
         val guide = form.guide.trim()
-        if (!UrlPolicy.isAllowed(source) || !(source.startsWith("content:") || source.startsWith("file:") || UrlPolicy.isRemote(source))) {
+        if (form.xtream) {
+            source = XtreamAccount.from(form.server, form.user.trim(), form.password)?.source ?: run {
+                status.value = tr("Enter the server, username and password.")
+                return false
+            }
+        } else if (!UrlPolicy.isAllowed(source) || !(source.startsWith("content:") || source.startsWith("file:") || UrlPolicy.isRemote(source))) {
             status.value = tr("Enter an http(s) address or pick a file.")
             return false
         }
-        if (guide.isNotEmpty() && !(UrlPolicy.isRemote(guide) || guide.startsWith("content:"))) {
+        if (splitGuides(guide).any { !(UrlPolicy.isRemote(it) || it.startsWith("content:")) }) {
             status.value = tr("The guide address must start with http:// or https://.")
             return false
         }
@@ -300,17 +435,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val summary = tr("%s channels", result.channels) + skipped
         status.value = summary
         val playlist = dao.playlist(id)
-        if (playlist != null && repo.guideSource(playlist) != null) {
+        if (playlist != null && repo.guideSources(playlist).isNotEmpty()) {
             status.value = "$summary. " + tr("Loading the guide…")
-            val programmes = repo.refreshGuide(id)
-            status.value = "$summary. " + (programmes?.let { tr("%s programmes", it) } ?: tr("Guide unchanged"))
+            val guide = repo.refreshGuide(id)
+            status.value = "$summary. " + (guide.programmes?.let { tr("%s programmes", it) } ?: tr("Guide unchanged")) + failedText(guide)
         }
     }
 
     fun refreshGuide(id: Long) = work(tr("Loading the guide…")) {
-        val programmes = repo.refreshGuide(id, force = true)
-        status.value = tr("%s programmes, %s channels with a guide", programmes, repo.matchGuide(id))
+        val guide = repo.refreshGuide(id, force = true)
+        status.value = tr("%s programmes, %s channels with a guide", guide.programmes ?: 0, repo.matchGuide(id)) + failedText(guide)
     }
+
+    private fun failedText(guide: GuideResult) =
+        if (guide.failed.isEmpty()) "" else ". " + tr("Guides not loaded: %s", guide.failed.joinToString())
 
     private fun work(title: String, block: suspend () -> Unit) {
         app.scope.launch {

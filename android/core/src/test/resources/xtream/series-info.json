@@ -1,0 +1,41 @@
+{
+ "info": {
+  "name": "The Fake Show"
+ },
+ "episodes": {
+  "1": [
+   {
+    "id": "401",
+    "episode_num": 1,
+    "season": 1,
+    "title": "The Fake Show - S01E01",
+    "container_extension": "mp4",
+    "info": {
+     "plot": "Nothing happens.",
+     "movie_image": null
+    }
+   },
+   {
+    "id": "402",
+    "episode_num": "2",
+    "season": 1,
+    "title": "The Fake Show - S01E02",
+    "container_extension": "mp4",
+    "info": []
+   }
+  ],
+  "2": [
+   {
+    "id": "403",
+    "episode_num": 1,
+    "season": 2,
+    "title": "The Fake Show - S02E01",
+    "container_extension": "mp4",
+    "info": {
+     "plot": "Nothing happens.",
+     "movie_image": null
+    }
+   }
+  ]
+ }
+}

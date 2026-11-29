@@ -1,0 +1,15 @@
+[
+ {
+  "num": 1,
+  "name": "The Fake Show",
+  "series_id": "300",
+  "cover": "/poster.png",
+  "category_id": "20"
+ },
+ {
+  "name": "Empty Show",
+  "series_id": 301,
+  "cover": null,
+  "category_id": null
+ }
+]

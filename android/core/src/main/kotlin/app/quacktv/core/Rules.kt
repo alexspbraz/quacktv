@@ -13,6 +13,13 @@ fun fold(text: String): String =
 /** Where an address came from, which decides how far it is trusted. */
 enum class UrlSource { TYPED, LOCAL_PLAYLIST, REMOTE_PLAYLIST }
 
+// A comma separates only when another address follows, so one inside a query string stays.
+private val guideSeparator = Regex("""[\r\n]+|,(?=\s*(?:https?|content)://)""", RegexOption.IGNORE_CASE)
+
+/** The guide field (and a playlist's url-tvg) as an ordered list of addresses, five at most. */
+fun splitGuides(text: String): List<String> =
+    text.split(guideSeparator).map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(5)
+
 /** Gate for every address handed to the player or the downloader. */
 object UrlPolicy {
     private val network = setOf("http", "https", "rtsp", "rtmp", "rtmps", "udp", "rtp")

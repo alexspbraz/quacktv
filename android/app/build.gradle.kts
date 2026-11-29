@@ -57,6 +57,8 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures { compose = true; buildConfig = true }
+    // The migration test reads the exported schemas.
+    sourceSets { getByName("androidTest").assets.directories.add("schemas") }
     // Media3 marks most of its player API "unstable"; using it is deliberate and the version is pinned.
     lint { disable += "UnsafeOptInUsageError" }
 }
@@ -65,6 +67,8 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
     coreLibraryDesugaring(libs.desugar)
+    // The migration test helper needs a newer one than the app resolves, and the test APK must match the debug app.
+    constraints { implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1") }
     implementation(project(":core"))
     implementation(libs.coroutines.android)
     implementation(libs.core.ktx)
@@ -99,6 +103,7 @@ dependencies {
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
+    androidTestImplementation(libs.room.testing)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.runner)
     debugImplementation(libs.compose.test.manifest)

@@ -2,6 +2,7 @@ package app.quacktv.core
 
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import org.tukaani.xz.XZInputStream
 import java.io.BufferedInputStream
 import java.io.FilterInputStream
 import java.io.IOException
@@ -29,10 +30,12 @@ data class Programme(
 
 class GuideException(message: String) : IOException(message)
 
-/** Streams an XMLTV file (plain or gzip) one element at a time. The file is untrusted. */
+/** Streams an XMLTV file (plain, gzip or xz) one element at a time. The file is untrusted. */
 object Xmltv {
     private const val MAX_BYTES = 2L * 1024 * 1024 * 1024
     private const val MAX_TEXT = 8 * 1024
+    // A file asking for more is refused rather than risking a small device.
+    private const val XZ_MEMORY_KIB = 64 * 1024
 
     /** Channels and programmes in file order. Lazy: consume it once, while the stream is open. */
     fun read(input: InputStream, maxBytes: Long = MAX_BYTES): Sequence<EpgItem> = sequence {
@@ -158,8 +161,7 @@ object Xmltv {
         }
         stream.reset()
         if (read >= 2 && magic[0] == 0x1F.toByte() && magic[1] == 0x8B.toByte()) return GZIPInputStream(stream, 64 * 1024)
-        if (read >= 6 && magic.contentEquals(byteArrayOf(0xFD.toByte(), 0x37, 0x7A, 0x58, 0x5A, 0)))
-            throw GuideException("XZ compressed guides are not supported. Use a .gz or plain XML address.")
+        if (read >= 6 && magic.contentEquals(byteArrayOf(0xFD.toByte(), 0x37, 0x7A, 0x58, 0x5A, 0))) return XZInputStream(stream, XZ_MEMORY_KIB)
         return stream
     }
 
