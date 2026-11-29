@@ -76,7 +76,10 @@ public sealed class MpvPlayer : IDisposable
         Add("referrer", referrer);
         Add("http-header-fields", headers?.Replace('\n', ','));
         Add("start", startAt > 0 ? startAt.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : null);
-        Command("loadfile", url, "replace", "-1", string.Join(',', options));
+        // mpv 0.38 (client API 2.3) added the "index" argument; older ones, as on Ubuntu 24.04, reject it.
+        if ((MpvNative.mpv_client_api_version() & 0xFFFFFFFF) >= 0x20003)
+            Command("loadfile", url, "replace", "-1", string.Join(',', options));
+        else Command("loadfile", url, "replace", string.Join(',', options));
 
         // %n%value is mpv's length-prefixed quoting (in bytes): the value cannot break out into other options.
         void Add(string name, string? value)

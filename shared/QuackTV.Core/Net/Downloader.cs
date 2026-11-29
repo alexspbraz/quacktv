@@ -12,7 +12,7 @@ public static class Downloader
 
     public static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All })
+        var client = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false })
         {
             Timeout = TimeSpan.FromSeconds(30), // until the response headers; the body has its own limit
         };
@@ -29,15 +29,28 @@ public static class Downloader
         string? etag = null, DateTimeOffset? modifiedSince = null, CancellationToken cancel = default)
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)) throw new InvalidDataException(L.T("The address is not valid."));
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        if (etag is not null) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
-        request.Headers.IfModifiedSince = modifiedSince;
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         limit.CancelAfter(Timeout);
         try
         {
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            // Followed here: .NET refuses https -> http, which IPTV providers do.
+            HttpResponseMessage answer;
+            for (var hops = 0; ; hops++)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                if (etag is not null) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                request.Headers.IfModifiedSince = modifiedSince;
+                answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+                if ((int)answer.StatusCode is not (301 or 302 or 303 or 307 or 308) || answer.Headers.Location is not { } location) break;
+                var next = new Uri(uri, location);
+                answer.Dispose();
+                // Only to another web address, and not for ever.
+                if (!IsRemote(next.AbsoluteUri) || hops == 10)
+                    throw new IOException(L.F("The server answered {0} {1}.", 302, "Redirect"));
+                uri = next;
+            }
+            using var response = answer;
             var final = response.RequestMessage?.RequestUri ?? uri;
             if (response.StatusCode == HttpStatusCode.NotModified) return new DownloadResult(true, final, etag, modifiedSince);
             if (!response.IsSuccessStatusCode)

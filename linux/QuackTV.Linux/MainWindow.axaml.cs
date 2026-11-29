@@ -78,6 +78,8 @@ public sealed partial class MainWindow : Window
         StopButton.Command = _player.Stop;
         MuteButton.Command = _player.Mute;
         OpenButton.Command = _player.Open;
+        Layout.SizeChanged += (_, _) => FitToWidth();
+        Bar.SizeChanged += (_, _) => FitToWidth();
         FullscreenButton.Command = _player.Fullscreen;
         MiniButton.Command = _player.MiniPlayer;
         PlayAddressButton.Click += (_, _) => PlayTypedAddress();
@@ -294,7 +296,8 @@ public sealed partial class MainWindow : Window
             if (Screens.ScreenFromWindow(this) is { } screen)
             {
                 var area = screen.WorkingArea;
-                Position = new PixelPoint(area.Right - (int)(496 * screen.Scaling), area.Bottom - (int)(348 * screen.Scaling));
+                // The extra 40 is the title bar, which Height does not include.
+                Position = new PixelPoint(area.Right - (int)(496 * screen.Scaling), area.Bottom - (int)(388 * screen.Scaling));
             }
             Topmost = true;
         }
@@ -302,7 +305,7 @@ public sealed partial class MainWindow : Window
         {
             columns[0].Width = _beforeMini.Library;
             columns[1].Width = new GridLength(4);
-            (MinWidth, MinHeight) = (860, 450);
+            (MinWidth, MinHeight) = (640, 450);
             (Width, Height) = (_beforeMini.Size.Width, _beforeMini.Size.Height);
             Position = _beforeMini.Position;
             WindowState = _beforeMini.State;
@@ -432,10 +435,20 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
     }
 
+    // A narrow window (half a screen) takes room from the list and puts the buttons on their own row.
+    private void FitToWidth()
+    {
+        DockPanel.SetDock(Actions, !_mini && Bar.Bounds.Width < 720 ? Dock.Bottom : Dock.Right);
+        if (_mini || _fullscreen || Layout.Bounds.Width <= 0) return;
+        var column = Layout.ColumnDefinitions[0];
+        var limit = Math.Max(300, Layout.Bounds.Width - 324);
+        if (column.Width.Value > limit) column.Width = new GridLength(limit);
+    }
+
     private void RestoreWindow()
     {
         Topmost = _settings.AlwaysOnTop;
-        if (_settings.LibraryWidth is { } library) Layout.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(library, 380, 1200));
+        if (_settings.LibraryWidth is { } library) Layout.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(library, 300, 1200));
         if (_settings is { WindowWidth: { } width, WindowHeight: { } height }) (Width, Height) = (width, height);
         if (_settings.Maximized) WindowState = WindowState.Maximized;
     }

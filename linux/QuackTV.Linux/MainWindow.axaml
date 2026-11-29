@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="using:QuackTV.Linux"
         x:Class="QuackTV.Linux.MainWindow"
-        Title="QuackTV" Width="1280" Height="720" MinWidth="860" MinHeight="450"
+        Title="QuackTV" Width="1280" Height="720" MinWidth="640" MinHeight="450"
         WindowStartupLocation="CenterScreen">
     <Grid x:Name="Layout" ColumnDefinitions="460,4,*">
 
@@ -81,17 +81,20 @@
                     <TextBlock x:Name="TimeText" DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                     <Slider x:Name="SeekSlider" SmallChange="10" LargeChange="60" AutomationProperties.Name="{l:T 'Position'}" />
                 </DockPanel>
+                <!-- Beside the other controls, or on a row of its own when the window is narrow. -->
+                <DockPanel x:Name="Actions" DockPanel.Dock="Right" LastChildFill="False">
+                    <Button x:Name="FullscreenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Fullscreen (F)'}" AutomationProperties.Name="{l:T 'Fullscreen'}"><PathIcon Data="{StaticResource FullscreenIcon}" /></Button>
+                    <Button x:Name="MiniButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Mini player (Ctrl+M)'}" AutomationProperties.Name="{l:T 'Mini player'}"><PathIcon Data="{StaticResource MiniIcon}" /></Button>
+                    <Button DockPanel.Dock="Right" Classes="icon" Click="OnOptions" ToolTip.Tip="{l:T 'Audio, subtitles and picture'}" AutomationProperties.Name="{l:T 'Playback options'}"><PathIcon Data="{StaticResource OptionsIcon}" /></Button>
+                    <Button x:Name="OpenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Open file (Ctrl+O)'}" AutomationProperties.Name="{l:T 'Open file'}"><PathIcon Data="{StaticResource OpenIcon}" /></Button>
+                    <TextBlock x:Name="DecoderText" DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Margin="12,0" />
+                </DockPanel>
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                     <Button x:Name="PlayButton" Classes="icon" ToolTip.Tip="{l:T 'Play / pause (Space)'}" AutomationProperties.Name="{l:T 'Play or pause'}"><PathIcon x:Name="PlayGlyph" Data="{StaticResource PlayIcon}" /></Button>
                     <Button x:Name="StopButton" Classes="icon" ToolTip.Tip="{l:T 'Stop (S)'}" AutomationProperties.Name="{l:T 'Stop'}"><PathIcon Data="{StaticResource StopIcon}" /></Button>
                     <Button x:Name="MuteButton" Classes="icon" ToolTip.Tip="{l:T 'Mute (M)'}" AutomationProperties.Name="{l:T 'Mute'}"><PathIcon x:Name="MuteGlyph" Data="{StaticResource SoundIcon}" /></Button>
                     <Slider x:Name="VolumeSlider" Width="110" Maximum="100" Margin="4,0,12,0" AutomationProperties.Name="{l:T 'Volume'}" />
                 </StackPanel>
-                <Button x:Name="FullscreenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Fullscreen (F)'}" AutomationProperties.Name="{l:T 'Fullscreen'}"><PathIcon Data="{StaticResource FullscreenIcon}" /></Button>
-                <Button x:Name="MiniButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Mini player (Ctrl+M)'}" AutomationProperties.Name="{l:T 'Mini player'}"><PathIcon Data="{StaticResource MiniIcon}" /></Button>
-                <Button DockPanel.Dock="Right" Classes="icon" Click="OnOptions" ToolTip.Tip="{l:T 'Audio, subtitles and picture'}" AutomationProperties.Name="{l:T 'Playback options'}"><PathIcon Data="{StaticResource OptionsIcon}" /></Button>
-                <Button x:Name="OpenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Open file (Ctrl+O)'}" AutomationProperties.Name="{l:T 'Open file'}"><PathIcon Data="{StaticResource OpenIcon}" /></Button>
-                <TextBlock x:Name="DecoderText" DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Margin="12,0" />
                 <DockPanel VerticalAlignment="Center">
                     <TextBlock x:Name="TitleText" DockPanel.Dock="Left" FontWeight="SemiBold" Margin="0,0,6,0" />
                     <TextBlock x:Name="StatusText" Classes="muted" TextTrimming="CharacterEllipsis" />

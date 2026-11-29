@@ -52,12 +52,15 @@ public sealed class App : Application
         var temp = Path.Combine(data, "temp");
         AppPaths.RemoveLeftovers(temp);
         var logos = new LogoCache(http, Path.Combine(data, "logos"));
+        _ = Task.Run(() => logos.Trim());
         Logo.Cache = settings.ShowLogos ? logos : null;
 
         MainWindow? window = null;
         UiPlatform.Current = new AvaloniaUiPlatform(() => window);
         desktop.MainWindow = window = new MainWindow(library, new PlaylistService(library, http, temp),
-            new EpgService(library, http, temp), settings, new AppPaths(data, logos), desktop.Args?.FirstOrDefault());
+            new EpgService(library, http, temp), settings, new AppPaths(data, logos),
+                // The player takes web addresses and full paths; a bare file name means the one here.
+                desktop.Args?.FirstOrDefault() is { } open && File.Exists(open) ? Path.GetFullPath(open) : desktop.Args?.FirstOrDefault());
         base.OnFrameworkInitializationCompleted();
     }
 }

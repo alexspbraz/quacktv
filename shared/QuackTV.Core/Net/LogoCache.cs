@@ -11,6 +11,31 @@ public sealed class LogoCache(HttpClient http, string directory)
     private readonly SemaphoreSlim _slots = new(4);
     private readonly ConcurrentDictionary<string, bool> _failed = new(); // not retried until the next start
 
+    private int _added;
+
+    /// <summary>Deletes unfinished downloads and then the oldest logos until the folder fits.</summary>
+    public void Trim(long maxBytes = 200L * 1024 * 1024)
+    {
+        try
+        {
+            if (!Directory.Exists(directory)) return;
+            var files = new DirectoryInfo(directory).GetFiles().OrderByDescending(f => f.LastWriteTimeUtc).ToArray();
+            long kept = 0;
+            foreach (var file in files)
+            {
+                // A fresh .part may belong to a second running copy.
+                var delete = file.Extension == ".part"
+                    ? DateTime.UtcNow - file.LastWriteTimeUtc > TimeSpan.FromMinutes(10)
+                    : (kept += file.Length) > maxBytes;
+                if (delete) file.Delete();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // in use right now; the next start tries again
+        }
+    }
+
     /// <returns>The path of the cached file, or null when there is no usable logo.</returns>
     public async Task<string?> GetAsync(string url)
     {
@@ -26,6 +51,7 @@ public sealed class LogoCache(HttpClient http, string directory)
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             await Downloader.ToFileAsync(http, url, part, MaxBytes, cancel: limit.Token).ConfigureAwait(false);
             File.Move(part, path, overwrite: true);
+            if (Interlocked.Increment(ref _added) % 500 == 0) Trim();
             return path;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or OperationCanceledException

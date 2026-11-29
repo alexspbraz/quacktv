@@ -4,14 +4,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:QuackTV.App.Controls"
         xmlns:views="clr-namespace:QuackTV.App.Views"
-        Title="QuackTV" Width="1280" Height="720" MinWidth="860" MinHeight="450"
+        Title="QuackTV" Width="1280" Height="720" MinWidth="640" MinHeight="450"
         Background="{DynamicResource WindowBrush}"
         WindowStartupLocation="CenterScreen">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="LibraryColumn" Width="480" MinWidth="380" />
+            <ColumnDefinition x:Name="LibraryColumn" Width="480" MinWidth="300" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="*" MinWidth="320" />
         </Grid.ColumnDefinitions>
         <views:LibraryPanel x:Name="LibraryView" />
         <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch"

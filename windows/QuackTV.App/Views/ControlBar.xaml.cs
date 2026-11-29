@@ -13,6 +13,17 @@ public partial class ControlBar : UserControl
     /// <summary>True while the options menu is showing, so the overlay does not hide under it.</summary>
     public bool MenuOpen { get; private set; }
 
+    private bool _compact;
+
+    // Below this the title and status would have no room beside the buttons.
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        Arrange();
+    }
+
+    private void Arrange() => DockPanel.SetDock(Actions, !_compact && ActualWidth < 720 ? Dock.Bottom : Dock.Right);
+
     /// <summary>For the mini player: leaves room for the buttons.</summary>
     public bool Compact
     {
@@ -20,6 +31,8 @@ public partial class ControlBar : UserControl
         {
             DecoderText.Visibility = OpenButton.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
             VolumeSlider.Width = value ? 60 : 110;
+            _compact = value;
+            Arrange();
         }
     }
 

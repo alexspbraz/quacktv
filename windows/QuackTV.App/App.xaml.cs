@@ -49,10 +49,13 @@ public partial class App : Application
             var temp = Path.Combine(data, "temp");
             AppPaths.RemoveLeftovers(temp);
             var logos = new LogoCache(http, Path.Combine(data, "logos"));
+            _ = Task.Run(() => logos.Trim());
             Logo.Cache = settings.ShowLogos ? logos : null;
             UiPlatform.Current = new WpfUiPlatform();
             MainWindow = new MainWindow(library, new PlaylistService(library, http, temp), new EpgService(library, http, temp),
-                settings, new AppPaths(data, logos), e.Args.FirstOrDefault());
+                settings, new AppPaths(data, logos),
+                // The player takes web addresses and full paths; "video.mp4" typed beside the file means this one.
+                e.Args.FirstOrDefault() is { } open && File.Exists(open) ? Path.GetFullPath(open) : e.Args.FirstOrDefault());
             MainWindow.Show();
         }
         catch (Exception ex)

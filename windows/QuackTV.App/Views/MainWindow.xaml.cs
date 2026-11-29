@@ -2,6 +2,8 @@ using QuackTV.Core;
 using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -45,6 +47,7 @@ public partial class MainWindow : Window
         _player.SaveResume = (url, position, duration) =>
             _resumeWrites = _resumeWrites.ContinueWith(_ => library.SaveResume(url, position, duration), TaskScheduler.Default);
         PreviewKeyDown += OnKey;
+        SizeChanged += FitLibrary;
         // Over the video, which cannot raise WPF events itself.
         PreviewMouseDoubleClick += (_, e) =>
         {
@@ -70,7 +73,7 @@ public partial class MainWindow : Window
         var window = new SettingsWindow(_settings, _paths, _player, _library) { Owner = this };
         if (window.ShowDialog() != true) return;
         Controls.Logo.Cache = _settings.ShowLogos ? _paths.Logos : null;
-        Topmost = _settings.AlwaysOnTop;
+        Topmost = _mini || _settings.AlwaysOnTop;
         _player.ApplySettings();
         _ = _library.ApplySettingsAsync(_settings);
         try
@@ -107,25 +110,55 @@ public partial class MainWindow : Window
             LibraryColumn.Width = new GridLength(0);
             (MinWidth, MinHeight) = (420, 280);
             (Width, Height) = (480, 332);
-            var screen = SystemParameters.WorkArea;
+            var screen = CurrentWorkArea();
             (Left, Top) = (screen.Right - Width - 16, screen.Bottom - Height - 16);
             Topmost = true;
         }
         else
         {
             LibraryColumn.Width = _libraryWidth;
-            LibraryColumn.MinWidth = 380;
-            (MinWidth, MinHeight) = (860, 450);
+            LibraryColumn.MinWidth = 300;
+            (MinWidth, MinHeight) = (640, 450);
             (Left, Top, Width, Height) = (_beforeMini.Left, _beforeMini.Top, _beforeMini.Width, _beforeMini.Height);
             WindowState = _stateBeforeMini;
             Topmost = _settings.AlwaysOnTop;
         }
     }
 
+    // A narrow window (half a screen) takes room from the list, so the video and its buttons stay inside.
+    private void FitLibrary(object sender, SizeChangedEventArgs e)
+    {
+        if (_mini || _fullscreen) return;
+        var width = ((FrameworkElement)Content).ActualWidth;
+        var limit = Math.Max(LibraryColumn.MinWidth, width - 324);
+        if (width > 0 && LibraryColumn.Width.Value > limit) LibraryColumn.Width = new GridLength(limit);
+    }
+
+    /// <summary>The usable area of the monitor this window is on, in WPF units.</summary>
+    private Rect CurrentWorkArea()
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        var monitor = MonitorFromWindow(new WindowInteropHelper(this).Handle, 2 /* nearest */);
+        if (!GetMonitorInfo(monitor, ref info) || PresentationSource.FromVisual(this)?.CompositionTarget is not { } target)
+            return SystemParameters.WorkArea;
+        var area = info.Work;
+        return new Rect(target.TransformFromDevice.Transform(new Point(area.Left, area.Top)),
+            target.TransformFromDevice.Transform(new Point(area.Right, area.Bottom)));
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public int Flags; }
+
+    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, int flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
     private void RestoreWindow()
     {
         Topmost = _settings.AlwaysOnTop;
-        if (_settings.LibraryWidth is { } library) LibraryColumn.Width = new GridLength(Math.Clamp(library, 380, 1200));
+        if (_settings.LibraryWidth is { } library) LibraryColumn.Width = new GridLength(Math.Clamp(library, 300, 1200));
         if (_settings is not { WindowLeft: { } left, WindowTop: { } top, WindowWidth: { } width, WindowHeight: { } height }) return;
 
         // A monitor may have gone since: only restore a window whose title bar would be reachable.
@@ -172,7 +205,7 @@ public partial class MainWindow : Window
         else
         {
             LibraryColumn.Width = _libraryWidth;
-            LibraryColumn.MinWidth = 380;
+            LibraryColumn.MinWidth = 300;
         }
         if (_fullscreen)
         {
