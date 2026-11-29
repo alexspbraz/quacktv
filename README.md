@@ -1,65 +1,80 @@
+<div align="center">
+
+<img src=".github/images/icon.png" width="128" alt="QuackTV icon: a duck on a little TV">
+
 # QuackTV
 
-Lightweight Windows IPTV player (C# / .NET 10 / WPF, playback by libmpv). Plays only streams and files you provide.
+**A light, fast IPTV player for Windows, with a real TV guide.**
+
+[![Latest release](https://img.shields.io/github/v/release/alexspbraz/quacktv?label=download&color=2563C9)](https://github.com/alexspbraz/quacktv/releases/latest)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2563C9)
+[![MIT license](https://img.shields.io/badge/license-MIT-FFD23F)](LICENSE)
+
+No account. No subscription. No telemetry. You bring the playlist, QuackTV plays it.
+
+<img src=".github/images/main.png" width="900" alt="QuackTV main window with channel groups, a channel list showing programme progress, video and programme details">
+
+</div>
+
+## Why QuackTV
+
+- **Light.** A native Windows app, not a web page in a box. About 85 MB of memory when idle and no measurable CPU.
+- **Quick.** Opens in about a second. Imports 50,000 channels in a few seconds and stays responsive.
+- **Plays a lot.** Built on [mpv](https://mpv.io) and FFmpeg: HLS, MPEG-TS, UDP and ordinary video files, with H.264, HEVC, AV1 and more, decoded on your graphics card. RTP, RTSP and RTMP are supported by the engine.
+- **A proper TV guide.** XMLTV guides (plain or `.gz`), now and next on every channel, a timeline, and programme search.
+- **Private.** Everything stays on your PC. Passwords are stripped from logs.
+
+<div align="center">
+<img src=".github/images/guide.png" width="900" alt="Timeline TV guide showing programmes for several channels">
+
+<sub>Screenshots use made-up channels and programmes.</sub>
+</div>
 
 ## Install
 
-Download one of these from [Releases](https://github.com/alexspbraz/quacktv/releases) (or build them with `build\publish.ps1`). The program is not code-signed, so Windows SmartScreen may warn; compare the file with `SHA256SUMS.txt`.
+Get the latest files from **[Releases](https://github.com/alexspbraz/quacktv/releases/latest)** and pick one:
 
-- `QuackTV-x.y.z-win-x64.zip`: extract and run `QuackTV.exe`. Needs the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
-- `QuackTV-x.y.z-win-x64-standalone.zip`: the same with .NET included.
-- `QuackTV-x.y.z-setup.exe`: per-user installer (needs the runtime).
+| Download | Best for | Needs |
+|---|---|---|
+| **`QuackTV-x.y.z-setup.exe`** | Most people: Start-menu shortcut and uninstaller, no administrator rights | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| **`QuackTV-x.y.z-win-x64-standalone.zip`** | "Just make it work": portable, with .NET included | nothing |
+| **`QuackTV-x.y.z-win-x64.zip`** | The smallest portable copy | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
-More: [configuration](docs/CONFIGURATION.md), [troubleshooting](docs/TROUBLESHOOTING.md), [third-party notices](THIRD-PARTY-NOTICES.md).
+**Using the installer**
 
-## Build from source
+1. If you don't have it yet, install the **.NET 10 Desktop Runtime (x64)** from the link above.
+2. Run `QuackTV-x.y.z-setup.exe` and follow the steps.
+3. Start **QuackTV** from the Start menu.
 
-Needs Windows 10/11 x64 and the .NET 10 SDK. No Visual Studio.
+**Using a portable zip**
 
-```powershell
-.\tools\fetch-libmpv.ps1                      # once: downloads and verifies libmpv-2.dll into native\
-dotnet test                                   # run after fetch-libmpv
-dotnet run --project src\QuackTV.App -c Release
-.\build\publish.ps1                           # release zips (and installer if Inno Setup 6 is installed)
-```
+1. Right-click the zip, choose **Extract All**, and pick a folder you can write to (not `Program Files`).
+2. Run `QuackTV.exe` from that folder. Your settings and playlists stay in the `data` folder next to it.
 
-An optional argument opens a file, playlist or stream address on start: `QuackTV.exe udp://127.0.0.1:12345`.
+> **Windows may say "Windows protected your PC".** QuackTV is not code-signed. If you downloaded it from this page, choose **More info → Run anyway**. To check a download first, compare its fingerprint with `SHA256SUMS.txt` on the release page:
+> ```powershell
+> Get-FileHash .\QuackTV-x.y.z-setup.exe
+> ```
 
-Local test streams (needs ffmpeg and python): `.\tools\test-streams.ps1`. Test playlists, including one with 50,000 channels: `python tools\gen-testdata.py`.
+## Get started in a minute
 
-## Playlists
+1. Click **+** and paste your M3U playlist address, or choose a file.
+2. For a TV guide, paste its XMLTV address into **Programme guide**. Leave it empty to use the one your playlist advertises.
+3. Double-click a channel. That's it.
 
-Add an M3U / M3U8 playlist from an http(s) address or a file with the **+** button (or open the file with Ctrl+O). Right-click a channel to favourite or hide it, and right-click a group to hide the group. Playlists can refresh automatically.
+Right-click a channel to favourite or hide it, or to correct its guide match. Press **Ctrl+G** for the TV guide.
 
-Playlist content is treated as untrusted: only network stream addresses are accepted from remote playlists, playlists can never point at network shares, and only the User-Agent, Referer, Origin and Cookie request headers are honoured.
+## What's inside
 
-## Programme guide
+| | |
+|---|---|
+| **Playlists** | several at once, groups, search, favourites, recently watched, hide channels or whole groups, automatic refresh |
+| **Guide** | automatic channel matching, manual correction, timeline, search, local time zone, automatic updates |
+| **Playback** | audio tracks, subtitles (also from a file), picture shape, hardware decoding, automatic reconnect, network buffer |
+| **Window** | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
 
-Enter an XMLTV address or file (plain or `.gz`) in the playlist's settings, or leave it empty to use the one the playlist advertises. `.xz` guides are not supported. Channels are matched by `tvg-id`, then by name; right-click a channel and choose **Choose guide channel** to correct one. Yesterday to a week ahead is kept, times are shown in your local time zone, and an unchanged guide is not downloaded again.
-
-**TV guide** (button in the sidebar, or Ctrl+G) shows a timeline for the listed channels: arrows move between programmes and channels, Shift+wheel moves through time, Home returns to now, Enter plays, and Ctrl+F searches upcoming programme titles.
-
-DRM-protected channels in a playlist will not play.
-
-## Your data
-
-Stored in `%LOCALAPPDATA%\QuackTV`. Put an empty `portable.txt` beside the program to keep it in `data\` there instead (`QUACKTV_DATA` overrides both). Nothing is sent anywhere except the requests for your own playlists, guides, streams and channel logos. Logos are loaded from whatever web server the playlist names and cached in `logos\\`.
-
-Playlist and guide addresses are encrypted for your Windows account (DPAPI). **Individual stream addresses are not**, and with many providers they contain your account password, so treat the database file as sensitive.
-
-## Playback
-
-The gear button has audio track, subtitles (including loading a file), picture shape, speed (films and local files only; not live channels) and network buffer. A live stream that errors, ends or stays silent for 15 seconds is reconnected up to five times. Volume, mute, buffer choice and window position are remembered in `settings.json`.
-
-## Settings
-
-The gear in the sidebar (Ctrl+,): hardware decoding, graphics card, audio output, network buffer, preferred audio and subtitle languages, dark or light theme (applied at the next start), logos, start-up behaviour, and data and log folders. Changing a playback setting restarts the player and resumes the channel.
-
-## Logs
-
-One file a day in `logs\` inside the data folder, kept for a week. Account passwords can sit anywhere in an IPTV address, so logs keep only the scheme, host and file type of every address. **Copy diagnostics** in Settings puts version, graphics and decoder facts on the clipboard.
-
-## Keys
+<details>
+<summary><b>Keyboard and mouse</b></summary>
 
 Main window, when not typing in a box:
 
@@ -96,6 +111,43 @@ TV guide window:
 | Enter | Play the channel, or open the search result |
 | Ctrl+F | Search programmes |
 | Esc | Clear the search, or close |
+
+</details>
+
+## Good to know
+
+- QuackTV **comes with no channels or content**. Use playlists and streams you have the right to watch.
+- DRM-protected streams do not play.
+- Guides compressed as `.xz` are not supported; use `.gz` or plain XML.
+- A live stream that errors or goes silent for 15 seconds is reconnected up to five times.
+- Speed control works for films and local files, not live channels.
+
+## Your data and privacy
+
+QuackTV connects to the addresses in your playlists and guides, including the channel logos they name (logos can be turned off in Settings). It sends no telemetry.
+
+Data lives in `%LOCALAPPDATA%\QuackTV`, or in `data\` next to the program for the portable zips. Playlist and guide addresses are encrypted for your Windows account. **Individual stream addresses are not**, and with many providers they contain your password, so treat the database file as private.
+
+Logs keep only the host and file type of each address, for one week.
+
+Playlists are treated as untrusted: only network streams are accepted from remote playlists, no playlist can point at a network share, and only the User-Agent, Referer, Origin and Cookie request headers are honoured.
+
+More: [configuration](docs/CONFIGURATION.md) · [troubleshooting](docs/TROUBLESHOOTING.md) · [third-party notices](THIRD-PARTY-NOTICES.md)
+
+## Build from source
+
+Needs Windows 10/11 x64 and the .NET 10 SDK. Visual Studio is not required.
+
+```powershell
+git clone https://github.com/alexspbraz/quacktv
+cd quacktv
+.\tools\fetch-libmpv.ps1      # once: downloads and verifies the playback engine
+dotnet test
+dotnet run --project src\QuackTV.App -c Release
+.\build\publish.ps1           # release zips, plus the installer if Inno Setup 6 is installed
+```
+
+Local test streams (needs ffmpeg and Python): `.\tools\test-streams.ps1`. Test playlists, including one with 50,000 channels: `python tools\gen-testdata.py`. `QuackTV.exe <address>` opens a file, playlist or stream on start.
 
 ## License
 
