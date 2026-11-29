@@ -44,6 +44,31 @@
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="Margin" Value="0" />
     </Style>
+    <!-- One poster: a button for keyboard and screen readers, framed when it is the selected one. -->
+    <Style x:Key="PosterTile" TargetType="Button">
+        <Setter Property="Margin" Value="3" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" Background="Transparent" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent" Padding="2">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </DataTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!-- The Live TV / VOD / All switch: radio behaviour (and its keyboard support), tab looks. -->
     <Style x:Key="SectionTab" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />

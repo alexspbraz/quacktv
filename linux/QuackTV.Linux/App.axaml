@@ -38,6 +38,8 @@
         <StreamGeometry x:Key="LockIcon">M5,9 V6 C5,0 15,0 15,6 V9 H16 V18 H4 V9 Z M7,9 H13 V6 C13,3 7,3 7,6 Z</StreamGeometry>
         <StreamGeometry x:Key="StarIcon">M10,1 L12.6,7 L19,7.6 L14.2,12 L15.6,18.4 L10,15 L4.4,18.4 L5.8,12 L1,7.6 L7.4,7 Z</StreamGeometry>
         <StreamGeometry x:Key="MiniIcon">M2,3 H18 V17 H2 Z M4,5 V15 H16 V5 Z M10,10 H15 V14 H10 Z</StreamGeometry>
+        <StreamGeometry x:Key="BellIcon">M10,2 C6,2 5,5 5,8 V12 L3,15 H17 L15,12 V8 C15,5 14,2 10,2 Z M8,16 H12 C12,19 8,19 8,16 Z</StreamGeometry>
+        <StreamGeometry x:Key="BackIcon">M9,3 L10.4,4.4 L5.8,9 H18 V11 H5.8 L10.4,15.6 L9,17 L2,10 Z</StreamGeometry>
         <StreamGeometry x:Key="TimelineIcon">M2,4 H9 V7 H2 Z M11,4 H18 V7 H11 Z M2,9 H13 V12 H2 Z M15,9 H18 V12 H15 Z M2,14 H6 V17 H2 Z M8,14 H18 V17 H8 Z</StreamGeometry>
         </ResourceDictionary>
     </Application.Resources>
@@ -64,6 +66,34 @@
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="8,3" />
             <Setter Property="MinHeight" Value="28" />
+        </Style>
+        <!-- The poster grid: its rows are only containers, the posters are the buttons. -->
+        <Style Selector="ListBox.posters ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="ListBox.posters ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <!-- A right click would otherwise select, and colour, the whole row of posters. -->
+        <Style Selector="ListBox.posters ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.poster">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Margin" Value="3" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Button.poster.selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="#404C9BE8" />
+        </Style>
+        <Style Selector="Button.poster:focus /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#FFC83D" />
         </Style>
     </Application.Styles>
 </Application>

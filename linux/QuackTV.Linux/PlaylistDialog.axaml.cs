@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using QuackTV.Core.Epg;
 using QuackTV.Core.Localization;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
@@ -17,13 +18,28 @@ public sealed partial class PlaylistDialog : Window
         InitializeComponent();
         Title = existing is null ? L.T("Add playlist") : L.T("Edit playlist");
         NameBox.Text = existing?.Name ?? "";
-        SourceBox.Text = existing?.Source ?? "";
+        XtreamChoice.IsCheckedChanged += (_, _) =>
+        {
+            XtreamPanel.IsVisible = XtreamChoice.IsChecked == true;
+            M3uPanel.IsVisible = !XtreamPanel.IsVisible;
+        };
+        if (XtreamAccount.Parse(existing?.Source ?? "") is { } account)
+        {
+            XtreamChoice.IsChecked = true;
+            (ServerBox.Text, UserBox.Text, PasswordBox.Text) = (account.Server, account.User, account.Password);
+        }
+        else SourceBox.Text = existing?.Source ?? "";
         Select(RefreshBox, existing?.RefreshHours ?? 0);
         EpgBox.Text = existing?.EpgOverride ?? "";
         Select(EpgHoursBox, existing?.EpgHours ?? 12);
 
         BrowseSource.Click += async (_, _) => SourceBox.Text = await Pick(L.T("Playlists"), "*.m3u", "*.m3u8") ?? SourceBox.Text;
-        BrowseGuide.Click += async (_, _) => EpgBox.Text = await Pick(L.T("XMLTV guides"), "*.xml", "*.gz") ?? EpgBox.Text;
+        BrowseGuide.Click += async (_, _) =>
+        {
+            if (await Pick(L.T("XMLTV guides"), "*.xml", "*.gz", "*.xz") is not { } file) return;
+            var typed = (EpgBox.Text ?? "").TrimEnd();
+            EpgBox.Text = typed.Length == 0 ? file : typed + "\n" + file; // on a line of its own
+        };
         SaveButton.Click += (_, _) => Save();
         CancelButton.Click += (_, _) => Close(null);
         Opened += (_, _) => (existing is null ? SourceBox : NameBox).Focus();
@@ -44,16 +60,35 @@ public sealed partial class PlaylistDialog : Window
 
     private void Save()
     {
-        var source = (SourceBox.Text ?? "").Trim().Trim('"', '\'');
-        if (!Valid(source))
+        string source;
+        if (XtreamChoice.IsChecked == true)
         {
-            Error.Text = L.T("Enter an http or https address, or choose an existing file.");
+            if (XtreamAccount.From(ServerBox.Text ?? "", (UserBox.Text ?? "").Trim(), PasswordBox.Text ?? "") is not { } account)
+            {
+                Error.Text = L.T("Enter the server, username and password.");
+                return;
+            }
+            source = account.Source;
+        }
+        else
+        {
+            source = (SourceBox.Text ?? "").Trim().Trim('"', '\'');
+            if (!Valid(source))
+            {
+                Error.Text = L.T("Enter an http or https address, or choose an existing file.");
+                return;
+            }
+        }
+        var epg = (EpgBox.Text ?? "").Trim().Trim('"', '\'').ReplaceLineEndings("\n");
+        var guides = GuideList.Split(epg, int.MaxValue);
+        if (guides.Count > GuideList.Max)
+        {
+            Error.Text = L.F("Use at most {0} guide addresses.", GuideList.Max);
             return;
         }
-        var epg = (EpgBox.Text ?? "").Trim().Trim('"', '\'');
-        if (epg.Length > 0 && !Valid(epg))
+        if (!guides.All(Valid))
         {
-            Error.Text = L.T("The guide must be an http or https address, or an existing file.");
+            Error.Text = L.T("Each guide must be an http or https address, or an existing file.");
             return;
         }
         var name = (NameBox.Text ?? "").Trim();

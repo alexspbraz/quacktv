@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:QuackTV.Linux"
+        x:Class="QuackTV.Linux.RemindersWindow"
+        Title="{l:T 'Reminders'}" Width="520" Height="360" MinWidth="360" MinHeight="240" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="12">
+        <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{l:T 'Reminders only appear while QuackTV is running.'}" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <Button x:Name="CloseButton" DockPanel.Dock="Bottom" Content="{l:T 'Close'}" IsCancel="True" HorizontalAlignment="Right" MinWidth="90" Margin="0,8,0,0" />
+        <Panel>
+            <ListBox x:Name="List" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Reminders'}">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                    </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{l:T 'Cancel'}" Click="OnRemove" AutomationProperties.Name="{Binding CancelName}" Margin="8,0,0,0" />
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="Empty" Classes="muted" Text="{l:T 'No reminders.'}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Panel>
+    </DockPanel>
+</Window>

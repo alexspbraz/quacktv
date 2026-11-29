@@ -12,6 +12,7 @@ using Xunit.Abstractions;
 
 namespace QuackTV.Tests;
 
+[Collection("Memory and timing")] // measured one at a time
 public sealed class GuideTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("quacktv-epg-").FullName;
@@ -146,13 +147,13 @@ public sealed class GuideTests : IDisposable
     }
 
     [Fact]
-    public void Playlist_advertised_addresses_are_limited_to_web_ones_it_can_read()
+    public void Playlist_advertised_addresses_are_limited_to_web_ones()
     {
         static Playlist With(string? header, string? mine = null) => new(1, "A", "x", 0, null, header, mine);
 
-        Assert.Equal("https://h/b.xml.gz", EpgService.Source(With(@"C:\secret.xml,https://h/a.xml.xz, https://h/b.xml.gz")));
-        Assert.Null(EpgService.Source(With(@"\\share\guide.xml,file:///C:/x.xml")));
-        Assert.Equal(@"D:\mine.xml", EpgService.Source(With("https://h/b.xml", @"D:\mine.xml")));
+        Assert.Equal(["https://h/a.xml.xz", "https://h/b.xml.gz"], EpgService.Sources(With(@"C:\secret.xml,https://h/a.xml.xz, https://h/b.xml.gz")));
+        Assert.Empty(EpgService.Sources(With(@"\\share\guide.xml,file:///C:/x.xml")));
+        Assert.Equal([@"D:\mine.xml"], EpgService.Sources(With("https://h/b.xml", @"D:\mine.xml")));
     }
 
     [Fact]
@@ -200,8 +201,9 @@ public sealed class GuideTests : IDisposable
             db.Open();
             var command = db.CreateCommand();
             command.CommandText = """
-                ALTER TABLE favourite DROP COLUMN sort; DROP TABLE resume; DROP TABLE group_edit; DROP TABLE channel_edit; ALTER TABLE channel DROP COLUMN source_grp;
-                ALTER TABLE channel DROP COLUMN detected_vod; ALTER TABLE channel DROP COLUMN vod; ALTER TABLE channel DROP COLUMN protected;
+                DROP TABLE reminder; DROP TABLE epg_source; ALTER TABLE favourite DROP COLUMN sort; DROP TABLE resume; DROP TABLE group_edit; DROP TABLE channel_edit; ALTER TABLE channel DROP COLUMN source_grp;
+                ALTER TABLE channel DROP COLUMN detected_vod; ALTER TABLE channel DROP COLUMN vod; ALTER TABLE channel DROP COLUMN protected; ALTER TABLE channel DROP COLUMN resume_as;
+                ALTER TABLE channel DROP COLUMN series; ALTER TABLE channel DROP COLUMN season; ALTER TABLE channel DROP COLUMN episode; ALTER TABLE channel DROP COLUMN series_id;
                 DROP TABLE programme_search; DROP INDEX programme_by_start; DROP TABLE epg_map; DROP TABLE programme; DROP TABLE epg_channel;
                 ALTER TABLE playlist DROP COLUMN epg_user; ALTER TABLE playlist DROP COLUMN epg_hours;
                 ALTER TABLE playlist DROP COLUMN epg_etag; ALTER TABLE playlist DROP COLUMN epg_modified;

@@ -7,6 +7,11 @@ namespace QuackTV.App.Views;
 public partial class GuidePanel : UserControl
 {
     public GuidePanel() => InitializeComponent();
+
+    private async void OnRemind(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is QuackTV.Core.ViewModels.LibraryViewModel model) await model.ToggleReminderAsync();
+    }
 }
 
 public sealed class HasStartedConverter : IValueConverter

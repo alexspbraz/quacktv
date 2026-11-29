@@ -1,0 +1,32 @@
+<Window x:Class="QuackTV.App.Views.RemindersWindow"
+        xmlns:l="clr-namespace:QuackTV.App.Localization"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{l:T 'Reminders'}" Width="520" Height="360" MinWidth="360" MinHeight="240" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBrush}">
+    <DockPanel Margin="12" TextElement.Foreground="{DynamicResource TextBrush}">
+        <TextBlock DockPanel.Dock="Top" Text="{l:T 'Reminders only appear while QuackTV is running.'}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,8" />
+        <Button DockPanel.Dock="Bottom" Content="{l:T 'Close'}" IsCancel="True" Click="OnClose" HorizontalAlignment="Right" MinWidth="90" Margin="0,8,0,0" />
+        <Grid>
+            <ListBox x:Name="List" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{l:T 'Reminders'}">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource CompactItem}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{l:T 'Cancel'}" Click="OnRemove" AutomationProperties.Name="{Binding CancelName}" Margin="8,0,0,0" />
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="Empty" Text="{l:T 'No reminders.'}" Foreground="{DynamicResource MutedTextBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+    </DockPanel>
+</Window>

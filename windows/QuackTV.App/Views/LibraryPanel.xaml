@@ -24,6 +24,7 @@
                 <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemove" ToolTip="{l:T 'Remove playlist'}" AutomationProperties.Name="{l:T 'Remove playlist'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE787;" Click="OnUpdateGuide" ToolTip="{l:T 'Update programme guide'}" AutomationProperties.Name="{l:T 'Update guide'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="{l:T 'TV guide (Ctrl+G)'}" AutomationProperties.Name="{l:T 'TV guide'}" />
+                <Button Style="{StaticResource IconButton}" Content="&#xEA8F;" Click="OnReminders" ToolTip="{l:T 'Reminders'}" AutomationProperties.Name="{l:T 'Reminders'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE115;" Click="OnSettings" ToolTip="{l:T 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:T 'Settings'}" />
             </WrapPanel>
             <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,6">
@@ -54,14 +55,42 @@
                          AutomationProperties.Name="{l:T 'Search channels'}" ToolTip="{l:T 'Search channels (Ctrl+F)'}" />
                 <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=SearchBox}" Text="{l:T 'Search channels'}" />
             </Grid>
+            <!-- Only in VOD. -->
+            <WrapPanel x:Name="VodBar" DockPanel.Dock="Top" Margin="0,4,0,0" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0" Visibility="{Binding HasSeries, Converter={StaticResource Visible}}"
+                            AutomationProperties.Name="{l:T 'Films or series'}">
+                    <RadioButton x:Name="FilmsTab" GroupName="VodPart" Content="{l:T 'Films'}" Style="{StaticResource SectionTab}" Margin="4,0,8,0"
+                                 Checked="OnVodPart" AutomationProperties.Name="{l:T 'Films'}" />
+                    <RadioButton x:Name="SeriesTab" GroupName="VodPart" Content="{l:T 'Series'}" Style="{StaticResource SectionTab}"
+                                 Checked="OnVodPart" AutomationProperties.Name="{l:T 'Series'}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" AutomationProperties.Name="{l:T 'Grid or list'}">
+                    <RadioButton x:Name="GridTab" GroupName="VodLayout" Content="{l:T 'Grid'}" Style="{StaticResource SectionTab}" Margin="4,0,8,0"
+                                 Checked="OnVodLayout" AutomationProperties.Name="{l:T 'Grid'}" />
+                    <RadioButton x:Name="ListTab" GroupName="VodLayout" Content="{l:T 'List'}" Style="{StaticResource SectionTab}"
+                                 Checked="OnVodLayout" AutomationProperties.Name="{l:T 'List'}" />
+                </StackPanel>
+            </WrapPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,4,0,0" Visibility="{Binding CanGoBack, Converter={StaticResource Visible}}">
+                <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" Click="OnBack"
+                        ToolTip="{l:T 'Back'}" AutomationProperties.Name="{l:T 'Back'}" />
+                <TextBlock Text="{Binding SeriesPath, Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding SeriesPath, Mode=OneWay}" Margin="4,0,0,0" />
+            </DockPanel>
             <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" Foreground="{DynamicResource MutedTextBrush}"
                        TextWrapping="Wrap" Margin="4,6,4,0" />
-            <ListBox x:Name="ChannelList" Margin="0,6,0,0" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"
+            <Grid Margin="0,6,0,0" SizeChanged="OnListArea">
+            <ListBox x:Name="ChannelList" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ItemContainerStyle="{StaticResource CompactItem}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                      MouseDoubleClick="OnChannelDoubleClick" ContextMenuOpening="OnChannelMenu" SelectionChanged="OnChannelSelected"
                      AutomationProperties.Name="{l:T 'Channels'}">
                 <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource CompactItem}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel Height="40">
@@ -116,6 +145,50 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <!-- WrapPanel cannot virtualize: the view model hands out rows, and only the rows on screen are built. -->
+            <ListBox x:Name="PosterList" Visibility="Collapsed" ItemsSource="{Binding PosterRows}" HorizontalContentAlignment="Stretch"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                     KeyboardNavigation.TabNavigation="Once" ContextMenuOpening="OnPosterMenu" AutomationProperties.Name="{l:T 'Posters'}">
+                <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Focusable" Value="False" />
+                        <Setter Property="IsTabStop" Value="False" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <ItemsControl ItemsSource="{Binding}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" Columns="{Binding DataContext.PosterColumns, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource PosterTile}" VerticalContentAlignment="Top" Click="OnPosterClick"
+                                            MouseDoubleClick="OnPosterDoubleClick" GotKeyboardFocus="OnPosterClick"
+                                            ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                        <StackPanel>
+                                            <Image Height="150" Stretch="Uniform" controls:Logo.Width="110" controls:Logo.Url="{Binding Logo}"
+                                                   Visibility="{Binding DataContext.PosterImages, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visible}}" />
+                                            <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" Height="34" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            </Grid>
         </DockPanel>
     </Grid>
 </UserControl>

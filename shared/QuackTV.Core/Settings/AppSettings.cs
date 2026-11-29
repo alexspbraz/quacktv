@@ -27,6 +27,8 @@ public sealed class AppSettings
     public string SubtitleLanguage { get; set; } = "";
     public bool SubtitlesOff { get; set; }
     public bool ShowLogos { get; set; } = true;
+    /// <summary>Films and series as a grid of posters rather than a list.</summary>
+    public bool PosterGrid { get; set; } = true;
     public int SubtitlePercent { get; set; } = 100;
     public bool AutoReconnect { get; set; } = true;
     public bool SortByName { get; set; }

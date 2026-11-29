@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using QuackTV.Core.Net;
 
@@ -8,13 +9,22 @@ namespace QuackTV.App.Controls;
 
 /// <summary>
 /// Attached property <c>Logo.Url</c> for an Image: loads in the background, only for rows that exist on screen,
-/// and keeps a few hundred decoded at display size.
+/// and keeps a bounded number decoded at display size. <c>Logo.Width</c> is that size, for pictures wider than a logo.
 /// </summary>
 public static class Logo
 {
     private const int KeepInMemory = 300;
-    private static readonly Dictionary<string, BitmapImage?> Memory = [];
-    private static readonly Queue<string> Order = new();
+    private const long KeepBytes = 32L * 1024 * 1024;
+    private const int LogoWidth = 72;
+    private static readonly Dictionary<(string, int), BitmapImage?> Memory = [];
+    private static readonly Queue<(string, int)> Order = new();
+    private static long _bytes;
+
+    public static readonly DependencyProperty WidthProperty = DependencyProperty.RegisterAttached(
+        "Width", typeof(int), typeof(Logo), new PropertyMetadata(0));
+
+    public static void SetWidth(Image image, int value) => image.SetValue(WidthProperty, value);
+    public static int GetWidth(Image image) => (int)image.GetValue(WidthProperty);
 
     public static LogoCache? Cache { get; set; }
 
@@ -29,26 +39,39 @@ public static class Logo
         var image = (Image)d;
         image.Source = null; // rows are recycled: never show the previous channel's logo
         if (e.NewValue is not string url || Cache is not { } cache) return;
-        if (Memory.TryGetValue(url, out var known))
+        var poster = GetWidth(image) > 0;
+        var width = poster ? (int)(GetWidth(image) * VisualTreeHelper.GetDpi(image).DpiScaleX) : LogoWidth;
+        var key = (url, width);
+        if (Memory.TryGetValue(key, out var known))
         {
             image.Source = known;
             return;
         }
 
+        if (poster)
+        {
+            // Posters scrolled straight past are not worth downloading.
+            await Task.Delay(150);
+            if (GetUrl(image) != url) return;
+        }
         BitmapImage? bitmap = null;
         var path = await cache.GetAsync(url);
-        if (path is not null) bitmap = await Task.Run(() => Decode(path));
+        if (path is not null) bitmap = await Task.Run(() => Decode(path, width));
 
-        if (!Memory.ContainsKey(url))
+        if (!Memory.ContainsKey(key))
         {
-            Memory[url] = bitmap;
-            Order.Enqueue(url);
-            if (Order.Count > KeepInMemory) Memory.Remove(Order.Dequeue());
+            Memory[key] = bitmap;
+            Order.Enqueue(key);
+            _bytes += Size(bitmap);
+            while (Order.Count > KeepInMemory || _bytes > KeepBytes)
+                if (Memory.Remove(Order.Dequeue(), out var old)) _bytes -= Size(old);
         }
         if (GetUrl(image) == url) image.Source = bitmap;
     }
 
-    public static BitmapImage? Decode(string path)
+    private static long Size(BitmapImage? bitmap) => bitmap is null ? 0 : 4L * bitmap.PixelWidth * bitmap.PixelHeight;
+
+    public static BitmapImage? Decode(string path, int width = LogoWidth)
     {
         try
         {
@@ -60,7 +83,7 @@ public static class Logo
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 72;
+            bitmap.DecodePixelWidth = width;
             bitmap.StreamSource = stream;
             bitmap.EndInit();
             bitmap.Freeze();

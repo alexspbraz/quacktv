@@ -41,6 +41,12 @@ public partial class MainWindow : Window
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
         LibraryView.DataContext = GuideView.DataContext = model;
         model.Announce = _player.Announce;
+        model.Reminders.Due += ShowReminder;
+        (model.PosterGrid, model.PosterImages) = (settings.PosterGrid, settings.ShowLogos);
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LibraryViewModel.PosterGrid)) settings.PosterGrid = model.PosterGrid; // saved on exit
+        };
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
         _player.ResumeAt = library.ResumeAt;
         // Off the UI thread (a write waits while an import holds the database), in order, and finished before exit.
@@ -66,6 +72,18 @@ public partial class MainWindow : Window
             else if (_settings.PlayLastOnStart) model.PlayLastWatched();
             if (_settings.StartFullscreen) ToggleFullscreen();
         };
+    }
+
+    // Owned by this window, so it stays above the fullscreen controls and the mini player.
+    private void ShowReminder(Reminder reminder)
+    {
+        var active = IsActive || _overlay?.IsActive == true;
+        var dialog = new ReminderDialog(L.F("{0} starts now on {1}", reminder.Title, reminder.Channel), () => _ = _library.WatchAsync(reminder))
+        {
+            Owner = this, ShowActivated = active,
+        };
+        dialog.Show();
+        if (!active) ReminderDialog.Flash(this);
     }
 
     public void ShowSettings()
@@ -262,6 +280,11 @@ public partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if (LibraryView.OnLibraryKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         var typing = e.OriginalSource is TextBox;
         var inChannels = e.OriginalSource is ListBoxItem { DataContext: ChannelRow };
         if (e.Key == Key.Enter && (inChannels || e.OriginalSource == LibraryView.SearchBox))

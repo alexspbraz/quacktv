@@ -114,10 +114,28 @@ public class XmltvReaderTests
     public void Refuses_things_that_are_not_a_guide(string text) =>
         Assert.ThrowsAny<Exception>(() => Read(Encoding.UTF8.GetBytes(text)));
 
+    // Made with Python's lzma module; .NET cannot write xz.
     [Fact]
-    public void Explains_that_xz_is_not_supported()
+    public void Reads_an_xz_guide_by_its_content()
     {
-        var error = Assert.Throws<InvalidDataException>(() => Read([0xFD, (byte)'7', (byte)'z', (byte)'X', (byte)'Z', 0, 0, 0]));
-        Assert.Contains("XZ", error.Message);
+        var channel = Assert.IsType<EpgChannel>(Assert.Single(Read(Convert.FromBase64String(
+            "/Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4ABIADxdAB4dCsPg978Q0cMd0om+3sQquHnDLwDbaKMU3uRhZBGeqkotqUhb8d9uSGvv3UuHv1O18kbIfy2b+prbPAAmEiYaUnnrlwABWElDm+RdH7bzfQEAAAAABFla"))));
+        Assert.Equal(("x.pt", "Packed"), (channel.Id, channel.Names[0]));
+    }
+
+    [Fact]
+    public void Stops_at_the_size_limit_when_xz_compressed()
+    {
+        var bomb = Convert.FromBase64String(
+            "/Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj/oSIAWldAB4dCsPgFrR/AvpLImHaPQ15i0pvQBHZ8L/ADM8MBrz1DIpWCyC021ObEPbGWHtR+G7gNSVhrGg30sccBOuVXezsUkExo2YCZ5i5gBBvED1q97tS/YL8x5NuLVfKXeuGQhM9Z6BE+DctYN3rcrLkRvZU8Ih1LDDbwlBUkSKXBgNfyXA7FMAyN5ilFQGl6KMJKuyq/1omrHIMFpKnvjmPJOFwnqcjX+woy4XRlZiKfiqR8id19xnABphNmP3Yr9WQD8QlU/j1kTYxBaWw7m/BcE1HDNGREaqtYB26zrEnGFxZhulmUli+6XasWeTlWwUI+cfarfz7Uit0zR5bIEL53VM9+ClkCTuAyyps37U78MS9Ll+qDz5LZkKQEw7/EJP4cXhZ+AvN/5UoRg+p/Hze+5owLlbAj4Xzg4HAZcQlU/j1kTYxBaWw7m/BcE1HDNGREaqtYB26zrEnGFxZhulmUBsVdebp0JmLyUAAAAAACI1dH6Ide64AAYUDiYl6AKRj7WGxxGf7AgAAAAAEWVo=");
+        Assert.Throws<InvalidDataException>(() => Read(bomb, max: 100_000));
+    }
+
+    [Fact]
+    public void Refuses_an_xz_guide_that_asks_for_more_than_64_MB_to_unpack()
+    {
+        var greedy = Convert.FromBase64String(
+            "/Td6WFoAAATm1rRGAgAhAR4AAACbB1Fm4ABIADxdAB4dCsPg978Q0cMd0om+3sQquHnDLwDbaKMU3uRhZBGeqkotqUhb8d9uSGvv3UuHv1O18kbIfy2b+prbPAAmEiYaUnnrlwABWElDm+RdH7bzfQEAAAAABFla");
+        Assert.Contains("64 MB", Assert.Throws<InvalidDataException>(() => Read(greedy)).Message);
     }
 }

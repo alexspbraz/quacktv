@@ -20,10 +20,12 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 
 | | |
 |---|---|
-| Playlists | M3U and M3U8 from a web address or a file, several at once, automatic refresh |
+| Playlists | M3U and M3U8 from a web address or a file, or an Xtream Codes login, several at once, automatic refresh |
+| Films and series | a poster grid or a list; series grouped into shows, seasons and episodes |
 | Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites in your own order, recently watched, continue watching, sort by name |
-| TV guide | XMLTV (plain or `.gz`), what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
+| TV guide | XMLTV (plain, `.gz` or `.xz`), up to five guides per playlist, what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
 | Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films |
+| Reminders | for a programme that has not started: a message one minute before, while QuackTV is running |
 | Window | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
 | Backup | save your setup to a file and restore it here, on Linux or on Android |
 | Languages | English and Portuguese (Portugal) |
@@ -67,13 +69,17 @@ Get-FileHash .\QuackTV-x.y.z-setup.exe
 
 ## First steps
 
-1. Click **+** and paste your M3U playlist address, or choose a file.
-2. For a TV guide, paste its XMLTV address into **Programme guide**. Left empty, QuackTV uses the one your playlist names, if it can read it.
+1. Click **+** and paste your M3U playlist address, or choose a file. With an Xtream Codes account, choose **Xtream login** and enter the server, user name and password.
+2. For a TV guide, paste its XMLTV address into **Guide addresses or files**, one a line if you have several (up to five; for a channel in more than one, the first wins). Left empty, QuackTV uses the one your playlist names, if it can read it.
 3. Double-click a channel.
 
 Right-click a channel to favourite it, hide it, move it or fix its guide match. Press **Ctrl+G** for the TV guide.
 
 The tabs above the categories separate **Live TV**, **VOD**, **Radio** and **All**. VOD and Radio appear only if the playlist has some. In **Edit categories** you can untick what you don't want to see, rename categories (two with the same name merge) and move them between tabs. Your changes stay after a playlist refresh. QuackTV guesses the type from the playlist, so move anything it gets wrong.
+
+**VOD** shows posters; **Grid** and **List** switch the view, and with logos turned off the posters are titles only. A playlist with series also has **Films** and **Series**. In Series, open a show, then a season, then an episode; the arrow button (or Backspace) goes back. In an M3U playlist, entries named like `Show S01E02` are grouped into that show. An Xtream show's episodes are downloaded when you first open it, and downloaded again at each refresh if you have a favourite, a watched episode or a film position in it. Search finds episodes already downloaded.
+
+To be told when a programme starts, choose it in the guide below the video, or in the TV guide, and press **Remind me**. One minute before, QuackTV asks whether to watch it and flashes its taskbar button. Reminders only appear while QuackTV is running; the bell button lists them and cancels them. They are not part of a backup, and changing the guide time correction does not move reminders already set.
 
 <details>
 <summary>Keyboard and mouse</summary>
@@ -88,6 +94,8 @@ Main window, when not typing in a box:
 | + / - | Volume |
 | Left / Right | Back or forward 10 seconds (films and files) |
 | Home | Start the film again (when not in a list) |
+| Arrows, Page Up / Down, Home, End, Enter | In the poster grid: move between posters and open one |
+| Backspace | In a show or season list: go back |
 | Up / Down | Previous or next channel (inside a list they move the selection) |
 | Page Up / Page Down | Previous or next channel |
 | 0-9 | Go to a channel number: the playlist's number, otherwise the position in the list |
@@ -122,7 +130,6 @@ TV guide window:
 
 - QuackTV comes with no channels or content. Use playlists and streams you have the right to watch.
 - DRM-protected channels don't play. They show a lock.
-- `.xz` guides can't be read. Use `.gz` or plain XML.
 - A live stream that fails or goes silent for 15 seconds is reconnected up to five times.
 - Seeking and speed control work for films, episodes and local files, not live channels.
 - In the author's tests, memory during 1080p playback was about 310 to 330 MB.

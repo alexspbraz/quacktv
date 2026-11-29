@@ -30,6 +30,7 @@ public sealed partial class TimelineWindow : Window
         LaterButton.Click += (_, _) => _model.Move(TimeSpan.FromHours(1));
         NowButton.Click += (_, _) => _model.GoToNow();
         PlayButton.Click += (_, _) => _model.PlaySelected();
+        RemindButton.Click += async (_, _) => await _model.ToggleReminderAsync();
         Channels.DoubleTapped += (_, e) =>
         {
             if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) _model.PlaySelected();

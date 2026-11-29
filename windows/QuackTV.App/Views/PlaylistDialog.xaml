@@ -4,15 +4,34 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{l:T 'Playlist'}" Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBrush}">
+    <!-- Scrolls on a screen too low for all of it. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel Margin="16" TextElement.Foreground="{DynamicResource TextBrush}">
         <Label Content="{l:T '_Name'}" Target="{Binding ElementName=NameBox}" Padding="0,0,0,4" />
         <TextBox x:Name="NameBox" AutomationProperties.Name="{l:T 'Playlist name'}" />
 
-        <Label Content="{l:T '_Address or file'}" Target="{Binding ElementName=SourceBox}" Padding="0,12,0,4" />
-        <DockPanel>
-            <Button DockPanel.Dock="Right" Content="{l:T '_Browse…'}" Click="OnBrowse" Margin="8,0,0,0" />
-            <TextBox x:Name="SourceBox" AutomationProperties.Name="{l:T 'Playlist address or file'}" />
-        </DockPanel>
+        <WrapPanel Margin="0,12,0,0" AutomationProperties.Name="{l:T 'Playlist type'}">
+            <RadioButton x:Name="M3uChoice" Content="{l:T '_M3U address or file'}" AutomationProperties.Name="{l:T 'M3U address or file'}"
+                         GroupName="Kind" IsChecked="True" Checked="OnKind" Margin="0,0,16,0" />
+            <RadioButton x:Name="XtreamChoice" Content="{l:T '_Xtream login'}" AutomationProperties.Name="{l:T 'Xtream login'}"
+                         GroupName="Kind" Checked="OnKind" />
+        </WrapPanel>
+
+        <StackPanel x:Name="M3uPanel">
+            <Label Content="{l:T '_Address or file'}" Target="{Binding ElementName=SourceBox}" Padding="0,12,0,4" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{l:T '_Browse…'}" Click="OnBrowse" Margin="8,0,0,0" />
+                <TextBox x:Name="SourceBox" AutomationProperties.Name="{l:T 'Playlist address or file'}" />
+            </DockPanel>
+        </StackPanel>
+        <StackPanel x:Name="XtreamPanel" Visibility="Collapsed">
+            <Label Content="{l:T '_Server'}" Target="{Binding ElementName=ServerBox}" Padding="0,12,0,4" />
+            <TextBox x:Name="ServerBox" AutomationProperties.Name="{l:T 'Server'}" />
+            <Label Content="{l:T '_Username'}" Target="{Binding ElementName=UserBox}" Padding="0,12,0,4" />
+            <TextBox x:Name="UserBox" AutomationProperties.Name="{l:T 'Username'}" />
+            <Label Content="{l:T '_Password'}" Target="{Binding ElementName=PasswordBox}" Padding="0,12,0,4" />
+            <PasswordBox x:Name="PasswordBox" AutomationProperties.Name="{l:T 'Password'}" />
+        </StackPanel>
 
         <Label Content="{l:T 'Automatic _refresh'}" Target="{Binding ElementName=RefreshBox}" Padding="0,12,0,4" />
         <ComboBox x:Name="RefreshBox" SelectedValuePath="Tag" AutomationProperties.Name="{l:T 'Automatic refresh'}">
@@ -22,12 +41,13 @@
             <ComboBoxItem Tag="24" Content="{l:T 'Every day'}" />
         </ComboBox>
 
-        <Label Content="{l:T 'Programme _guide (XMLTV address or file)'}" Target="{Binding ElementName=EpgBox}" Padding="0,12,0,4" />
+        <Label Content="{l:T '_Guide addresses or files (one per line, up to 5)'}" Target="{Binding ElementName=EpgBox}" Padding="0,12,0,4" />
         <DockPanel>
-            <Button DockPanel.Dock="Right" Content="{l:T 'Br_owse…'}" Click="OnBrowseGuide" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="{l:T 'Br_owse…'}" Click="OnBrowseGuide" Margin="8,0,0,0" VerticalAlignment="Top" />
             <Grid>
-                <TextBox x:Name="EpgBox" AutomationProperties.Name="{l:T 'Guide address or file'}" />
-                <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=EpgBox}" Text="{l:T 'Leave empty to use the playlist\'s own'}" />
+                <TextBox x:Name="EpgBox" AcceptsReturn="True" MinLines="2" MaxLines="5" VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{l:T 'Guide addresses or files'}" />
+                <TextBlock Style="{StaticResource Placeholder}" VerticalAlignment="Top" Margin="12,7" Tag="{Binding ElementName=EpgBox}" Text="{l:T 'Leave empty to use the playlist\'s own'}" />
             </Grid>
         </DockPanel>
 
@@ -45,4 +65,5 @@
             <Button Content="{l:T 'Cancel'}" IsCancel="True" MinWidth="90" Margin="8,0,0,0" />
         </StackPanel>
     </StackPanel>
+    </ScrollViewer>
 </Window>

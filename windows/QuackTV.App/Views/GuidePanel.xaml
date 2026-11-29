@@ -9,6 +9,7 @@
     <UserControl.Resources>
         <local:LocalTimeConverter x:Key="LocalTime" />
         <local:HasStartedConverter x:Key="HasStarted" />
+        <BooleanToVisibilityConverter x:Key="Visible" />
     </UserControl.Resources>
     <Grid Margin="10,8,10,0">
         <Grid.ColumnDefinitions>
@@ -17,8 +18,13 @@
         </Grid.ColumnDefinitions>
 
         <ListBox x:Name="Programmes" ItemsSource="{Binding Upcoming}" SelectedItem="{Binding SelectedProgramme}"
-                 ItemContainerStyle="{StaticResource CompactItem}" HorizontalContentAlignment="Stretch"
+                 HorizontalContentAlignment="Stretch"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Programmes'}">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource CompactItem}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                </Style>
+            </ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <DockPanel>
@@ -38,7 +44,10 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <ScrollViewer Grid.Column="1" Margin="12,0,0,8" VerticalScrollBarVisibility="Auto">
+        <DockPanel Grid.Column="1" Margin="12,0,0,8">
+        <Button DockPanel.Dock="Bottom" Click="OnRemind" HorizontalAlignment="Left" Margin="0,4,0,0" Content="{Binding RemindLabel, Mode=OneWay}"
+                Visibility="{Binding CanRemind, Converter={StaticResource Visible}}" ToolTip="{l:T 'Reminders only appear while QuackTV is running.'}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel DataContext="{Binding SelectedProgramme}">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding SubTitle}" TextWrapping="Wrap" />
@@ -48,6 +57,7 @@
                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,4,0,0" />
             </StackPanel>
         </ScrollViewer>
+        </DockPanel>
 
         <TextBlock x:Name="Empty" Grid.ColumnSpan="2" Text="{l:T 'No programme information for this channel.'}"
                    Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">

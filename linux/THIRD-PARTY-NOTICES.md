@@ -6,6 +6,7 @@
 | [SkiaSharp](https://github.com/mono/SkiaSharp) and HarfBuzzSharp, through Avalonia | MIT |
 | .NET 10 runtime | MIT |
 | Microsoft.Data.Sqlite | MIT |
+| [SharpCompress](https://github.com/adamhathcock/sharpcompress) (XZ compressed guides) | MIT |
 | SQLitePCLRaw (SQLite itself is public domain) | Apache-2.0 |
 | libmpv and FFmpeg | supplied by your distribution, under the licence its packages state (often GPL) |
 

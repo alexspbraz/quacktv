@@ -77,6 +77,7 @@ public partial class TimelineWindow : Window
     private void OnLater(object sender, RoutedEventArgs e) => _model.Move(TimeSpan.FromHours(1));
     private void OnNow(object sender, RoutedEventArgs e) => _model.GoToNow();
     private void OnPlay(object sender, RoutedEventArgs e) => _model.PlaySelected();
+    private async void OnRemind(object sender, RoutedEventArgs e) => await _model.ToggleReminderAsync();
 
     private void OnRowDoubleClick(object sender, MouseButtonEventArgs e)
     {

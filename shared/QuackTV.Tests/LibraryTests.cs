@@ -9,6 +9,7 @@ using Xunit.Abstractions;
 
 namespace QuackTV.Tests;
 
+[Collection("Memory and timing")]
 public sealed class LibraryTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("quacktv-test-").FullName;

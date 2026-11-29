@@ -31,9 +31,12 @@ Look at the log first (**Settings**, then **Open log folder**). **Copy diagnosti
 | Message | Meaning |
 |---|---|
 | "This is a web page, not a playlist." | the address returns an error or login page |
+| "The server refused the login. Check the username and password." | the Xtream provider did not accept the account |
+| "This account has expired." | renew it with your provider, then refresh |
+| "This server does not answer like an Xtream server." | check the server address; if you have an M3U link, add it as one |
 | "This is a single stream, not a channel list." | paste it into the address box instead |
 | "… unsafe addresses skipped" | some entries used protocols or paths a playlist may not use |
-| "XZ compressed guides are not supported." | use the `.gz` or plain XML address |
+| "This XZ guide needs more than 64 MB of memory to unpack." | use the `.gz` or plain XML address |
 | "The guide has no programmes for the coming days." | the guide is out of date; the old one is kept |
 | Few channels have a guide | the guide may not cover them. Right-click a channel and choose **Choose guide channel**. |
 | Times are off by whole hours | the playlist's `tvg-shift`, or a guide without time zones (read as UTC) |
