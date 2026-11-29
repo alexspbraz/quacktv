@@ -23,12 +23,14 @@ public partial class LocalizationTests
         .SelectMany(folder => Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories))
         .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin" || part.EndsWith(".Tests")));
 
+    private static IEnumerable<string> Views() => Files("*.xaml").Concat(Files("*.axaml"));
+
     private static IEnumerable<string> UsedKeys()
     {
         foreach (var file in Files("*.cs"))
             foreach (Match m in CodeKey().Matches(File.ReadAllText(file)))
                 yield return Regex.Unescape(m.Groups[1].Value);
-        foreach (var file in Files("*.xaml"))
+        foreach (var file in Views())
             foreach (Match m in XamlKey().Matches(File.ReadAllText(file)))
                 yield return System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Replace("\\'", "'");
     }
@@ -89,7 +91,7 @@ public partial class LocalizationTests
     [Fact]
     public void No_view_has_text_typed_straight_into_it()
     {
-        var literal = from file in Files("*.xaml")
+        var literal = from file in Views()
                       from Match m in LiteralText().Matches(File.ReadAllText(file))
                       let value = System.Net.WebUtility.HtmlDecode(m.Groups[2].Value)
                       where !Untranslated.Contains(value) && Word().IsMatch(value)
@@ -134,7 +136,7 @@ public partial class LocalizationTests
     [GeneratedRegex("""\{l:T '((?:[^'\\]|\\.)*)'\}""")]
     private static partial Regex XamlKey();
 
-    [GeneratedRegex("""\s(Text|Content|ToolTip|Title|Header|AutomationProperties\.Name)="([^"{][^"]*)"[\s/>]""")]
+    [GeneratedRegex("""\s(Text|Content|ToolTip|ToolTip\.Tip|PlaceholderText|Watermark|Title|Header|AutomationProperties\.Name)="([^"{][^"]*)"[\s/>]""")]
     private static partial Regex LiteralText();
 
     [GeneratedRegex("[A-Za-z]{2}")]

@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:QuackTV.Linux"
+        x:Class="QuackTV.Linux.PlaylistDialog"
+        Title="{l:T 'Playlist'}" Width="520" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="16" Spacing="6">
+        <TextBlock Text="{l:T 'Playlist name'}" />
+        <TextBox x:Name="NameBox" AutomationProperties.Name="{l:T 'Playlist name'}" />
+
+        <TextBlock Text="{l:T 'Playlist address or file'}" Margin="0,8,0,0" />
+        <DockPanel>
+            <Button x:Name="BrowseSource" DockPanel.Dock="Right" Margin="8,0,0,0"><PathIcon Data="{StaticResource OpenIcon}" Width="14" Height="14" /></Button>
+            <TextBox x:Name="SourceBox" AutomationProperties.Name="{l:T 'Playlist address or file'}" />
+        </DockPanel>
+
+        <TextBlock Text="{l:T 'Automatic refresh'}" Margin="0,8,0,0" />
+        <ComboBox x:Name="RefreshBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Automatic refresh'}">
+            <ComboBoxItem Tag="0" Content="{l:T 'Never'}" />
+            <ComboBoxItem Tag="6" Content="{l:T 'Every 6 hours'}" />
+            <ComboBoxItem Tag="12" Content="{l:T 'Every 12 hours'}" />
+            <ComboBoxItem Tag="24" Content="{l:T 'Every day'}" />
+        </ComboBox>
+
+        <TextBlock Text="{l:T 'Guide address or file'}" Margin="0,8,0,0" />
+        <DockPanel>
+            <Button x:Name="BrowseGuide" DockPanel.Dock="Right" Margin="8,0,0,0"><PathIcon Data="{StaticResource OpenIcon}" Width="14" Height="14" /></Button>
+            <TextBox x:Name="EpgBox" PlaceholderText="{l:T 'Leave empty to use the playlist\'s own'}" AutomationProperties.Name="{l:T 'Guide address or file'}" />
+        </DockPanel>
+
+        <TextBlock Text="{l:T 'Guide update'}" Margin="0,8,0,0" />
+        <ComboBox x:Name="EpgHoursBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T 'Guide update'}">
+            <ComboBoxItem Tag="0" Content="{l:T 'Only when asked'}" />
+            <ComboBoxItem Tag="6" Content="{l:T 'Every 6 hours'}" />
+            <ComboBoxItem Tag="12" Content="{l:T 'Every 12 hours'}" />
+            <ComboBoxItem Tag="24" Content="{l:T 'Every day'}" />
+        </ComboBox>
+
+        <TextBlock x:Name="Error" Foreground="#E5534B" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="SaveButton" Content="{l:T 'Save'}" IsDefault="True" MinWidth="90" />
+            <Button x:Name="CancelButton" Content="{l:T 'Cancel'}" IsCancel="True" MinWidth="90" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,109 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:QuackTV.Linux"
+        x:Class="QuackTV.Linux.MainWindow"
+        Title="QuackTV" Width="1280" Height="720" MinWidth="860" MinHeight="450"
+        WindowStartupLocation="CenterScreen">
+    <Grid x:Name="Layout" ColumnDefinitions="460,4,*">
+
+        <Grid x:Name="LibraryView" ColumnDefinitions="2*,3*">
+            <DockPanel Margin="8,8,4,8">
+                <ComboBox x:Name="PlaylistBox" DockPanel.Dock="Top" HorizontalAlignment="Stretch" ItemsSource="{Binding Playlists}"
+                          SelectedItem="{Binding SelectedPlaylist}" DisplayMemberBinding="{Binding Name}"
+                          AutomationProperties.Name="{l:T 'Playlist'}" />
+                <WrapPanel DockPanel.Dock="Top" Margin="0,4">
+                    <Button Classes="icon" Click="OnAdd" ToolTip.Tip="{l:T 'Add playlist'}" AutomationProperties.Name="{l:T 'Add playlist'}"><PathIcon Data="{StaticResource AddIcon}" /></Button>
+                    <Button Classes="icon" Click="OnEdit" ToolTip.Tip="{l:T 'Edit playlist'}" AutomationProperties.Name="{l:T 'Edit playlist'}"><PathIcon Data="{StaticResource EditIcon}" /></Button>
+                    <Button Classes="icon" Click="OnRefresh" ToolTip.Tip="{l:T 'Refresh playlist'}" AutomationProperties.Name="{l:T 'Refresh playlist'}"><PathIcon Data="{StaticResource RefreshIcon}" /></Button>
+                    <Button Classes="icon" Click="OnRemove" ToolTip.Tip="{l:T 'Remove playlist'}" AutomationProperties.Name="{l:T 'Remove playlist'}"><PathIcon Data="{StaticResource RemoveIcon}" /></Button>
+                    <Button Classes="icon" Click="OnUpdateGuide" ToolTip.Tip="{l:T 'Update programme guide'}" AutomationProperties.Name="{l:T 'Update guide'}"><PathIcon Data="{StaticResource GuideIcon}" /></Button>
+                </WrapPanel>
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <RadioButton x:Name="LiveTab" Content="{l:T 'Live TV'}" Click="OnSection" MinWidth="0" Margin="0,0,8,0" />
+                    <RadioButton x:Name="VodTab" Content="{l:T 'VOD'}" Click="OnSection" IsVisible="{Binding HasVod}" MinWidth="0" Margin="0,0,8,0" />
+                    <RadioButton x:Name="RadioTab" Content="{l:T 'Radio'}" Click="OnSection" IsVisible="{Binding HasRadio}" MinWidth="0" Margin="0,0,8,0" />
+                    <RadioButton x:Name="AllTab" Content="{l:T 'All'}" Click="OnSection" MinWidth="0" />
+                </WrapPanel>
+                <ListBox x:Name="FilterList" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Channel groups'}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Count}" Margin="6,0,0,0" />
+                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <DockPanel Grid.Column="1" Margin="4,8,8,8">
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, Mode=TwoWay}"
+                         PlaceholderText="{l:T 'Search channels'}" ToolTip.Tip="{l:T 'Search channels (Ctrl+F)'}"
+                         AutomationProperties.Name="{l:T 'Search channels'}" />
+                <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" Margin="4,6,4,0" />
+                <ListBox x:Name="ChannelList" Margin="0,6,0,0" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T 'Channels'}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Height="40">
+                                <Image DockPanel.Dock="Left" Width="36" Height="28" Margin="0,0,8,0" l:Logo.Url="{Binding Logo}" />
+                                <PathIcon DockPanel.Dock="Right" Data="{StaticResource LockIcon}" Width="12" Height="12" Margin="6,0,0,0" IsVisible="{Binding Protected}" ToolTip.Tip="{l:T 'Protected (DRM): cannot be played'}" />
+                                <PathIcon DockPanel.Dock="Right" Data="{StaticResource StarIcon}" Width="12" Height="12" Margin="6,0,0,0" Foreground="#FFC83D" IsVisible="{Binding Favourite}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel IsVisible="{Binding Now, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <TextBlock Classes="muted" Text="{Binding Now.Title}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" MinHeight="2" Height="2" MinWidth="0"
+                                                     AutomationProperties.Name="{l:T 'Programme progress'}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+
+        <GridSplitter x:Name="Splitter" Grid.Column="1" AutomationProperties.Name="{l:T 'Resize channel list'}" />
+
+        <DockPanel x:Name="PlayerSide" Grid.Column="2">
+            <DockPanel x:Name="AddressRow" DockPanel.Dock="Top" Margin="10,8">
+                <Button x:Name="PlayAddressButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Play address (Enter)'}" AutomationProperties.Name="{l:T 'Play address'}"><PathIcon Data="{StaticResource PlayIcon}" /></Button>
+                <TextBox x:Name="AddressBox" PlaceholderText="{l:T 'Play a stream address or file path'}" AutomationProperties.Name="{l:T 'Stream address'}" />
+            </DockPanel>
+
+            <DockPanel x:Name="Bar" DockPanel.Dock="Bottom" Margin="10,8">
+                <DockPanel x:Name="SeekRow" DockPanel.Dock="Top" Margin="6,0">
+                    <TextBlock x:Name="TimeText" DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                    <Slider x:Name="SeekSlider" SmallChange="10" LargeChange="60" AutomationProperties.Name="{l:T 'Position'}" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button x:Name="PlayButton" Classes="icon" ToolTip.Tip="{l:T 'Play / pause (Space)'}" AutomationProperties.Name="{l:T 'Play or pause'}"><PathIcon x:Name="PlayGlyph" Data="{StaticResource PlayIcon}" /></Button>
+                    <Button x:Name="StopButton" Classes="icon" ToolTip.Tip="{l:T 'Stop (S)'}" AutomationProperties.Name="{l:T 'Stop'}"><PathIcon Data="{StaticResource StopIcon}" /></Button>
+                    <Button x:Name="MuteButton" Classes="icon" ToolTip.Tip="{l:T 'Mute (M)'}" AutomationProperties.Name="{l:T 'Mute'}"><PathIcon x:Name="MuteGlyph" Data="{StaticResource SoundIcon}" /></Button>
+                    <Slider x:Name="VolumeSlider" Width="110" Maximum="100" Margin="4,0,12,0" AutomationProperties.Name="{l:T 'Volume'}" />
+                </StackPanel>
+                <Button x:Name="FullscreenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Fullscreen (F)'}" AutomationProperties.Name="{l:T 'Fullscreen'}"><PathIcon Data="{StaticResource FullscreenIcon}" /></Button>
+                <Button DockPanel.Dock="Right" Classes="icon" Click="OnOptions" ToolTip.Tip="{l:T 'Audio, subtitles and picture'}" AutomationProperties.Name="{l:T 'Playback options'}"><PathIcon Data="{StaticResource OptionsIcon}" /></Button>
+                <Button x:Name="OpenButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="{l:T 'Open file (Ctrl+O)'}" AutomationProperties.Name="{l:T 'Open file'}"><PathIcon Data="{StaticResource OpenIcon}" /></Button>
+                <TextBlock x:Name="DecoderText" DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Margin="12,0" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" FontWeight="SemiBold" Margin="0,0,6,0" />
+                    <TextBlock x:Name="StatusText" Classes="muted" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </DockPanel>
+
+            <Panel x:Name="Screen" Background="Black">
+                <l:VideoHost x:Name="Video" />
+                <!-- Nothing can be drawn over the video window, so it is hidden while this is shown. -->
+                <StackPanel x:Name="Notice" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Margin="24">
+                    <PathIcon Data="{StaticResource LockIcon}" Width="40" Height="40" Foreground="#FFC83D" />
+                    <TextBlock x:Name="NoticeTitle" Foreground="White" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,14,0,8" />
+                    <TextBlock TextAlignment="Center" TextWrapping="Wrap" Foreground="#C8CCD4"
+                               Text="{l:T 'This channel is encrypted by its broadcaster, so QuackTV can\'t play it. Watch it on the broadcaster\'s official website or app, or choose another channel.'}" />
+                </StackPanel>
+            </Panel>
+        </DockPanel>
+    </Grid>
+</Window>

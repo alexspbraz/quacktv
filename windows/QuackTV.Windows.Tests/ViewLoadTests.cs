@@ -14,7 +14,7 @@ public class ViewLoadTests
         return new(new Library(path), 1, [], _ => { });
     }
 
-    private static QuackTV.App.AppPaths Paths()
+    private static QuackTV.Core.AppPaths Paths()
     {
         var dir = Path.Combine(Path.GetTempPath(), "quacktv-view");
         return new(dir, new QuackTV.Core.Net.LogoCache(new System.Net.Http.HttpClient(), Path.Combine(dir, "logos")));

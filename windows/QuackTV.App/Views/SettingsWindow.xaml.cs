@@ -1,3 +1,4 @@
+using QuackTV.Core;
 using QuackTV.Core.Localization;
 using System.Diagnostics;
 using System.IO;

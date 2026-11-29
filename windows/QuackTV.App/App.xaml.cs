@@ -1,3 +1,4 @@
+using QuackTV.Core;
 using QuackTV.Core.ViewModels;
 using QuackTV.Core.Localization;
 using System.Globalization;
@@ -30,7 +31,7 @@ public partial class App : Application
         };
         try
         {
-            var data = DataDirectory();
+            var data = AppPaths.DataDirectory();
             Directory.CreateDirectory(data);
             var logs = Path.Combine(data, "logs");
             Log.Target = new FileLog(logs);
@@ -42,7 +43,7 @@ public partial class App : Application
             var library = new Library(Path.Combine(data, "quacktv.db"));
             var http = Downloader.CreateHttpClient();
             var temp = Path.Combine(data, "temp");
-            RemoveLeftovers(temp);
+            AppPaths.RemoveLeftovers(temp);
             var logos = new LogoCache(http, Path.Combine(data, "logos"));
             Logo.Cache = settings.ShowLogos ? logos : null;
             UiPlatform.Current = new WpfUiPlatform();
@@ -56,22 +57,6 @@ public partial class App : Application
             MessageBox.Show(L.F("QuackTV could not start: {0}", ex.Message), "QuackTV", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
-    }
-
-    // A crash during a download leaves the file behind, and a playlist file holds the account password.
-    // Only old ones: a second running copy may be downloading right now.
-    private static void RemoveLeftovers(string temp)
-    {
-        if (!Directory.Exists(temp)) return;
-        foreach (var file in Directory.GetFiles(temp, "*.download"))
-            try
-            {
-                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromMinutes(10)) File.Delete(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Log.Warn($"could not remove a temporary file: {ex.Message}");
-            }
     }
 
     public static string Version => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?";
@@ -109,10 +94,4 @@ public partial class App : Application
 
         static IEnumerable<ResourceDictionary> Flatten(ResourceDictionary d) => d.MergedDictionaries.SelectMany(Flatten).Prepend(d);
     }
-
-    // QUACKTV_DATA overrides; a portable.txt beside the program keeps data there instead of the user profile.
-    private static string DataDirectory() =>
-        Environment.GetEnvironmentVariable("QUACKTV_DATA") is { Length: > 0 } custom ? custom
-        : File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt")) ? Path.Combine(AppContext.BaseDirectory, "data")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "QuackTV");
 }

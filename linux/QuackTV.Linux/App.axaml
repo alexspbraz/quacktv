@@ -1,0 +1,40 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="QuackTV.Linux.App">
+    <Application.Resources>
+        <!-- Our own simple shapes: icon fonts differ from one distribution to the next. -->
+        <StreamGeometry x:Key="PlayIcon">M4,2 L18,10 L4,18 Z</StreamGeometry>
+        <StreamGeometry x:Key="PauseIcon">M4,2 H8 V18 H4 Z M12,2 H16 V18 H12 Z</StreamGeometry>
+        <StreamGeometry x:Key="StopIcon">M3,3 H17 V17 H3 Z</StreamGeometry>
+        <StreamGeometry x:Key="SoundIcon">M2,7 H6 L11,3 V17 L6,13 H2 Z M13,7 L14,6 C16,8 16,12 14,14 L13,13 C14,11 14,9 13,7 Z M15,4 L16,3 C20,7 20,13 16,17 L15,16 C18,13 18,7 15,4 Z</StreamGeometry>
+        <StreamGeometry x:Key="MutedIcon">M2,7 H6 L11,3 V17 L6,13 H2 Z M13,8 L14,7 L16,9 L18,7 L19,8 L17,10 L19,12 L18,13 L16,11 L14,13 L13,12 L15,10 Z</StreamGeometry>
+        <StreamGeometry x:Key="AddIcon">M9,3 H11 V9 H17 V11 H11 V17 H9 V11 H3 V9 H9 Z</StreamGeometry>
+        <StreamGeometry x:Key="EditIcon">M3,14 L13,4 L16,7 L6,17 H3 Z M14,3 L15,2 L18,5 L17,6 Z</StreamGeometry>
+        <StreamGeometry x:Key="RefreshIcon">M10,3 A7,7 0 1 0 17,10 H15 A5,5 0 1 1 10,5 V8 L15,4 L10,0 Z</StreamGeometry>
+        <StreamGeometry x:Key="RemoveIcon">M5,6 H15 L14,18 H6 Z M3,3 H7 L8,2 H12 L13,3 H17 V5 H3 Z</StreamGeometry>
+        <StreamGeometry x:Key="GuideIcon">M3,4 H17 V17 H3 Z M5,8 V15 H15 V8 Z M6,2 H8 V4 H6 Z M12,2 H14 V4 H12 Z M6,10 H9 V13 H6 Z</StreamGeometry>
+        <StreamGeometry x:Key="FullscreenIcon">M2,2 H8 V4 H4 V8 H2 Z M12,2 H18 V8 H16 V4 H12 Z M2,12 H4 V16 H8 V18 H2 Z M16,12 H18 V18 H12 V16 H16 Z</StreamGeometry>
+        <StreamGeometry x:Key="OptionsIcon">M2,4 H18 V6 H2 Z M2,9 H18 V11 H2 Z M2,14 H18 V16 H2 Z M5,2 H8 V8 H5 Z M12,7 H15 V13 H12 Z M7,12 H10 V18 H7 Z</StreamGeometry>
+        <StreamGeometry x:Key="OpenIcon">M2,4 H8 L10,6 H18 V16 H2 Z</StreamGeometry>
+        <StreamGeometry x:Key="LockIcon">M5,9 V6 C5,0 15,0 15,6 V9 H16 V18 H4 V9 Z M7,9 H13 V6 C13,3 7,3 7,6 Z</StreamGeometry>
+        <StreamGeometry x:Key="StarIcon">M10,1 L12.6,7 L19,7.6 L14.2,12 L15.6,18.4 L10,15 L4.4,18.4 L5.8,12 L1,7.6 L7.4,7 Z</StreamGeometry>
+    </Application.Resources>
+    <Application.Styles>
+        <FluentTheme />
+        <Style Selector="Button.icon">
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.icon PathIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Opacity" Value="0.65" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+    </Application.Styles>
+</Application>
