@@ -1,0 +1,413 @@
+package app.quacktv.ui
+
+import android.content.ActivityNotFoundException
+import android.media.MediaCodecList
+import android.os.Build
+import androidx.activity.compose.ManagedActivityResultLauncher
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.C
+import app.quacktv.BuildConfig
+import app.quacktv.data.Airing
+import app.quacktv.data.ChannelRow
+import app.quacktv.data.Filter
+import app.quacktv.data.GuideChannel
+import app.quacktv.data.SearchHit
+
+/** A text field a remote can leave: up and down move on instead of moving the text cursor. */
+@Composable
+fun Field(value: String, label: String, modifier: Modifier = Modifier, address: Boolean = false, onChange: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value, onChange, label = { Text(label) }, singleLine = true,
+        keyboardOptions = if (address) {
+            KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next)
+        } else {
+            KeyboardOptions(imeAction = ImeAction.Next)
+        },
+        // The keyboard's own key moves on: on TV it is the only way out while the keyboard is open.
+        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
+        modifier = modifier.fillMaxWidth().onPreviewKeyEvent {
+            val direction = when (it.key) {
+                Key.DirectionUp -> FocusDirection.Up
+                Key.DirectionDown -> FocusDirection.Down
+                else -> return@onPreviewKeyEvent false
+            }
+            if (it.type == KeyEventType.KeyDown) focus.moveFocus(direction)
+            true
+        },
+    )
+}
+
+@Composable
+private fun Sheet(title: String, onDismiss: () -> Unit, confirm: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, maxLines = 2) },
+        text = { content() },
+        confirmButton = confirm,
+        dismissButton = { TextButton(onDismiss, Modifier.focusRing(20.dp)) { Text("Close") } },
+    )
+}
+
+/** Picking files needs a system file picker, which many TV boxes do not have. */
+fun <T> ManagedActivityResultLauncher<T, *>.launchOr(input: T, missing: () -> Unit) {
+    try {
+        launch(input)
+    } catch (_: ActivityNotFoundException) {
+        missing()
+    }
+}
+
+val noPicker = "This device has no file picker. Use a web address instead."
+
+private val hourChoices = listOf(0, 6, 12, 24, 72)
+private fun hours(value: Int) = if (value == 0) "Manual" else "Every $value h"
+private fun nextHours(value: Int) = hourChoices[(hourChoices.indexOf(value) + 1) % hourChoices.size]
+
+@Composable
+fun PlaylistDialog(vm: AppViewModel, initial: PlaylistForm, onDismiss: () -> Unit) {
+    var form by remember { mutableStateOf(initial) }
+    val status by vm.status.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            vm.keepAccess(uri)
+            form = form.copy(source = uri.toString())
+        }
+    }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Sheet(
+        if (initial.id == 0L) "Add playlist" else "Edit playlist", onDismiss,
+        confirm = { TextButton({ if (vm.save(form)) onDismiss() }, Modifier.focusRing(20.dp)) { Text("Save") } },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(form.name, "Name", Modifier.focusRequester(first)) { form = form.copy(name = it) }
+            Field(form.source, "M3U address", address = true) { form = form.copy(source = it) }
+            Line("Pick a file instead") { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            Field(form.guide, "Guide (XMLTV) address, optional", address = true) { form = form.copy(guide = it) }
+            Line("Refresh playlist", value = hours(form.refreshHours)) { form = form.copy(refreshHours = nextHours(form.refreshHours)) }
+            if (initial.id != 0L) {
+                Line("Refresh guide", value = hours(form.guideHours)) { form = form.copy(guideHours = nextHours(form.guideHours)) }
+            }
+            status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        }
+    }
+}
+
+/** Everything that can be done with one channel. */
+@Composable
+fun ChannelMenu(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Unit) {
+    var mapping by remember { mutableStateOf(false) }
+    val query by vm.query.collectAsStateWithLifecycle()
+    val next by produceState(emptyList<Airing>(), row) { value = vm.nowNext(row) }
+    if (mapping) {
+        MappingDialog(vm, row, onDismiss)
+        return
+    }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Sheet(row.name, onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            next.forEach { Text("${timeText(it.start)}  ${it.title}", style = MaterialTheme.typography.bodySmall) }
+            Line(if (row.favourite) "Remove from favourites" else "Add to favourites", Modifier.focusRequester(first)) {
+                vm.toggleFavourite(row); onDismiss()
+            }
+            if (row.favourite && query.filter == Filter.FAVOURITES) {
+                Line("Move up") { vm.moveFavourite(row, -1); onDismiss() }
+                Line("Move down") { vm.moveFavourite(row, 1); onDismiss() }
+            }
+            Line(if (row.hidden) "Unhide channel" else "Hide channel") { vm.toggleHidden(row); onDismiss() }
+            if (row.grp.isNotEmpty()) {
+                Line(if (row.hidden) "Unhide category ${row.grp}" else "Hide category ${row.grp}") {
+                    vm.setGroupHidden(row.grp, !row.hidden); onDismiss()
+                }
+            }
+            Line("Choose guide channel") { mapping = true }
+        }
+    }
+}
+
+@Composable
+private fun MappingDialog(vm: AppViewModel, row: ChannelRow, onDismiss: () -> Unit) {
+    var search by remember { mutableStateOf("") }
+    val all by produceState(emptyList<GuideChannel>(), row.playlistId) { value = vm.guideChannels(row.playlistId) }
+    val shown = remember(all, search) {
+        all.filter { search.isBlank() || it.names.contains(search, true) || it.xmltvId.contains(search, true) }.take(200)
+    }
+    Sheet("Guide for ${row.name}", onDismiss) {
+        Column {
+            Field(search, "Search the guide") { search = it }
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                item { Line("Automatic") { vm.setMapping(row, null); onDismiss() } }
+                item { Line("No guide") { vm.setMapping(row, ""); onDismiss() } }
+                items(shown, key = { it.xmltvId }) { g ->
+                    Line(g.names.substringBefore('\n').ifEmpty { g.xmltvId }, selected = g.xmltvId == row.epgId) {
+                        vm.setMapping(row, g.xmltvId); onDismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgrammeDialog(airing: Airing, onPlay: () -> Unit, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Sheet(
+        airing.title, onDismiss,
+        confirm = { TextButton(onPlay, Modifier.focusRequester(first).focusRing(20.dp)) { Text("Watch channel") } },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("${dayText(airing.start)}, ${timeText(airing.start)} – ${timeText(airing.stop)}")
+            listOfNotNull(airing.subTitle, airing.episode, airing.category).takeIf { it.isNotEmpty() }?.let {
+                Text(it.joinToString(" · "), color = MaterialTheme.colorScheme.primary)
+            }
+            airing.description?.let { Text(it, Modifier.padding(top = 8.dp)) }
+        }
+    }
+}
+
+@Composable
+fun GuideSearchDialog(vm: AppViewModel, onPlay: (Long) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val hits by produceState(emptyList<SearchHit>(), text) {
+        kotlinx.coroutines.delay(250) // wait for typing to pause
+        value = vm.searchGuide(text)
+    }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Sheet("Search programmes", onDismiss) {
+        Column {
+            Field(text, "Title", Modifier.focusRequester(first)) { text = it }
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(hits) { hit ->
+                    Line("${hit.title}\n${dayText(hit.start)} ${timeText(hit.start)} · ${hit.channelName}") { onPlay(hit.channelId) }
+                }
+            }
+        }
+    }
+}
+
+/** Audio, subtitle, aspect, speed and volume choices for what is playing. */
+@Composable
+fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    val state by vm.player.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            vm.engine.addSubtitle(uri)
+            onDismiss()
+        }
+    }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+    Sheet("Playback", onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Line("Picture", Modifier.focusRequester(first), value = aspectName(settings.aspect)) {
+                vm.update { it.copy(aspect = (it.aspect + 1) % 3) }
+            }
+            Line(if (state.volume == 0f) "Unmute" else "Mute") { vm.engine.setVolume(if (state.volume == 0f) 1f else 0f) }
+            Line("Volume up", value = "${(state.volume * 100).toInt()}%") { vm.engine.setVolume(state.volume + 0.1f) }
+            Line("Volume down") { vm.engine.setVolume(state.volume - 0.1f) }
+            if (!state.live) {
+                Line("Speed", value = "${state.speed}×") {
+                    vm.engine.setSpeed(speeds[(speeds.indexOf(state.speed) + 1) % speeds.size])
+                }
+            }
+            for ((type, heading) in listOf(C.TRACK_TYPE_AUDIO to "Audio", C.TRACK_TYPE_TEXT to "Subtitles")) {
+                val groups = state.tracks.groups.filter { it.type == type }
+                if (groups.isEmpty()) continue
+                Text(heading, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.primary)
+                if (type == C.TRACK_TYPE_TEXT) {
+                    Line("Off", selected = groups.none { it.isSelected }) { vm.engine.selectTrack(groups.first(), null) }
+                }
+                var number = 0
+                for (group in groups) for (i in 0 until group.length) {
+                    number++
+                    val format = group.getTrackFormat(i)
+                    val name = listOfNotNull(format.label, format.language, format.codecs).joinToString(" · ").ifEmpty { "Track $number" }
+                    val channels = if (format.channelCount > 2) " (${format.channelCount} ch)" else ""
+                    Line(name + channels + if (group.isTrackSupported(i)) "" else " – not supported", selected = group.isTrackSelected(i)) {
+                        vm.engine.selectTrack(group, i)
+                    }
+                }
+            }
+            Line("Load a subtitle file") { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            if (state.width > 0) Text("Video ${state.width}×${state.height}", Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+fun aspectName(value: Int) = when (value) { 1 -> "Stretch"; 2 -> "Zoom"; else -> "Fit" }
+
+private fun diagnostics(): List<String> {
+    val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
+        .flatMap { info -> info.supportedTypes.map { type -> type to (Build.VERSION.SDK_INT < 29 || info.isHardwareAccelerated) } }
+        .filter { it.first.startsWith("video/") || it.first.startsWith("audio/") }
+        .groupBy({ it.first }, { it.second })
+        .toSortedMap()
+        .map { (type, hardware) -> type + if (hardware.any { it }) "  (hardware)" else "  (software)" }
+    return listOf(
+        "QuackTV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
+        "Decoders on this device:",
+    ) + decoders
+}
+
+@Composable
+fun DiagnosticsDialog(onDismiss: () -> Unit) {
+    val lines = remember { diagnostics() }
+    Sheet("Diagnostics", onDismiss) {
+        LazyColumn(Modifier.heightIn(max = 420.dp)) {
+            // Each line is focusable so a remote can scroll the list.
+            items(lines) { Line(it) {} }
+        }
+    }
+}
+
+@Composable
+fun AboutDialog(onDismiss: () -> Unit) = Sheet("About QuackTV", onDismiss) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Text(
+            "A player for your own playlists. It contains no channels, has no accounts and sends no telemetry.\n\n" +
+                "Free software under the GPL 3.0.\nUses AndroidX Media3, FFmpeg through NextLib (GPL 3.0), OkHttp, Coil and Room.",
+        )
+    }
+}
+
+/** One line of the settings screen; both interfaces draw the same list. */
+class SettingItem(val title: String, val value: String? = null, val onClick: () -> Unit)
+
+@Composable
+fun settingItems(vm: AppViewModel): List<SettingItem> {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    var includeAddresses by remember { mutableStateOf(false) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        if (it != null) vm.export(it, includeAddresses)
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) vm.import(it) }
+    val log = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) {
+        if (it != null) vm.exportLog(it)
+    }
+
+    when (dialog) {
+        "diagnostics" -> DiagnosticsDialog { dialog = null }
+        "about" -> AboutDialog { dialog = null }
+        "export" -> Sheet("Export backup", { dialog = null }) {
+            Column {
+                Text("Playlist addresses often contain your password.")
+                Line("Without addresses") { includeAddresses = false; dialog = null; export.launchOr("quacktv-backup.json") { vm.status.value = noPicker } }
+                Line("With addresses (keep the file private)") { includeAddresses = true; dialog = null; export.launchOr("quacktv-backup.json") { vm.status.value = noPicker } }
+            }
+        }
+    }
+
+    fun <T> cycle(list: List<T>, current: T) = list[(list.indexOf(current) + 1) % list.size]
+    fun onOff(value: Boolean) = if (value) "On" else "Off"
+    fun toggle(title: String, value: Boolean, change: (Boolean) -> app.quacktv.data.Settings) =
+        SettingItem(title, onOff(value)) { vm.update { change(!value) } }
+    val languages = listOf("", "en", "pt", "es", "fr", "de", "it")
+
+    return listOf(
+        SettingItem("Network buffer", "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
+        SettingItem("Audio decoder", if (s.preferFfmpeg) "FFmpeg first" else "Device first") { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
+        toggle("Audio passthrough to TV/receiver", s.passthrough) { v -> s.copy(passthrough = v) },
+        toggle("Reconnect automatically", s.autoReconnect) { v -> s.copy(autoReconnect = v) },
+        SettingItem("Picture", aspectName(s.aspect)) { vm.update { it.copy(aspect = (it.aspect + 1) % 3) } },
+        SettingItem("Subtitle language", s.subtitleLanguage.ifEmpty { "Stream default" }) {
+            vm.update { it.copy(subtitleLanguage = cycle(languages, it.subtitleLanguage)) }
+        },
+        SettingItem("Subtitle size", "${s.subtitlePercent}%") { vm.update { it.copy(subtitlePercent = cycle(listOf(75, 100, 125, 150), it.subtitlePercent)) } },
+        toggle("Resume last channel at start", s.startOnLastChannel) { v -> s.copy(startOnLastChannel = v) },
+        toggle("Keep audio playing in background", s.backgroundAudio) { v -> s.copy(backgroundAudio = v) },
+        toggle("Light theme (phone and tablet)", s.lightTheme) { v -> s.copy(lightTheme = v) },
+        toggle("Channel logos", s.showLogos) { v -> s.copy(showLogos = v) },
+        toggle("Sort channels by name", s.sortByName) { v -> s.copy(sortByName = v) },
+        toggle("TV edge margin (overscan)", s.overscan) { v -> s.copy(overscan = v) },
+        SettingItem("Interface", listOf("Automatic", "TV", "Phone/tablet")[s.interfaceMode]) { vm.update { it.copy(interfaceMode = (it.interfaceMode + 1) % 3) } },
+        SettingItem("Guide time correction", "${if (s.guideOffsetHours > 0) "+" else ""}${s.guideOffsetHours} h") {
+            vm.update { it.copy(guideOffsetHours = if (it.guideOffsetHours >= 12) -12 else it.guideOffsetHours + 1) }
+        },
+        SettingItem("Export backup") { dialog = "export" },
+        SettingItem("Restore backup") { import.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } },
+        SettingItem("Export log") { log.launchOr("quacktv-log.txt") { vm.status.value = noPicker } },
+        SettingItem("Clear cache and history") { vm.clearCache() },
+        SettingItem("Diagnostics") { dialog = "diagnostics" },
+        SettingItem("About", BuildConfig.VERSION_NAME) { dialog = "about" },
+    )
+}
+
+/** Playlists with their actions. */
+@Composable
+fun PlaylistsPane(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val current by vm.playlistId.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<PlaylistForm?>(null) }
+    var actions by remember { mutableStateOf<Long?>(null) }
+    editing?.let { PlaylistDialog(vm, it) { editing = null } }
+    playlists.firstOrNull { it.id == actions }?.let { p ->
+        Sheet(p.name, { actions = null }) {
+            Column {
+                Line("Use this playlist") { vm.selectPlaylist(p.id); actions = null }
+                Line("Refresh now") { vm.refresh(p.id); actions = null }
+                Line("Refresh guide now") { vm.refreshGuide(p.id); actions = null }
+                Line("Edit") { editing = vm.form(p); actions = null }
+                Line("Remove") { vm.delete(p.id); actions = null }
+            }
+        }
+    }
+    LazyColumn(modifier) {
+        item { Line("＋ Add playlist") { vm.status.value = null; editing = PlaylistForm() } }
+        items(playlists, key = { it.id }) { p ->
+            Line(
+                p.name, selected = p.id == current,
+                value = if (p.refreshed == 0L) "Not imported" else "${dayText(p.refreshed)} ${timeText(p.refreshed)}",
+            ) { actions = p.id }
+        }
+        status?.let { item { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.primary) } }
+    }
+}
