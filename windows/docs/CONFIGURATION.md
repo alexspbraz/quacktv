@@ -42,6 +42,10 @@ Edit it only while QuackTV is closed. If the file is damaged, QuackTV starts wit
 | `SubtitlesOff` | `false` |
 | `BufferSeconds` | `0` (automatic), `2`, `5`, `10` |
 | `ShowLogos` | `true` |
+| `SubtitlePercent` | `100`, from `50` to `300` |
+| `AutoReconnect` | `true` |
+| `SortByName` | `false` |
+| `GuideOffsetHours` | `0`, from `-12` to `12` |
 | `PlayLastOnStart`, `StartFullscreen`, `AlwaysOnTop` | `false` |
 | `Volume`, `Muted` | `100`, `false` |
 | `WindowLeft`, `WindowTop`, `WindowWidth`, `WindowHeight`, `Maximized`, `LibraryWidth` | written when you close the app |

@@ -280,6 +280,7 @@
     "Export backup…": "Exportar cópia de segurança…",
     "Restore backup…": "Restaurar cópia de segurança…",
     "Backup saved.": "Cópia de segurança guardada.",
-    "Restored {0} playlists.": "Foram restauradas {0} listas."
+    "Restored {0} playlists.": "Foram restauradas {0} listas.",
+    "VA-API (AMD, Intel)": "VA-API (AMD, Intel)"
   }
 }

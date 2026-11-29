@@ -280,6 +280,7 @@
     "Export backup…": "",
     "Restore backup…": "",
     "Backup saved.": "",
-    "Restored {0} playlists.": ""
+    "Restored {0} playlists.": "",
+    "VA-API (AMD, Intel)": ""
   }
 }

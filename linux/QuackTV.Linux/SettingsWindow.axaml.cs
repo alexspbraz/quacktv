@@ -132,9 +132,10 @@ public sealed partial class SettingsWindow : Window
 
     private void Save()
     {
-        // A decoder that only Windows offers is left alone unless the user picked "Off".
+        // A decoder that only Windows offers is shown as "Automatic" and left alone unless something else is picked.
         var decoding = Chosen(HwdecBox, "auto-safe");
-        if (decoding == "no" || _settings.Hwdec is "no" or "auto-safe") _settings.Hwdec = decoding;
+        if (decoding != "auto-safe" || HwdecBox.Items.OfType<ComboBoxItem>().Any(i => (string?)i.Tag == _settings.Hwdec))
+            _settings.Hwdec = decoding;
         _settings.AudioDevice = Value(AudioBox, "");
         _player.BufferSeconds = int.Parse(Chosen(BufferBox, "0"));
         _settings.AudioLanguage = AppSettings.LanguageList(AudioLanguageBox.Text ?? "");
@@ -172,11 +173,33 @@ public sealed partial class SettingsWindow : Window
             $"QuackTV {typeof(App).Assembly.GetName().Version?.ToString(3)}",
             $"{Distribution()}, {Environment.OSVersion}, .NET {Environment.Version}",
             $"session: {Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "-"}",
+            $"graphics: {string.Join(", ", GraphicsCards())}",
             _player.Diagnostics(),
             $"hardware decoding: {_settings.Hwdec}, theme {_settings.Theme}, buffer {_settings.BufferSeconds}");
         if (Clipboard is null) return;
         await Clipboard.SetTextAsync(Redactor.Redact(text));
         Result.Text = L.T("Copied.");
+    }
+
+    // The makers of the cards the kernel lists, for problem reports.
+    private static IEnumerable<string> GraphicsCards()
+    {
+        var found = new List<string>();
+        try
+        {
+            foreach (var card in Directory.GetDirectories("/sys/class/drm", "card?"))
+            {
+                var vendor = Path.Combine(card, "device", "vendor");
+                if (!File.Exists(vendor)) continue;
+                var id = File.ReadAllText(vendor).Trim();
+                found.Add(id switch { "0x10de" => "NVIDIA", "0x1002" => "AMD", "0x8086" => "Intel", _ => id });
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // not essential to a report
+        }
+        return found.Count > 0 ? found : ["-"];
     }
 
     private static string Distribution()

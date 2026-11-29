@@ -25,6 +25,8 @@
                 <Label Content="{l:T '_Hardware decoding'}" Target="HwdecBox" />
                 <ComboBox x:Name="HwdecBox" AutomationProperties.Name="{l:T 'Hardware decoding'}">
                     <ComboBoxItem Tag="auto-safe" Content="{l:T 'Automatic (recommended)'}" />
+                    <ComboBoxItem Tag="nvdec" Content="{l:T 'NVIDIA NVDEC'}" />
+                    <ComboBoxItem Tag="vaapi" Content="{l:T 'VA-API (AMD, Intel)'}" />
                     <ComboBoxItem Tag="no" Content="{l:T 'Off (processor only)'}" />
                 </ComboBox>
                 <Label Content="{l:T 'Audio _output'}" Target="AudioBox" />

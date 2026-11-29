@@ -1,46 +1,70 @@
 # QuackTV for Linux
 
-The Linux app is being built. It runs, but it is not ready to use as your player yet, and there is no download.
+An IPTV player with a TV guide. You bring the playlist; it comes with no channels or content.
+
+It does what the Windows app does: playlists, categories, favourites, the TV guide with a timeline, a settings window, a mini player and backup. The [feature table](../docs/FEATURES.md) compares the three apps.
+
+## Install
+
+There is no release yet. The package is built as `QuackTV-<version>-linux-x64.tar.gz` for 64-bit PCs. .NET is inside it; the video engine, libmpv, comes from your distribution.
+
+1. Install libmpv:
+
+   | Distribution | Command |
+   |---|---|
+   | Ubuntu, Debian and relatives | `sudo apt install libmpv2` |
+   | Fedora | `sudo dnf install mpv-libs` |
+   | Arch and relatives | `sudo pacman -S mpv` |
+
+2. Unpack the download and run the installer. It needs no administrator rights.
+
+   ```bash
+   tar -xzf QuackTV-*-linux-x64.tar.gz
+   ./QuackTV-*-linux-x64/install.sh
+   ```
+
+3. Start QuackTV from your applications menu.
+
+To remove it, run `install.sh --remove`. Your playlists and settings stay.
+
+## Graphics cards
+
+QuackTV decodes video on the graphics card when the driver offers it, and on the processor when not. Settings, **Hardware decoding**, can also force one way.
+
+| Card | Uses | Install |
+|---|---|---|
+| NVIDIA | NVDEC | NVIDIA's own driver (the open `nouveau` driver usually can't) |
+| AMD | VA-API | Ubuntu, Debian: `mesa-va-drivers`. Arch: `libva-mesa-driver` or `mesa`. Fedora: `mesa-va-drivers-freeworld` from RPM Fusion, because Fedora's own build leaves out H.264 and HEVC |
+| Intel | VA-API | Ubuntu, Debian: `intel-media-va-driver`. Arch: `intel-media-driver`. Fedora: `intel-media-driver` from RPM Fusion |
+
+Only NVDEC has been seen working, on an NVIDIA card under WSL. The AMD and Intel paths have not been tried: VA-API does not start under WSL.
 
 ## What has been tried
 
-- Adding, renaming and removing playlists
-- Categories, search, favourites, moving a channel to another category, channel logos
-- Playing channels and stream addresses, typing channel numbers, next channel
-- Seeking in a film with the slider and arrow keys, picture shape
-- The protected-channel message, fullscreen with the controls below the video
-- Programme details under the video, from an XMLTV guide
-- The settings window: theme, keep on top, copying diagnostics, clearing the watch history
-- English and Portuguese (Portugal), following the system language or the `Language` setting
+The package was installed and played a test video on Ubuntu 26.04, Debian 13, Fedora 44 and Arch Linux, all running under WSL on a virtual display.
 
-This was on Ubuntu 26.04 under WSL and on a virtual display, with test streams. No real Linux desktop, graphics card decoding or other distribution has been tried.
+On Ubuntu under the same conditions, these were also tried: adding, renaming and removing playlists; categories and the category editor; search, favourites and logos; the guide, the timeline and guide matching; seeking, picture shape, fullscreen and the mini player; the settings window; English and Portuguese.
 
-## Built but not tried yet
+Not tried: a real Linux desktop (GNOME, KDE and so on), sound, real IPTV streams, audio tracks and subtitles, the file pickers, and saving or restoring a backup through the window.
 
-Audio tracks and subtitles, playback speed, network buffer, hiding channels and categories, the VOD and Radio tabs, the file picker, and the other settings (audio output, preferred languages, start-up options, opening the data and log folders).
+## Notes
 
-## Not there yet
+- The video needs X11. On a Wayland desktop this means XWayland, which the common desktops include.
+- Data is kept in `~/.local/share/QuackTV`.
+- Saved playlist and guide addresses are encrypted with a key file that only your user can read. This protects less than the Windows version does: a program running as you could read the key.
 
-The full-screen TV guide, editing many categories at once, choosing a channel's guide match, the mini player and downloads.
+## Build from source
 
-## Run it from source
-
-You need the .NET 10 SDK and libmpv. On Ubuntu:
+You need the .NET 10 SDK and libmpv.
 
 ```bash
-sudo apt install dotnet-sdk-10.0 libmpv2
 git clone https://github.com/alexspbraz/quacktv
 cd quacktv
 dotnet run --project linux/QuackTV.Linux -c Release
+bash linux/packaging/tarball/build.sh    # the download, into linux/dist
 ```
 
-Package names differ on other distributions. The video needs X11, so on a Wayland desktop XWayland must be available.
-
-Data is kept in `~/.local/share/QuackTV`. Saved playlist and guide addresses are encrypted with a key file that only your user can read, which protects less than the Windows version does: a program running as you could read it.
-
-## Packaging
-
-The plan is one app for Ubuntu, Debian, Fedora, Arch and other distributions. Each kind of package that needs its own build files will get its own subfolder here.
+Each kind of package that needs its own build files has its own folder under [`packaging/`](packaging).
 
 ## Licences
 

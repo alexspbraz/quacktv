@@ -42,8 +42,9 @@ public sealed class AppSettings
     public Dictionary<string, string> EngineOptions()
     {
         var options = new Dictionary<string, string>();
-        // Elsewhere "automatic" is left to the player's own choice, which avoids Vulkan decoding.
-        if (Hwdec != "auto-safe" || OperatingSystem.IsWindows()) options["hwdec"] = Hwdec;
+        // Elsewhere "automatic" is left to the player's own choice (NVDEC, then VA-API, never Vulkan), and a
+        // Direct3D choice copied over from Windows means nothing.
+        if (OperatingSystem.IsWindows() || Hwdec != "auto-safe" && !Hwdec.StartsWith("d3d11", StringComparison.Ordinal)) options["hwdec"] = Hwdec;
         if (Adapter.Length > 0) options["d3d11-adapter"] = Adapter;
         if (AudioDevice.Length > 0) options["audio-device"] = AudioDevice;
         if (AudioLanguage.Length > 0) options["alang"] = AudioLanguage;

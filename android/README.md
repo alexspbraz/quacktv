@@ -8,16 +8,20 @@ The [Windows app](../windows/README.md) is in the same repository.
 ## Features
 
 - M3U / extended M3U playlists from a web address or a file, several at once, refreshed automatically
-- Categories, favourites (reorderable), recents, search, hidden channels and an Edit categories screen, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
+- Categories you can hide, rename and move (single channels too), favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
 - XMLTV guide (plain or gzip): automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
-- Audio and subtitle tracks, external subtitles, aspect, speed, buffer size, automatic reconnection
+- Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection
 - Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface
 - English and European Portuguese (Settings → Language); [add your language](TRANSLATING.md) with one file
-- Encrypted playlist addresses, redacted local log, backup and restore
+- Encrypted playlist addresses, redacted local log, backup and restore (the same file works with the Windows and Linux apps)
 
 See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for what has actually been tested, [docs/BUILD.md](docs/BUILD.md)
 to build and install, and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+## Phones, tablets and TV boxes
+
+QuackTV uses the device's own hardware video decoders, so it needs nothing specific to a graphics chip, whether Qualcomm Adreno, Arm Mali (in MediaTek, Exynos and Tensor chips), Samsung Xclipse or PowerVR. If a decoder can't handle a stream, it falls back to software. Real devices tried so far are one with a Qualcomm chip and one with a MediaTek chip; **Settings, Diagnostics** lists what yours can decode.
 
 ## Remote control (live TV)
 

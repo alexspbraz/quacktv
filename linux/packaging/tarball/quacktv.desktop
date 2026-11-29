@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=QuackTV
+Comment=IPTV player with a TV guide
+Comment[pt]=Leitor de IPTV com guia de programação
+Exec="@EXEC@" %f
+Icon=quacktv
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
+MimeType=audio/x-mpegurl;application/vnd.apple.mpegurl;

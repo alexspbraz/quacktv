@@ -20,9 +20,9 @@ QuackTV is free, needs no account and sends no telemetry. It comes with no chann
 |---|---|---|
 | Windows 10 and 11 | [`windows/`](windows/README.md) | ready, download from [Releases](https://github.com/alexspbraz/quacktv/releases/latest) |
 | Android, Android TV and Google TV | [`android/`](android/README.md) | works, no download yet, [build it yourself](android/docs/BUILD.md) |
-| Linux | [`linux/`](linux/README.md) | early version, not finished, [run it from source](linux/README.md#run-it-from-source) |
+| Linux (Ubuntu, Debian, Fedora, Arch) | [`linux/`](linux/README.md) | new, no release yet, [install notes](linux/README.md#install) |
 
-The Windows and Linux apps share their core code, which lives in [`shared/`](shared).
+The Windows and Linux apps share their core code, which lives in [`shared/`](shared). The [feature table](docs/FEATURES.md) shows what each app has.
 
 ## Translations
 

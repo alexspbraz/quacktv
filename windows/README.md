@@ -21,10 +21,11 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 | | |
 |---|---|
 | Playlists | M3U and M3U8 from a web address or a file, several at once, automatic refresh |
-| Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites, recently watched |
-| TV guide | XMLTV (plain or `.gz`), what's on now and next, a timeline, programme search, automatic channel matching you can correct |
+| Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites in your own order, recently watched, continue watching, sort by name |
+| TV guide | XMLTV (plain or `.gz`), what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
 | Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films |
 | Window | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
+| Backup | save your setup to a file and restore it here, on Linux or on Android |
 | Languages | English and Portuguese (Portugal) |
 
 Playback uses [mpv](https://mpv.io) and FFmpeg. RTP, RTSP and RTMP addresses are accepted, but I haven't tested them.
@@ -34,6 +35,10 @@ Playback uses [mpv](https://mpv.io) and FFmpeg. RTP, RTSP and RTMP addresses are
 
 <sub>Screenshots use made-up channels and programmes.</sub>
 </div>
+
+## Graphics cards
+
+Video is decoded on the graphics card through Direct3D 11, which NVIDIA, AMD and Intel drivers provide. With more than one card, Settings, **Graphics card**, picks which. This was tried on an NVIDIA GeForce RTX 4060 Ti and on AMD Radeon integrated graphics; Intel graphics have not been tried.
 
 ## Install
 
