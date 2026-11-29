@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using QuackTV.Core.Localization;
 
@@ -28,21 +30,58 @@ public partial class LocalizationTests
                 yield return System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Replace("\\'", "'");
     }
 
-    [Fact]
-    public void Every_text_has_a_Portuguese_version_with_the_same_placeholders()
-    {
-        var used = UsedKeys().Distinct().ToList();
-        Assert.True(used.Count > 200, $"only {used.Count} texts found: the scan is not seeing the source");
+    // The product name, and the one label that is deliberately in two languages.
+    private static readonly string[] Untranslated = ["QuackTV", "_Language / Idioma", "Language / Idioma"];
 
-        Assert.Equal([], used.Where(k => !Portuguese.Table.ContainsKey(k)).ToArray());
-        var wrong = Portuguese.Table.Where(p => !Placeholders(p.Key).SequenceEqual(Placeholders(p.Value))).Select(p => p.Key);
-        Assert.Empty(wrong);
+    private static readonly string Languages = Path.Combine(Source, "QuackTV.Core", "Localization", "Languages");
+
+    public static TheoryData<string> Translations() =>
+        [.. Directory.GetFiles(Languages, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!).Where(c => c != "template")];
+
+    private static Dictionary<string, string> Strings(string code)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(Languages, code + ".json")));
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in document.RootElement.GetProperty("strings").EnumerateObject())
+            Assert.True(result.TryAdd(entry.Name, entry.Value.GetString()!), $"{code}: listed twice: {entry.Name}");
+        return result;
+    }
+
+    // Runs on every contributed file. Unfinished is fine (it shows in English); wrong is not.
+    [Theory]
+    [MemberData(nameof(Translations))]
+    public void A_translation_file_is_usable(string code)
+    {
+        _ = CultureInfo.GetCultureInfo(code, predefinedOnly: true); // the file name must be a real language code
+        var language = L.Parse(code, File.ReadAllText(Path.Combine(Languages, code + ".json")));
+        Assert.NotNull(language);
+        Assert.NotEqual("Language name, written in that language", language.Name);
+
+        var template = Strings("template");
+        var strings = Strings(code);
+        Assert.Equal([], strings.Keys.Where(k => !template.ContainsKey(k)).ToArray()); // text the app no longer has
+        var broken = strings.Where(p => p.Value.Length > 0 && !Placeholders(p.Key).SequenceEqual(Placeholders(p.Value))).Select(p => p.Key);
+        Assert.Equal([], broken.ToArray()); // {0}, {1} must all be there
 
         static IEnumerable<string> Placeholders(string text) => Placeholder().Matches(text).Select(m => m.Value).Order();
     }
 
-    // The product name, and language names written in their own language.
-    private static readonly string[] Untranslated = ["QuackTV", "_Language / Idioma", "Language / Idioma", "English", "Português (Portugal)"];
+    [Fact]
+    public void The_template_lists_exactly_the_texts_the_app_shows()
+    {
+        var used = UsedKeys().Distinct().ToList();
+        Assert.True(used.Count > 200, $"only {used.Count} texts found: the scan is not seeing the source");
+        var template = Strings("template");
+
+        Assert.Equal([], used.Where(k => !template.ContainsKey(k)).ToArray());
+        Assert.Equal([], template.Keys.Except(used).ToArray());
+        Assert.All(template.Values, v => Assert.Equal("", v));
+    }
+
+    // The language kept complete by the project itself.
+    [Fact]
+    public void Portuguese_is_complete() =>
+        Assert.Equal([], Strings("template").Keys.Where(k => Strings("pt-PT").GetValueOrDefault(k) is null or "").ToArray());
 
     [Fact]
     public void No_view_has_text_typed_straight_into_it()
@@ -57,11 +96,33 @@ public partial class LocalizationTests
     }
 
     [Fact]
+    public void A_dropped_in_file_works_and_a_mistake_in_it_does_no_harm()
+    {
+        var folder = Directory.CreateTempSubdirectory("quacktv-lang-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "fr-FR.json"),
+                """{ "name": "Français", "strings": { "Play": "Lire", "Move to {0}": "Déplacer vers {9}", "Stop": "" } }""");
+            File.WriteAllText(Path.Combine(folder, "broken.json"), "{ nope");
+
+            var codes = L.Available(folder).Select(l => l.Code).ToArray();
+            Assert.Contains("fr-FR", codes);
+            Assert.Contains("pt-PT", codes);
+            Assert.DoesNotContain("broken", codes);
+            Assert.DoesNotContain("template", codes);
+
+            var french = L.Available(folder).Single(l => l.Code == "fr-FR");
+            Assert.Equal("Lire", french.Strings["Play"]);
+            Assert.False(french.Strings.ContainsKey("Stop"));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void English_is_the_text_itself_and_unknown_text_falls_back()
     {
         Assert.Equal("Add playlist", L.T("Add playlist"));
         Assert.Equal("Move to VOD", L.F("Move to {0}", "VOD"));
-        Assert.Equal("never translated", Portuguese.Table.GetValueOrDefault("never translated", "never translated"));
     }
 
     [GeneratedRegex("""\bL\.[TF]\(\s*"((?:[^"\\]|\\.)*)"\s*[,)]""")]

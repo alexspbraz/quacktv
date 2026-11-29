@@ -32,6 +32,10 @@ public partial class SettingsWindow : Window
         AudioLanguageBox.Text = settings.AudioLanguage;
         SubtitleLanguageBox.Text = settings.SubtitleLanguage;
         SubtitlesOffBox.IsChecked = settings.SubtitlesOff;
+        // Each language is named in itself, so it can be found from any other.
+        LanguageBox.ItemsSource = L.Available().Select(l => KeyValuePair.Create(l.Name, l.Code))
+            .Prepend(KeyValuePair.Create("English", L.English))
+            .Prepend(KeyValuePair.Create(L.T("Same as Windows"), "System")).ToList();
         LanguageBox.SelectedValue = settings.Language;
         ThemeBox.SelectedValue = settings.Theme;
         LogosBox.IsChecked = settings.ShowLogos;

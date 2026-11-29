@@ -11,4 +11,9 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- WithCulture=false: a name like pt-PT must not turn the file into a satellite assembly. -->
+    <EmbeddedResource Include="Localization\Languages\*.json" WithCulture="false" LogicalName="lang.%(Filename).json" />
+  </ItemGroup>
+
 </Project>

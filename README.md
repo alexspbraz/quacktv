@@ -142,6 +142,10 @@ Playlists are treated as untrusted: only network streams are accepted from remot
 
 More: [configuration](docs/CONFIGURATION.md) · [troubleshooting](docs/TROUBLESHOOTING.md) · [third-party notices](THIRD-PARTY-NOTICES.md)
 
+## Help translate
+
+QuackTV speaks English and Portuguese (Portugal). Adding another language is one file and no programming: see [Translating QuackTV](docs/TRANSLATING.md).
+
 ## Build from source
 
 Needs Windows 10/11 x64 and the .NET 10 SDK. Visual Studio is not required.

@@ -56,11 +56,7 @@
                 <TextBlock Style="{StaticResource Heading}" Text="{l:T 'Appearance and start-up'}" />
                 <!-- Each language is named in itself, so it can be found from any other. -->
                 <Label Content="_Language / Idioma" Target="{Binding ElementName=LanguageBox}" />
-                <ComboBox x:Name="LanguageBox" SelectedValuePath="Tag" AutomationProperties.Name="Language / Idioma">
-                    <ComboBoxItem Tag="System" Content="{l:T 'Same as Windows'}" />
-                    <ComboBoxItem Tag="en" Content="English" />
-                    <ComboBoxItem Tag="pt-PT" Content="Português (Portugal)" />
-                </ComboBox>
+                <ComboBox x:Name="LanguageBox" DisplayMemberPath="Key" SelectedValuePath="Value" AutomationProperties.Name="Language / Idioma" />
                 <TextBlock Style="{StaticResource Note}" Text="{l:T 'A new language appears the next time QuackTV starts.'}" />
                 <Label Content="{l:T '_Theme'}" Target="{Binding ElementName=ThemeBox}" />
                 <ComboBox x:Name="ThemeBox" SelectedValuePath="Tag" AutomationProperties.Name="{l:T 'Theme'}">

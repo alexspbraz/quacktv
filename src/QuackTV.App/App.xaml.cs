@@ -74,11 +74,17 @@ public partial class App : Application
 
     public static string Version => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?";
 
+    private static CultureInfo CultureFor(string code)
+    {
+        try { return CultureInfo.GetCultureInfo(code == L.English ? "en-GB" : code); }
+        catch (CultureNotFoundException) { return CultureInfo.CurrentCulture; } // an unusual file name
+    }
+
     // Chosen at start only: views read their text once. A chosen language also sets how dates and numbers look.
     private static void ApplyLanguage(string language)
     {
         var chosen = L.Use(language);
-        var culture = language == "System" ? CultureInfo.CurrentCulture : new CultureInfo(chosen == L.English ? "en-GB" : chosen);
+        var culture = language == "System" ? CultureInfo.CurrentCulture : CultureFor(chosen);
         CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
         // XAML formats dates in bindings with the element's language, which is not the thread's culture by default.
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
