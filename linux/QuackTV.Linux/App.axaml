@@ -74,6 +74,10 @@
         <Style Selector="ListBox.posters ListBoxItem:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
         </Style>
+        <!-- A right click would otherwise select, and colour, the whole row of posters. -->
+        <Style Selector="ListBox.posters ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
         <Style Selector="Button.poster">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="2" />
