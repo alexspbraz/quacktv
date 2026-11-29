@@ -240,16 +240,18 @@ public sealed class GuideTests : IDisposable
         _library.SetGuideSettings(id, file, 12);
 
         var process = Process.GetCurrentProcess();
+        // Linux counts reserved but untouched memory as private, so resident memory is what is comparable there.
+        long Memory() => OperatingSystem.IsWindows() ? process.PrivateMemorySize64 : process.WorkingSet64;
         GC.Collect();
         process.Refresh();
-        long before = process.PrivateMemorySize64, peak = before;
+        long before = Memory(), peak = before;
         using var done = new CancellationTokenSource();
         var sampling = Task.Run(async () =>
         {
             while (!done.IsCancellationRequested)
             {
                 process.Refresh();
-                peak = Math.Max(peak, process.PrivateMemorySize64);
+                peak = Math.Max(peak, Memory());
                 await Task.Delay(50);
             }
         });
