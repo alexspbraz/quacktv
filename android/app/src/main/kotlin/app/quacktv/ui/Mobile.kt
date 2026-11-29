@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -236,9 +237,11 @@ private fun Live(vm: AppViewModel, fullscreen: () -> Unit) {
             }
         }
     } else {
+        // Split screen and very small phones: leave the channel list room to be used.
+        val height = LocalConfiguration.current.screenHeightDp
         Column(Modifier.fillMaxSize()) {
-            picture(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-            NowPlaying(vm)
+            picture(Modifier.fillMaxWidth().then(if (height < 600) Modifier.height((height / 3).dp) else Modifier.aspectRatio(16f / 9f)))
+            if (height >= 600) NowPlaying(vm)
             Channels(vm, Modifier.weight(1f)) { vm.play(it) }
         }
     }
