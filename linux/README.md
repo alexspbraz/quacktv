@@ -41,7 +41,7 @@ The app has been seen decoding with NVDEC (`nvdec-copy`) on an NVIDIA card under
 
 ## What has been tried
 
-The package was installed and played a test video on Ubuntu 26.04, Debian 13, Fedora 44 and Arch Linux, all running under WSL on a virtual display.
+The package was installed and played a test video on Ubuntu 26.04 and 24.04, Debian 13, Fedora 44 and Arch Linux, all running under WSL on a virtual display.
 
 On Ubuntu under the same conditions, these were also tried: adding, renaming and removing playlists; categories and the category editor; search, favourites and logos; the guide, the timeline and guide matching; seeking, picture shape, fullscreen and the mini player; the settings window; English and Portuguese.
 
