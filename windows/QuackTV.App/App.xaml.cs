@@ -1,3 +1,4 @@
+using QuackTV.Core.ViewModels;
 using QuackTV.Core.Localization;
 using System.Globalization;
 using System.IO;
@@ -44,6 +45,7 @@ public partial class App : Application
             RemoveLeftovers(temp);
             var logos = new LogoCache(http, Path.Combine(data, "logos"));
             Logo.Cache = settings.ShowLogos ? logos : null;
+            UiPlatform.Current = new WpfUiPlatform();
             MainWindow = new MainWindow(library, new PlaylistService(library, http, temp), new EpgService(library, http, temp),
                 settings, new AppPaths(data, logos), e.Args.FirstOrDefault());
             MainWindow.Show();

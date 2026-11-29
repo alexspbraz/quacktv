@@ -1,13 +1,12 @@
 using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Windows.Threading;
 using QuackTV.Core.Epg;
 using QuackTV.Core.Logging;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;
 
-namespace QuackTV.App.ViewModels;
+namespace QuackTV.Core.ViewModels;
 
 public sealed record FilterItem(string Label, ChannelFilter Filter, string Count = "", bool HiddenGroup = false);
 
@@ -19,13 +18,13 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private readonly Action<ChannelEntry> _play;
     private readonly EpgService _epg;
     private readonly HashSet<long> _updatingGuide = [];
-    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(30) };
-    private readonly DispatcherTimer _numberDelay = new() { Interval = TimeSpan.FromSeconds(1.5) };
+    private readonly IUiTimer _clock = UiPlatform.Current.Timer(TimeSpan.FromSeconds(30));
+    private readonly IUiTimer _numberDelay = UiPlatform.Current.Timer(TimeSpan.FromSeconds(1.5));
     private string _number = "";
     private long? _playing;
     private readonly Dictionary<long, CancellationTokenSource> _refreshing = [];
-    private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(150) };
-    private readonly DispatcherTimer _autoRefresh = new() { Interval = TimeSpan.FromMinutes(15) };
+    private readonly IUiTimer _searchDelay = UiPlatform.Current.Timer(TimeSpan.FromMilliseconds(150));
+    private readonly IUiTimer _autoRefresh = UiPlatform.Current.Timer(TimeSpan.FromMinutes(15));
     private int _version;
     private IReadOnlyList<Playlist> _playlists = [];
     private IReadOnlyList<FilterItem> _filters = [];
@@ -43,14 +42,14 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     public LibraryViewModel(Library library, PlaylistService service, EpgService epg, Action<ChannelEntry> play)
     {
         (_library, _service, _epg, _play) = (library, service, epg, play);
-        _clock.Tick += async (_, _) => await ShowGuideAsync();
-        _numberDelay.Tick += (_, _) => PlayNumber();
-        _searchDelay.Tick += async (_, _) =>
+        _clock.Tick += async () => await ShowGuideAsync();
+        _numberDelay.Tick += () => PlayNumber();
+        _searchDelay.Tick += async () =>
         {
             _searchDelay.Stop();
             await LoadChannelsAsync();
         };
-        _autoRefresh.Tick += (_, _) => RefreshDue();
+        _autoRefresh.Tick += () => RefreshDue();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

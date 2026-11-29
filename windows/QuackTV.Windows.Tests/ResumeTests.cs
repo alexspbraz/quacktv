@@ -1,7 +1,7 @@
 using System.Text;
 using System.Windows.Threading;
 using Microsoft.Data.Sqlite;
-using QuackTV.App.ViewModels;
+using QuackTV.Core.ViewModels;
 using QuackTV.Core.Settings;
 using QuackTV.Core.Storage;
 

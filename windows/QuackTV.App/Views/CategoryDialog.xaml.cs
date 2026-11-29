@@ -1,7 +1,7 @@
 using QuackTV.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
-using QuackTV.App.ViewModels;
+using QuackTV.Core.ViewModels;
 using QuackTV.Core.Playlists;
 
 namespace QuackTV.App.Views;

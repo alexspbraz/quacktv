@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using QuackTV.App.ViewModels;
+using QuackTV.Core.ViewModels;
 using QuackTV.Core.Logging;
 using QuackTV.Core.Playback;
 using QuackTV.Core.Settings;

@@ -2,7 +2,7 @@ using QuackTV.Core.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using QuackTV.App.ViewModels;
+using QuackTV.Core.ViewModels;
 
 namespace QuackTV.App.Views;
 

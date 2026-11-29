@@ -2,10 +2,9 @@ using QuackTV.Core.Localization;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Windows.Threading;
 using QuackTV.Core.Storage;
 
-namespace QuackTV.App.ViewModels;
+namespace QuackTV.Core.ViewModels;
 
 public sealed record GuideDay(string Label, DateTime Date);
 
@@ -21,7 +20,7 @@ public sealed class TimelineViewModel : INotifyPropertyChanged
     private readonly Action<ChannelRow> _play;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Dictionary<string, IReadOnlyList<Airing>> _cache = [];
-    private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly IUiTimer _searchDelay = UiPlatform.Current.Timer(TimeSpan.FromMilliseconds(250));
     private DateTimeOffset _viewStart, _focusTime;
     private ChannelRow? _selectedChannel, _target;
     private Airing? _selected;
@@ -42,7 +41,7 @@ public sealed class TimelineViewModel : INotifyPropertyChanged
             1 => L.T("Tomorrow"),
             _ => today.AddDays(offset).ToString("dddd d MMM", CultureInfo.CurrentCulture),
         }, today.AddDays(offset))).ToList();
-        _searchDelay.Tick += async (_, _) => await RunSearchAsync();
+        _searchDelay.Tick += async () => await RunSearchAsync();
         GoToNow();
     }
 

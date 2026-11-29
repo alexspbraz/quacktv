@@ -3,14 +3,12 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
-using System.Windows.Threading;
-using Microsoft.Win32;
 using QuackTV.Core.Logging;
 using QuackTV.Core.Playback;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Settings;
 
-namespace QuackTV.App.ViewModels;
+namespace QuackTV.Core.ViewModels;
 
 public enum Aspect { Auto, Wide16By9, Standard4By3, Cinema21By9, Stretch, Fill }
 
@@ -22,10 +20,10 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private readonly Func<nint> _videoWindow;
     private readonly AppSettings _settings;
-    private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
+    private readonly Action<Action> _post = UiPlatform.Current.Poster();
     private readonly ReconnectPolicy _reconnect = new();
-    private readonly DispatcherTimer _retry = new();
-    private readonly DispatcherTimer _stall = new() { Interval = StallLimit };
+    private readonly IUiTimer _retry = UiPlatform.Current.Timer(TimeSpan.Zero);
+    private readonly IUiTimer _stall = UiPlatform.Current.Timer(StallLimit);
     private MpvPlayer? _player;
     private bool _paused, _muted, _active;
     private double _volume, _speed = 1;
@@ -34,7 +32,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private string? _trackJson;
     private Aspect _aspect;
     private Dictionary<string, string> _engineOptions = [];
-    private readonly DispatcherTimer _progress = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly IUiTimer _progress = UiPlatform.Current.Timer(TimeSpan.FromMilliseconds(500));
     private double _position, _duration;
     private bool _loaded, _scrubbing;
     private int _ticks;
@@ -59,13 +57,13 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         PlayAddress = new RelayCommand(() => OpenAddress(Address.Trim()));
         Fullscreen = new RelayCommand(toggleFullscreen);
         MiniPlayer = new RelayCommand(toggleMiniPlayer);
-        _retry.Tick += (_, _) =>
+        _retry.Tick += () =>
         {
             _retry.Stop();
             if (_last is { } last) Load(last.Url, last.Channel, _brokeAt);
         };
-        _progress.Tick += (_, _) => ReadProgress();
-        _stall.Tick += (_, _) =>
+        _progress.Tick += () => ReadProgress();
+        _stall.Tick += () =>
         {
             _stall.Stop();
             Dropped(L.T("the stream stopped responding"), failed: true);
@@ -114,11 +112,12 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public void SelectTrack(string type, int? id) =>
         _player?.Set(type == "audio" ? "aid" : "sid", id?.ToString(CultureInfo.InvariantCulture) ?? "no");
 
-    public void LoadSubtitle()
+    public async void LoadSubtitle()
     {
         if (!Active) return;
-        var dialog = new OpenFileDialog { Title = L.T("Load subtitles"), Filter = $"{L.T("Subtitles")}|*.srt;*.ass;*.ssa;*.vtt;*.sub|{L.T("All files")}|*.*" };
-        if (dialog.ShowDialog() == true) _player?.Command("sub-add", dialog.FileName, "select");
+        var file = await UiPlatform.Current.PickFileAsync(L.T("Load subtitles"),
+            new FileKind(L.T("Subtitles"), "*.srt", "*.ass", "*.ssa", "*.vtt", "*.sub"), new FileKind(L.T("All files"), "*.*"));
+        if (file is not null) _player?.Command("sub-add", file, "select");
     }
 
     public Aspect Aspect
@@ -392,10 +391,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         : $"player: {_player.Get("mpv-version")}, hwdec {_player.Get("hwdec-current") ?? "-"}, video {_player.Get("video-codec") ?? "-"}, "
           + $"audio {_player.Get("audio-codec") ?? "-"}, dropped frames {_player.Get("frame-drop-count") ?? "-"}";
 
-    private void OpenFile()
+    private async void OpenFile()
     {
-        var dialog = new OpenFileDialog { Title = L.T("Open media or playlist file") };
-        if (dialog.ShowDialog() == true) OpenAddress(dialog.FileName);
+        if (await UiPlatform.Current.PickFileAsync(L.T("Open media or playlist file")) is { } file) OpenAddress(file);
     }
 
     // Created on first playback so an idle app holds no decoder or GPU device.
@@ -407,7 +405,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         var player = new MpvPlayer(_videoWindow(), options);
         player.Message += (level, text) => Log.Target?.Write(level, text); // redacted by the log
         // Events queued by an engine that has since been replaced (a settings change) are ignored.
-        void OnUi(Action action) => _ui.BeginInvoke(() =>
+        void OnUi(Action action) => _post(() =>
         {
             if (player == _player) action();
         });

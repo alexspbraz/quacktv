@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace QuackTV.App.ViewModels;
+namespace QuackTV.Core.ViewModels;
 
 public sealed class RelayCommand(Action execute) : ICommand
 {

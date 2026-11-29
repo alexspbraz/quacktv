@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
-using QuackTV.App.ViewModels;
+using QuackTV.Core.ViewModels;
 using QuackTV.Core.Epg;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Settings;

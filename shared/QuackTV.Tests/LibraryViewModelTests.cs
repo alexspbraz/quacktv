@@ -1,6 +1,6 @@
 using System.IO;
 using Microsoft.Data.Sqlite;
-using QuackTV.App.ViewModels;
+using QuackTV.Core.ViewModels;
 using QuackTV.Core.Epg;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Storage;

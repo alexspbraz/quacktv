@@ -8,7 +8,7 @@ namespace QuackTV.Tests;
 /// <summary>XAML mistakes (a missing resource, a bad property) only show up when a view is built.</summary>
 public class ViewLoadTests
 {
-    private static QuackTV.App.ViewModels.TimelineViewModel Timeline()
+    private static QuackTV.Core.ViewModels.TimelineViewModel Timeline()
     {
         var path = Path.Combine(Path.GetTempPath(), $"quacktv-view-{Guid.NewGuid():N}.db");
         return new(new Library(path), 1, [], _ => { });
@@ -20,7 +20,7 @@ public class ViewLoadTests
         return new(dir, new QuackTV.Core.Net.LogoCache(new System.Net.Http.HttpClient(), Path.Combine(dir, "logos")));
     }
 
-    private static QuackTV.App.ViewModels.LibraryViewModel Model()
+    private static QuackTV.Core.ViewModels.LibraryViewModel Model()
     {
         var path = Path.Combine(Path.GetTempPath(), $"quacktv-view-{Guid.NewGuid():N}.db");
         var library = new Library(path);
@@ -49,7 +49,7 @@ public class ViewLoadTests
                     new NamePrompt("t", "q", "v", ["a"]),
                     new CategoryDialog(Model()),
                     new SettingsWindow(new QuackTV.Core.Settings.AppSettings(), Paths(),
-                        new QuackTV.App.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { }), null),
+                        new QuackTV.Core.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { }), null),
                     new TimelineWindow(Timeline(), null),
                 };
                 foreach (var element in windows.Select(w => (FrameworkElement)w.Content)
@@ -58,7 +58,7 @@ public class ViewLoadTests
                     element.Measure(new Size(900, 600));
                     element.Arrange(new Rect(0, 0, 900, 600));
                 }
-                var player = new QuackTV.App.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { });
+                var player = new QuackTV.Core.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { });
                 var menu = ControlBar.BuildOptions(player);
                 Assert.Equal(["Audio track", "Subtitles", "Picture", "Speed", "Network buffer"],
                     menu.Items.OfType<MenuItem>().Select(i => (string)i.Header));

@@ -1,4 +1,4 @@
-using QuackTV.App.ViewModels;
+using QuackTV.Core.ViewModels;
 using QuackTV.Core.Playlists;
 using QuackTV.Core.Settings;
 
