@@ -1,4 +1,4 @@
-# Troubleshooting
+# Troubleshooting (Android)
 
 **"This channel is protected (DRM)"** The stream is encrypted. QuackTV does not play protected streams.
 

@@ -1,4 +1,6 @@
-# Troubleshooting
+# Troubleshooting (Windows)
+
+For the Android app, see [its troubleshooting page](../android/docs/TROUBLESHOOTING.md).
 
 Look at the log first (**Settings**, then **Open log folder**). **Copy diagnostics** on the same screen collects version and graphics details. Logs shorten addresses to the server name and file type, but read them before you share them.
 

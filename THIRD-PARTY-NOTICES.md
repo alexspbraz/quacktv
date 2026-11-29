@@ -1,4 +1,6 @@
-# Third-party components
+# Third-party components (Windows)
+
+The Android app has [its own list](android/THIRD-PARTY-NOTICES.md).
 
 | Component | License | Source |
 |---|---|---|
