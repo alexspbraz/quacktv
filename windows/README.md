@@ -6,7 +6,7 @@
 
 An IPTV player for Windows with a TV guide. You bring the playlist.
 
-[![Latest release](https://img.shields.io/github/v/release/alexspbraz/quacktv?label=download&color=2563C9)](https://github.com/alexspbraz/quacktv/releases/latest)
+[![Desktop download](https://img.shields.io/github/v/release/alexspbraz/quacktv?filter=desktop-v*&label=desktop&color=2563C9)](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2563C9)
 [![Desktop: MIT license](https://img.shields.io/badge/desktop-MIT-FFD23F)](../LICENSE)
 
@@ -48,7 +48,7 @@ Windows 10 or 11, 64-bit (Intel or AMD processors). It has been tried on Windows
 
 ## Install
 
-Download one of these from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). Both include everything they need.
+Download one of these from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true). Both include everything they need.
 
 | File | Choose it if |
 |---|---|

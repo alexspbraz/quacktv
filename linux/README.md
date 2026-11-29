@@ -14,7 +14,7 @@ It has played video on Ubuntu 26.04 and 24.04, Debian 13 and 12, Fedora 44 and A
 
 ## Install
 
-Download `QuackTV-<version>-linux-x64.tar.gz` (64-bit PCs) from [Releases](https://github.com/alexspbraz/quacktv/releases/latest). .NET is inside it; the video engine, libmpv, comes from your distribution. .NET also uses the ICU and OpenSSL libraries, which desktop distributions already have.
+Download `QuackTV-<version>-linux-x64.tar.gz` (64-bit PCs) from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true). .NET is inside it; the video engine, libmpv, comes from your distribution. .NET also uses the ICU and OpenSSL libraries, which desktop distributions already have.
 
 1. Install libmpv:
 

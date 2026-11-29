@@ -6,7 +6,8 @@
 
 An IPTV player with a TV guide. You bring the playlist.
 
-[![Latest release](https://img.shields.io/github/v/release/alexspbraz/quacktv?label=download&color=2563C9)](https://github.com/alexspbraz/quacktv/releases/latest)
+[![Desktop download](https://img.shields.io/github/v/release/alexspbraz/quacktv?filter=desktop-v*&label=desktop&color=2563C9)](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true)
+[![Android download](https://img.shields.io/github/v/release/alexspbraz/quacktv?filter=android-v*&label=android&color=2563C9)](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true)
 [![Desktop: MIT license](https://img.shields.io/badge/desktop-MIT-FFD23F)](LICENSE)
 [![Android: GPL-3.0 license](https://img.shields.io/badge/android-GPL--3.0-FFD23F)](android/LICENSE)
 
@@ -18,9 +19,9 @@ QuackTV is free, needs no account and sends no telemetry. It comes with no chann
 
 | Platform | Folder | State |
 |---|---|---|
-| Windows 10 and 11 | [`windows/`](windows/README.md) | ready, download from [Releases](https://github.com/alexspbraz/quacktv/releases/latest) |
-| Android, Android TV and Google TV | [`android/`](android/README.md) | new, download from [Releases](https://github.com/alexspbraz/quacktv/releases/latest) |
-| Linux (Ubuntu, Debian, Fedora, Arch) | [`linux/`](linux/README.md) | new, download from [Releases](https://github.com/alexspbraz/quacktv/releases/latest), [install notes](linux/README.md#install) |
+| Windows 10 and 11 | [`windows/`](windows/README.md) | ready, download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true) |
+| Android, Android TV and Google TV | [`android/`](android/README.md) | new, download from the [Android releases](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true) |
+| Linux (Ubuntu, Debian, Fedora, Arch) | [`linux/`](linux/README.md) | new, download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true), [install notes](linux/README.md#install) |
 
 ## Where it runs
 

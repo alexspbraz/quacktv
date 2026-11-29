@@ -1,13 +1,13 @@
 # Downloads the pinned LGPL libmpv build into native\libmpv-2.dll.
-# The copy in this project's releases comes first: the upstream maintainer deletes old builds.
-# To update: bump $tag/$name/$sha from https://github.com/zhongfly/mpv-winbuild and mirror the new archive
-# (with matching source) in a new "libmpv-<date>" release here.
+# The copy attached to this project's desktop release comes first: the upstream maintainer deletes old builds.
+# To update: bump $tag/$name/$sha from https://github.com/zhongfly/mpv-winbuild and follow docs/RELEASING.md,
+# which attaches the new archive and its source to the next desktop release; then point the first address there.
 $ErrorActionPreference = 'Stop'
 $tag  = '2026-11-28-1eab28e7b5'
 $name = 'mpv-dev-lgpl-x86_64-20261128-git-1eab28e7b5.7z'
 $sha  = 'dea8e927e319983f6fb1d509e58816db64857addc3d4cfe8014e11d06ff3960b'
 $sources = @(
-    "https://github.com/alexspbraz/quacktv/releases/download/libmpv-2026-11-28/$name"
+    "https://github.com/alexspbraz/quacktv/releases/download/desktop-v1.0.0/$name"
     "https://github.com/zhongfly/mpv-winbuild/releases/download/$tag/$name"
 )
 
