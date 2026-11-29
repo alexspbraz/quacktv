@@ -438,12 +438,29 @@ public sealed partial class MainWindow : Window
     // A narrow window (half a screen) takes room from the list and puts the buttons on their own row.
     private void FitToWidth()
     {
-        DockPanel.SetDock(Actions, !_mini && Bar.Bounds.Width < 720 ? Dock.Bottom : Dock.Right);
+        var narrow = !_mini && Bar.Bounds.Width < 720;
+        DockPanel.SetDock(Actions, narrow && Bar.Bounds.Width < 460 ? Dock.Bottom : Dock.Right);
+        DockPanel.SetDock(Info, Dock.Top);
+        // Docking order decides: right after the seek row it is a row of its own, last it fills the middle.
+        var at = narrow ? 1 : Bar.Children.Count - 1;
+        if (Bar.Children.IndexOf(Info) != at)
+        {
+            Bar.Children.Remove(Info);
+            Bar.Children.Insert(at, Info);
+        }
         if (_mini || _fullscreen || Layout.Bounds.Width <= 0) return;
         var column = Layout.ColumnDefinitions[0];
-        var limit = Math.Max(300, Layout.Bounds.Width - 324);
-        if (column.Width.Value > limit) column.Width = new GridLength(limit);
+        var current = column.Width.Value;
+        if (_wantedLibrary is not null && current != _fittedLibrary) _wantedLibrary = null; // the user moved the splitter
+        var goal = _wantedLibrary ?? current;
+        var next = Math.Min(goal, Math.Max(300, Layout.Bounds.Width - 324));
+        _wantedLibrary = next < goal ? goal : null; // comes back when the window is wide again
+        _fittedLibrary = next;
+        if (next != current) column.Width = new GridLength(next);
     }
+
+    private double? _wantedLibrary;
+    private double _fittedLibrary;
 
     private void RestoreWindow()
     {
@@ -459,7 +476,7 @@ public sealed partial class MainWindow : Window
         if (_mini) ToggleMiniPlayer(); // remember the full-size window
         _settings.Maximized = WindowState == WindowState.Maximized;
         if (!_settings.Maximized) (_settings.WindowWidth, _settings.WindowHeight) = (Width, Height);
-        _settings.LibraryWidth = Layout.ColumnDefinitions[0].ActualWidth;
+        _settings.LibraryWidth = _wantedLibrary ?? Layout.ColumnDefinitions[0].ActualWidth;
         SaveSettingsFile();
         // While the video window still exists: leaving it to later crashes the process on exit.
         _player.Dispose();

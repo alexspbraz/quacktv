@@ -19,10 +19,20 @@ public partial class ControlBar : UserControl
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
     {
         base.OnRenderSizeChanged(sizeInfo);
-        Arrange();
+        Reflow();
     }
 
-    private void Arrange() => DockPanel.SetDock(Actions, !_compact && ActualWidth < 720 ? Dock.Bottom : Dock.Right);
+    private void Reflow()
+    {
+        var narrow = !_compact && ActualWidth < 720;
+        DockPanel.SetDock(Actions, narrow && ActualWidth < 460 ? Dock.Bottom : Dock.Right);
+        DockPanel.SetDock(Info, Dock.Top);
+        // Docking order decides: right after the seek row it is a row of its own, last it fills the middle.
+        var at = narrow ? 1 : Root.Children.Count - 1;
+        if (Root.Children.IndexOf(Info) == at) return;
+        Root.Children.Remove(Info);
+        Root.Children.Insert(at, Info);
+    }
 
     /// <summary>For the mini player: leaves room for the buttons.</summary>
     public bool Compact
@@ -32,7 +42,7 @@ public partial class ControlBar : UserControl
             DecoderText.Visibility = OpenButton.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
             VolumeSlider.Width = value ? 60 : 110;
             _compact = value;
-            Arrange();
+            Reflow();
         }
     }
 

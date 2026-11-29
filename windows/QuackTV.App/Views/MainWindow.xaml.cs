@@ -129,10 +129,20 @@ public partial class MainWindow : Window
     private void FitLibrary(object sender, SizeChangedEventArgs e)
     {
         if (_mini || _fullscreen) return;
-        var width = ((FrameworkElement)Content).ActualWidth;
-        var limit = Math.Max(LibraryColumn.MinWidth, width - 324);
-        if (width > 0 && LibraryColumn.Width.Value > limit) LibraryColumn.Width = new GridLength(limit);
+        // The room the window gives, not ActualWidth: that is the content's own width, overflow included.
+        var width = LayoutInformation.GetLayoutSlot((FrameworkElement)Content).Width;
+        if (width <= 0) return;
+        var current = LibraryColumn.Width.Value;
+        if (_wantedLibrary is not null && current != _fittedLibrary) _wantedLibrary = null; // the user moved the splitter
+        var goal = _wantedLibrary ?? current;
+        var next = Math.Min(goal, Math.Max(LibraryColumn.MinWidth, width - 324));
+        _wantedLibrary = next < goal ? goal : null; // comes back when the window is wide again
+        _fittedLibrary = next;
+        if (next != current) LibraryColumn.Width = new GridLength(next);
     }
+
+    private double? _wantedLibrary;
+    private double _fittedLibrary;
 
     /// <summary>The usable area of the monitor this window is on, in WPF units.</summary>
     private Rect CurrentWorkArea()
@@ -179,7 +189,7 @@ public partial class MainWindow : Window
             (_settings.WindowLeft, _settings.WindowTop, _settings.WindowWidth, _settings.WindowHeight) =
                 (bounds.Left, bounds.Top, bounds.Width, bounds.Height);
         _settings.Maximized = WindowState == WindowState.Maximized;
-        _settings.LibraryWidth = LibraryColumn.ActualWidth;
+        _settings.LibraryWidth = _wantedLibrary ?? LibraryColumn.ActualWidth;
         try
         {
             _settings.Save(_paths.SettingsFile);

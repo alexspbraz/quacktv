@@ -32,7 +32,7 @@
                 <RadioButton x:Name="RadioTab" Content="{l:T 'Radio'}" Style="{StaticResource SectionTab}" Checked="OnSection" Visibility="{Binding HasRadio, Converter={StaticResource Visible}}" ToolTip="{l:T 'Radio and music'}" AutomationProperties.Name="{l:T 'Radio and music'}" />
                 <RadioButton x:Name="AllTab" Content="{l:T 'All'}" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="{l:T 'Everything'}" />
             </UniformGrid>
-            <Button DockPanel.Dock="Bottom" Content="{l:T 'Edit categories…'}" Click="OnEditCategories" HorizontalAlignment="Stretch" Margin="0,6,0,0" ToolTip="{l:T 'Show, hide, rename or move categories'}" />
+            <Button DockPanel.Dock="Bottom" Click="OnEditCategories" HorizontalAlignment="Stretch" Margin="0,6,0,0" ToolTip="{l:T 'Show, hide, rename or move categories'}" AutomationProperties.Name="{l:T 'Edit categories…'}"><TextBlock Text="{l:T 'Edit categories…'}" TextWrapping="Wrap" TextAlignment="Center" /></Button>
             <ListBox x:Name="FilterList" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ContextMenuOpening="OnFilterMenu" ItemContainerStyle="{StaticResource CompactItem}" AutomationProperties.Name="{l:T 'Channel groups'}">

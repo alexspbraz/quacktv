@@ -7,7 +7,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Visible" />
     </UserControl.Resources>
-    <DockPanel Margin="10,8">
+    <DockPanel x:Name="Root" Margin="10,8">
         <!-- Only for films, episodes and files: a live channel has nowhere to seek to. -->
         <DockPanel x:Name="SeekRow" DockPanel.Dock="Top" Margin="6,0,6,6" Visibility="{Binding CanSeek, Mode=OneWay, Converter={StaticResource Visible}}">
             <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -21,7 +21,6 @@
             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A0;" Command="{Binding MiniPlayer}" ToolTip="{l:T 'Mini player (Ctrl+M)'}" AutomationProperties.Name="{l:T 'Mini player'}" />
             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE9E9;" Click="OnOptions" ToolTip="{l:T 'Audio, subtitles and picture'}" AutomationProperties.Name="{l:T 'Playback options'}" />
             <Button x:Name="OpenButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8E5;" Command="{Binding Open}" ToolTip="{l:T 'Open file (Ctrl+O)'}" AutomationProperties.Name="{l:T 'Open file'}" />
-            <TextBlock x:Name="DecoderText" DockPanel.Dock="Right" Text="{Binding Decoder}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="12,0" />
         </DockPanel>
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
             <Button Command="{Binding PlayPause}" ToolTip="{l:T 'Play / pause (Space)'}" AutomationProperties.Name="{l:T 'Play or pause'}">
@@ -52,9 +51,13 @@
             <Slider x:Name="VolumeSlider" Width="110" Maximum="100" VerticalAlignment="Center" Margin="4,0,12,0"
                     Value="{Binding Volume}" AutomationProperties.Name="{l:T 'Volume'}" />
         </StackPanel>
-        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-            <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
-            <Run Text="{Binding Status, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" />
-        </TextBlock>
+        <!-- Last, so it fills what is left; on its own row when the window is narrow. -->
+        <DockPanel x:Name="Info">
+            <TextBlock x:Name="DecoderText" DockPanel.Dock="Right" Text="{Binding Decoder}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="12,0" />
+            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" />
+                <Run Text="{Binding Status, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" />
+            </TextBlock>
+        </DockPanel>
     </DockPanel>
 </UserControl>

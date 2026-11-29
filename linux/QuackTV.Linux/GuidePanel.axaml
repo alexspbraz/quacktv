@@ -28,7 +28,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <TextBlock Grid.ColumnSpan="2" Classes="muted" Text="{l:T 'No programme information for this channel.'}"
+        <TextBlock Grid.ColumnSpan="2" Classes="muted" Text="{l:T 'No programme information for this channel.'}" TextWrapping="Wrap" TextAlignment="Center"
                    IsVisible="{Binding Upcoming, Converter={x:Static l:GuidePanel.None}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>
 </UserControl>
