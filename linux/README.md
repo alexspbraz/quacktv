@@ -2,15 +2,20 @@
 
 The Linux app is being built. It runs, but it is not ready to use as your player yet, and there is no download.
 
-## What works
+## What has been tried
 
-- Adding, editing, refreshing and removing playlists
-- Live TV, VOD and radio tabs, categories, search, favourites, hidden channels
-- Playing channels, typing channel numbers, audio tracks, subtitles, picture shape, speed, seeking in films
-- Fullscreen, with the controls below the video
+- Adding, renaming and removing playlists
+- Categories, search, favourites, moving a channel to another category, channel logos
+- Playing channels and stream addresses, typing channel numbers, next channel
+- Seeking in a film with the slider and arrow keys, picture shape
+- The protected-channel message, fullscreen with the controls below the video
 - English and Portuguese (Portugal), following the system language or the `Language` setting
 
-It has been tried only on Ubuntu 26.04 under WSL and on a virtual display, with test streams. No real Linux desktop, graphics card decoding or other distribution has been tried.
+This was on Ubuntu 26.04 under WSL and on a virtual display, with test streams. No real Linux desktop, graphics card decoding or other distribution has been tried.
+
+## Built but not tried yet
+
+Audio tracks and subtitles, playback speed, network buffer, hiding channels and categories, the VOD and Radio tabs, programme guide updates, and the file picker.
 
 ## Not there yet
 

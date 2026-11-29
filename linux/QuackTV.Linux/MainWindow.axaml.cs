@@ -203,7 +203,8 @@ public sealed partial class MainWindow : Window
 
     private async void MoveToCategory(ChannelRow row)
     {
-        var prompt = new PromptDialog(L.T("Move to category"), L.F("Category for \"{0}\" (choose one or type a new name)", row.Name), row.Group);
+        var prompt = new PromptDialog(L.T("Move to category"), L.F("Category for \"{0}\" (choose one or type a new name)", row.Name), row.Group,
+            _library.AllGroups().Select(g => g.Name).ToList());
         if (await prompt.ShowDialog<string?>(this) is { Length: > 0 } name) await _library.MoveChannelAsync(row, name);
     }
 
