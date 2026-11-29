@@ -37,6 +37,9 @@ public partial class MainWindow : Window
         (_settings, _paths) = (settings, paths);
         _player = new PlayerViewModel(() => Video.WindowHandle, _settings, ToggleFullscreen, ToggleMiniPlayer);
         RestoreWindow();
+        Licensed.DataFolder = Path.Combine(paths.Data, "webview2");
+        _player.Protected = Licensed;
+        Closed += (_, _) => Licensed.Close();
         DataContext = _player;
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);
         LibraryView.DataContext = GuideView.DataContext = model;

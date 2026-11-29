@@ -17,6 +17,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\shared\QuackTV.Core\QuackTV.Core.csproj" />
+    <!-- Only for licensed streams; its runtime is part of Windows 11. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Drm\player.html;Drm\shaka-player.compiled.js;Drm\shaka-player.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

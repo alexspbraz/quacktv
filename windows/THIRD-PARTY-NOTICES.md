@@ -8,6 +8,8 @@ The Android app has [its own list](../android/THIRD-PARTY-NOTICES.md).
 | FFmpeg (statically linked into libmpv) | LGPL-3.0 | https://ffmpeg.org |
 | .NET 10 runtime and WPF | MIT | https://github.com/dotnet |
 | Microsoft.Data.Sqlite, System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet |
+| Shaka Player 5.3.6 (`Drm/shaka-player.compiled.js`, licence beside it), for licensed protected streams | Apache-2.0 | https://github.com/shaka-project/shaka-player |
+| Microsoft.Web.WebView2 SDK; the WebView2 Runtime itself comes with Windows or from Microsoft | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
 | SharpCompress (XZ compressed guides) | MIT | https://github.com/adamhathcock/sharpcompress |
 | SQLitePCLRaw (SQLite itself is public domain) | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
 | xUnit (tests only) | Apache-2.0 | https://github.com/xunit |

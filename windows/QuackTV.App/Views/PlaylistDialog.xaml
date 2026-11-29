@@ -59,6 +59,24 @@
             <ComboBoxItem Tag="24" Content="{l:T 'Every day'}" />
         </ComboBox>
 
+        <Expander x:Name="DrmSection" Header="{l:T 'Protected channels (licensed playback)'}" Margin="0,12,0,0">
+            <StackPanel Margin="0,8,0,0">
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
+                           Text="{l:T 'Only with the license your provider gave you. Stored encrypted, and not included in backups.'}" />
+                <Label Content="{l:T 'Protection _system'}" Target="{Binding ElementName=SystemBox}" Padding="0,8,0,4" />
+                <ComboBox x:Name="SystemBox" SelectedValuePath="Tag" AutomationProperties.Name="{l:T 'Protection system'}">
+                    <ComboBoxItem Tag="" Content="{l:T 'Not used'}" />
+                    <ComboBoxItem Tag="widevine" Content="Widevine" />
+                    <ComboBoxItem Tag="playready" Content="PlayReady" />
+                </ComboBox>
+                <Label Content="{l:T '_License server'}" Target="{Binding ElementName=LicenseBox}" Padding="0,8,0,4" />
+                <TextBox x:Name="LicenseBox" AutomationProperties.Name="{l:T 'License server'}" />
+                <Label Content="{l:T 'License _headers (one per line, as Name: value)'}" Target="{Binding ElementName=HeadersBox}" Padding="0,8,0,4" />
+                <TextBox x:Name="HeadersBox" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{l:T 'License headers'}" />
+            </StackPanel>
+        </Expander>
+
         <TextBlock x:Name="Error" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="{l:T 'Save'}" IsDefault="True" Click="OnSave" MinWidth="90" />

@@ -683,7 +683,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     }
 
     /// <param name="epgHours">Null leaves the guide settings as they are.</param>
-    public async Task SaveAsync(long? id, string name, string source, int refreshHours, string? epgAddress = null, int? epgHours = null)
+    public async Task SaveAsync(long? id, string name, string source, int refreshHours, string? epgAddress = null, int? epgHours = null,
+        bool setDrm = false, Playback.DrmSettings? drm = null)
     {
         var sourceChanged = true;
         if (id is { } existing)
@@ -693,12 +694,15 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
         else id = await Task.Run(() => _library.AddPlaylist(name, source, refreshHours));
         if (epgHours is { } hours) await Task.Run(() => _library.SetGuideSettings(id.Value, epgAddress, hours));
+        if (setDrm) await Task.Run(() => _library.SetDrm(id.Value, drm));
 
         ReloadPlaylists(id);
         await ShowPlaylistAsync();
         if (sourceChanged) await RefreshAsync(id.Value);
         else await UpdateGuideIfDueAsync(id.Value);
     }
+
+    public Playback.DrmSettings? Drm(long playlistId) => _library.Drm(playlistId);
 
     /// <summary>A playlist file the user opened: select and reload it if known, otherwise add it.</summary>
     public async Task OpenPlaylistFileAsync(string path)

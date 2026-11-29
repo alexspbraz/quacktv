@@ -3,6 +3,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:QuackTV.App.Controls"
+        xmlns:drm="clr-namespace:QuackTV.App.Drm"
         xmlns:views="clr-namespace:QuackTV.App.Views"
         Title="QuackTV" Width="1280" Height="720" MinWidth="640" MinHeight="450"
         Background="{DynamicResource WindowBrush}"
@@ -35,10 +36,26 @@
                             <DataTrigger Binding="{Binding HasNotice}" Value="True">
                                 <Setter Property="Visibility" Value="Hidden" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding ShowProtected}" Value="True">
+                                <Setter Property="Visibility" Value="Hidden" />
+                            </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </controls:VideoHost.Style>
             </controls:VideoHost>
+            <!-- Licensed streams only; empty, and nothing running, otherwise. -->
+            <drm:ProtectedView x:Name="Licensed">
+                <drm:ProtectedView.Style>
+                    <Style TargetType="drm:ProtectedView">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowProtected}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </drm:ProtectedView.Style>
+            </drm:ProtectedView>
             <!-- WPF cannot draw over the video window, so the window is hidden while this is shown. -->
             <Border x:Name="Notice" Background="Black">
                 <Border.Style>

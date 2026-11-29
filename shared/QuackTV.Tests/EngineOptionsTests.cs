@@ -10,7 +10,7 @@ public class EngineOptionsTests
         Assert.Equal(OperatingSystem.IsWindows(), new AppSettings().EngineOptions().ContainsKey("hwdec"));
         Assert.Equal("no", new AppSettings { Hwdec = "no" }.EngineOptions()["hwdec"]);
         Assert.Equal(OperatingSystem.IsWindows() ? "vaapi" : "vaapi,vaapi-copy", new AppSettings { Hwdec = "vaapi" }.EngineOptions()["hwdec"]);
-        Assert.Equal(OperatingSystem.IsWindows() ? "nvdec" : "nvdec,nvdec-copy", new AppSettings { Hwdec = "nvdec" }.EngineOptions()["hwdec"]);
+        Assert.Equal("nvdec,nvdec-copy", new AppSettings { Hwdec = "nvdec" }.EngineOptions()["hwdec"]);
         Assert.Equal(OperatingSystem.IsWindows(), new AppSettings { Hwdec = "d3d11va" }.EngineOptions().ContainsKey("hwdec"));
     }
 }

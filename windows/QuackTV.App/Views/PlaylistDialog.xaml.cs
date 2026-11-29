@@ -1,5 +1,6 @@
 using QuackTV.Core.Epg;
 using QuackTV.Core.Localization;
+using QuackTV.Core.Playback;
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
@@ -10,9 +11,13 @@ namespace QuackTV.App.Views;
 
 public partial class PlaylistDialog : Window
 {
-    public PlaylistDialog(Playlist? existing)
+    public PlaylistDialog(Playlist? existing, DrmSettings? drm = null)
     {
         InitializeComponent();
+        SystemBox.SelectedValue = drm?.System ?? "";
+        LicenseBox.Text = drm?.License ?? "";
+        HeadersBox.Text = drm?.Headers.ReplaceLineEndings() ?? "";
+        DrmSection.IsExpanded = drm is not null;
         MaxHeight = SystemParameters.WorkArea.Height;
         Title = existing is null ? L.T("Add playlist") : L.T("Edit playlist");
         NameBox.Text = existing?.Name ?? "";
@@ -35,6 +40,7 @@ public partial class PlaylistDialog : Window
     public int RefreshHours { get; private set; }
     public string EpgAddress { get; private set; } = "";
     public int EpgHours { get; private set; }
+    public DrmSettings? Drm { get; private set; }
 
     private void OnKind(object sender, RoutedEventArgs e)
     {
@@ -79,6 +85,17 @@ public partial class PlaylistDialog : Window
                 Error.Text = L.T("Enter an http or https address, or choose an existing file.");
                 return;
             }
+        }
+        Drm = null;
+        if (SystemBox.SelectedValue is string { Length: > 0 } system)
+        {
+            var drm = new DrmSettings(system, LicenseBox.Text.Trim(), HeadersBox.Text.Trim().ReplaceLineEndings("\n"));
+            if (drm.Problem() is { } problem)
+            {
+                Error.Text = problem;
+                return;
+            }
+            Drm = drm;
         }
         EpgAddress = EpgBox.Text.Trim().Trim('"').ReplaceLineEndings("\n");
         var guides = GuideList.Split(EpgAddress, int.MaxValue);

@@ -325,6 +325,25 @@
     "No reminders.": "Não há avisos.",
     "Reminders only appear while QuackTV is running.": "Os avisos só aparecem com o QuackTV aberto.",
     "{0} starts now on {1}": "{0} começa agora em {1}",
-    "Cancel reminder for {0}": "Cancelar o aviso de {0}"
+    "Cancel reminder for {0}": "Cancelar o aviso de {0}",
+    "Choose Widevine or PlayReady.": "Escolha Widevine ou PlayReady.",
+    "The license server must be an https address.": "O servidor de licenças tem de ser um endereço https.",
+    "Write each header on its own line as Name: value.": "Escreva cada cabeçalho na sua linha, como Nome: valor.",
+    "Protected ({0})": "Protegido ({0})",
+    "The license server refused or could not be reached.": "O servidor de licenças recusou o pedido ou não foi possível contactá-lo.",
+    "This computer cannot play this kind of protection.": "Este computador não consegue reproduzir este tipo de proteção.",
+    "Cannot reach the stream, or its server does not allow this player.": "Não é possível chegar à emissão, ou o servidor não permite este leitor.",
+    "Install the Microsoft Edge WebView2 Runtime to play protected channels.": "Instale o Microsoft Edge WebView2 Runtime para ver canais protegidos.",
+    "Protected streams need an https address.": "As emissões protegidas precisam de um endereço https.",
+    "Protected playback failed.": "A reprodução protegida falhou.",
+    "Protected channels (licensed playback)": "Canais protegidos (reprodução com licença)",
+    "Protection _system": "_Sistema de proteção",
+    "Protection system": "Sistema de proteção",
+    "Not used": "Não usar",
+    "_License server": "Servidor de _licenças",
+    "License server": "Servidor de licenças",
+    "License _headers (one per line, as Name: value)": "_Cabeçalhos da licença (um por linha, como Nome: valor)",
+    "License headers": "Cabeçalhos da licença",
+    "Only with the license your provider gave you. Stored encrypted, and not included in backups.": "Apenas com a licença que o seu fornecedor lhe deu. Fica guardado de forma cifrada e não entra nas cópias de segurança."
   }
 }

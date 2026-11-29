@@ -130,10 +130,23 @@ TV guide window:
 
 </details>
 
+## Protected channels
+
+QuackTV can play DRM-protected channels only with the license your provider gives you. In the playlist's settings, open **Protected channels (licensed playback)**, choose **Widevine** or **PlayReady**, and enter the license server address and any headers it needs (for example `Authorization: Bearer …`). They are stored encrypted and are not included in backups.
+
+Channels of that playlist that are marked as protected, and DASH (`.mpd`) channels, then play in a second player built on the Microsoft Edge WebView2 Runtime (part of Windows 11) and [Shaka Player](https://github.com/shaka-project/shaka-player). Everything else plays as before. QuackTV does not accept content keys and ignores keys and license addresses written in a playlist.
+
+Limits of this player:
+
+- The license server and the stream must use https, and the stream's server must allow web players (CORS). Some providers do not.
+- It has software-level protection only, so a provider may refuse it or send a lower picture quality.
+- No audio or subtitle track menu, picture shapes or speed control, and no resume.
+- It has been tried with public Widevine test streams, not with a commercial provider; PlayReady has not been tried.
+
 ## Limits
 
 - QuackTV comes with no channels or content. Use playlists and streams you have the right to watch.
-- DRM-protected channels don't play. They show a lock.
+- Without a license entered for the playlist, DRM-protected channels don't play. They show a lock.
 - A live stream that fails or goes silent for 15 seconds is reconnected up to five times.
 - Seeking and speed control work for films, episodes and local files, not live channels.
 - In the author's tests, memory during 1080p playback was about 310 to 330 MB.

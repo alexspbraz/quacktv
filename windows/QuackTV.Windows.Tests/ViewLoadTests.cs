@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using QuackTV.App.Views;
 using QuackTV.Core.Storage;
@@ -53,6 +53,8 @@ public class ViewLoadTests
                     new TimelineWindow(Timeline(), null),
                     new ReminderDialog("A starts now on B", () => { }),
                     new RemindersWindow(Model().Reminders),
+                    new PlaylistDialog(new Playlist(2, "B", "https://host/b.m3u", 0, null, null),
+                        new QuackTV.Core.Playback.DrmSettings("widevine", "https://host/license", "A: b")),
                 };
                 foreach (var element in windows.Select(w => (FrameworkElement)w.Content)
                              .Concat([new LibraryPanel(), new GuidePanel(), new ControlBar()]))
@@ -64,6 +66,8 @@ public class ViewLoadTests
                 var menu = ControlBar.BuildOptions(player);
                 Assert.Equal(["Audio track", "Subtitles", "Picture", "Speed", "Network buffer"],
                     menu.Items.OfType<MenuItem>().Select(i => (string)i.Header));
+                Assert.Equal("widevine", ((ComboBox)windows[^1].FindName("SystemBox")).SelectedValue);
+                Assert.Equal("https://host/license", ((TextBox)windows[^1].FindName("LicenseBox")).Text);
                 var search = (TextBox)windows[2].FindName("SearchBox");
                 search.Text = "bet";
                 Assert.Single(((ListBox)windows[2].FindName("Channels")).Items);

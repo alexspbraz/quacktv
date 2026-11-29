@@ -44,14 +44,18 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         (_volume, _muted) = (Math.Clamp(settings.Volume, 0, 100), settings.Muted);
         PlayPause = new RelayCommand(() =>
         {
-            if (Active) _player?.Command("cycle", "pause");
-            else if (_last is { } last) Play(last.Url, last.Channel); // after stop or end of stream, play it again
+            if (_protectedActive) _protected!.SetPaused(!Paused);
+            else if (Active) _player?.Command("cycle", "pause");
+            // after stop or end of stream, play it again, with the player it belongs to
+            else if (_last is { Channel: { } channel } && UsesProtected(channel)) Play(channel);
+            else if (_last is { } last) Play(last.Url, last.Channel);
         });
         Stop = new RelayCommand(StopPlayback);
         Mute = new RelayCommand(() =>
         {
             Muted = !Muted;
             _player?.Set("mute", Muted ? "yes" : "no");
+            if (_protectedActive) _protected!.SetVolume(Volume, Muted);
         });
         Open = new RelayCommand(OpenFile);
         PlayAddress = new RelayCommand(() => OpenAddress(Address.Trim()));
@@ -102,6 +106,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             if (!Change(ref _volume, Math.Clamp(value, 0, 100))) return;
             _settings.Volume = _volume;
             _player?.Set("volume", Text(_volume));
+            if (_protectedActive) _protected!.SetVolume(_volume, Muted);
         }
     }
 
@@ -137,7 +142,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyDictionary<string, string>? EngineOverrides { get; set; }
 
     /// <summary>A film, episode or file that is loaded and has a length: it gets the seek bar.</summary>
-    public bool CanSeek => Active && _loaded && _duration > 0 && CanChangeSpeed;
+    public bool CanSeek => Active && _loaded && _duration > 0 && (_protectedActive || CanChangeSpeed); // the protected player gives live streams no length
 
     public double Duration => _duration;
 
@@ -180,7 +185,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Status = Paused ? L.T("Paused") : L.T("Playing");
     }
 
-    private void SeekTo(double seconds) => _player?.Command("seek", Text(seconds), "absolute");
+    private void SeekTo(double seconds)
+    {
+        if (_protectedActive) _protected!.Seek(seconds);
+        else _player?.Command("seek", Text(seconds), "absolute");
+    }
 
     private void ShowPosition(double seconds)
     {
@@ -191,7 +200,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private void ReadProgress()
     {
-        if (_player is null || !_loaded) return;
+        if (_player is null || !_loaded || _protectedActive) return;
         if (Number(_player.Get("duration")) is { } duration && duration != _duration)
         {
             _duration = duration;
@@ -258,8 +267,100 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         else Play(address);
     }
 
+    private IProtectedPlayer? _protected;
+    private bool _protectedActive, _showProtected;
+
+    /// <summary>Set by the window on platforms that can play licensed streams.</summary>
+    public IProtectedPlayer? Protected
+    {
+        get => _protected;
+        set
+        {
+            _protected = value;
+            if (value is not null) value.State += state => _post(() => OnProtected(state));
+        }
+    }
+
+    /// <summary>True while the protected player has the picture instead of the usual one.</summary>
+    public bool ShowProtected { get => _showProtected; private set => Change(ref _showProtected, value); }
+
+    private bool UsesProtected(ChannelEntry channel) => _protected is not null && channel.Drm is not null && DrmSettings.Handles(channel);
+
+    private void PlayProtected(ChannelEntry channel)
+    {
+        StopPlayback();
+        _last = (channel.Url, channel);
+        _reconnect.Reset();
+        Title = channel.Name;
+        Log.Info($"play protected {channel.Name} {channel.Url}");
+        _protectedActive = true;
+        ShowProtected = true;
+        Active = true;
+        Paused = false;
+        Status = L.T("Opening…");
+        Decoder = L.F("Protected ({0})", channel.Drm!.SystemName);
+        _protected!.Play(channel.Drm, channel.Url, Volume, Muted);
+    }
+
+    private void EndProtected()
+    {
+        if (!_protectedActive) return;
+        _protectedActive = false;
+        ShowProtected = false;
+        _protected!.Stop();
+    }
+
+    private void OnProtected(ProtectedState state)
+    {
+        if (!_protectedActive) return; // a late word from a stream already left
+        switch (state.Kind)
+        {
+            case "playing" or "paused":
+                Paused = state.Kind == "paused";
+                Status = Paused ? L.T("Paused") : L.T("Playing");
+                _loaded = true;
+                if (state.Duration != _duration)
+                {
+                    _duration = state.Duration;
+                    Notify(nameof(Duration));
+                }
+                Notify(nameof(CanSeek));
+                if (!_scrubbing) ShowPosition(state.Position);
+                break;
+            case "buffering":
+                Status = L.T("Buffering…");
+                break;
+            case "ended":
+                EndProtected();
+                Active = false;
+                Decoder = "";
+                Status = L.T("Stream ended");
+                break;
+            case "error":
+                EndProtected();
+                Active = false;
+                Decoder = "";
+                Log.Warn($"protected playback failed: {state.Code}");
+                Status = state.Code switch
+                {
+                    "license" => L.T("The license server refused or could not be reached."),
+                    "unsupported" => L.T("This computer cannot play this kind of protection."),
+                    "network" => L.T("Cannot reach the stream, or its server does not allow this player."),
+                    "runtime" => L.T("Install the Microsoft Edge WebView2 Runtime to play protected channels."),
+                    "insecure" => L.T("Protected streams need an https address."),
+                    _ => L.T("Protected playback failed."),
+                };
+                break;
+        }
+    }
+
     public void Play(ChannelEntry channel)
     {
+        if (UsesProtected(channel))
+        {
+            PlayProtected(channel);
+            return;
+        }
         if (!channel.IsProtected)
         {
             Play(channel.Url, channel);
@@ -311,6 +412,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private void Load(string url, ChannelEntry? channel, double startAt = 0)
     {
+        EndProtected();
         ForgetProgress();
         NoticeTitle = "";
         _retry.Stop();
@@ -335,6 +437,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private void StopPlayback()
     {
+        EndProtected();
         RememberPosition();
         ForgetProgress();
         NoticeTitle = "";
@@ -407,7 +510,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         // Events queued by an engine that has since been replaced (a settings change) are ignored.
         void OnUi(Action action) => _post(() =>
         {
-            if (player == _player) action();
+            if (player == _player && !_protectedActive) action(); // it may still be winding down
         });
         player.PropertyChanged += (name, value) => OnUi(() => OnPlayerProperty(name, value));
         player.FileLoaded += () => OnUi(() =>

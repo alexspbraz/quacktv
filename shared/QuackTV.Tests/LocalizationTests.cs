@@ -36,7 +36,7 @@ public partial class LocalizationTests
     }
 
     // The product name, and the one label that is deliberately in two languages.
-    private static readonly string[] Untranslated = ["QuackTV", "_Language / Idioma", "Language / Idioma"];
+    private static readonly string[] Untranslated = ["QuackTV", "_Language / Idioma", "Language / Idioma", "Widevine", "PlayReady"]; // names stay as they are
 
     private static readonly string Languages = Path.Combine(Source, "shared", "QuackTV.Core", "Localization", "Languages");
 

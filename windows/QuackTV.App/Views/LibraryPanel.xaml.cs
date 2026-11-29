@@ -346,14 +346,14 @@ public partial class LibraryPanel : UserControl
     private async void OnAdd(object sender, RoutedEventArgs e)
     {
         var dialog = new PlaylistDialog(null) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true) await Model.SaveAsync(null, dialog.PlaylistName, dialog.Source, dialog.RefreshHours, dialog.EpgAddress, dialog.EpgHours);
+        if (dialog.ShowDialog() == true) await Model.SaveAsync(null, dialog.PlaylistName, dialog.Source, dialog.RefreshHours, dialog.EpgAddress, dialog.EpgHours, true, dialog.Drm);
     }
 
     private async void OnEdit(object sender, RoutedEventArgs e)
     {
         if (Model.SelectedPlaylist is not { } playlist) return;
-        var dialog = new PlaylistDialog(playlist) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true) await Model.SaveAsync(playlist.Id, dialog.PlaylistName, dialog.Source, dialog.RefreshHours, dialog.EpgAddress, dialog.EpgHours);
+        var dialog = new PlaylistDialog(playlist, Model.Drm(playlist.Id)) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true) await Model.SaveAsync(playlist.Id, dialog.PlaylistName, dialog.Source, dialog.RefreshHours, dialog.EpgAddress, dialog.EpgHours, true, dialog.Drm);
     }
 
     private async void OnRefresh(object sender, RoutedEventArgs e)

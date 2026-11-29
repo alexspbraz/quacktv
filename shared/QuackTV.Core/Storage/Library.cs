@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using QuackTV.Core.Epg;
+using QuackTV.Core.Playback;
 using QuackTV.Core.Playlists;
 
 namespace QuackTV.Core.Storage;
@@ -225,7 +226,7 @@ public sealed class Library
 
     private const int RecentLimit = 100;
     private const int SearchLimit = 200;
-    private const int SchemaVersion = 7;
+    private const int SchemaVersion = 8;
     private readonly string _connection;
     private readonly Secrets _secrets;
 
@@ -250,6 +251,8 @@ public sealed class Library
             Command(db, Version7Schema).ExecuteNonQuery();
             Command(db, GroupEpisodes("vod=1")).ExecuteNonQuery(); // episodes already stored
         }
+        // Version 8: licensed playback settings of a playlist, sealed like its address.
+        if (version < 8) Command(db, "ALTER TABLE playlist ADD COLUMN drm TEXT").ExecuteNonQuery();
         Command(db, $"PRAGMA user_version={SchemaVersion}").ExecuteNonQuery();
         transaction.Commit();
     }
@@ -272,6 +275,12 @@ public sealed class Library
 
     public void UpdatePlaylist(long id, string name, string source, int refreshHours) =>
         Execute("UPDATE playlist SET name=$p1, source=$p2, refresh_hours=$p3 WHERE id=$p0", id, name, _secrets.Protect(source), refreshHours);
+
+    public DrmSettings? Drm(long playlistId) => Query("SELECT drm FROM playlist WHERE id=$p0",
+        r => r.IsDBNull(0) ? null : DrmSettings.FromJson(_secrets.Reveal(r.GetString(0))), playlistId).FirstOrDefault();
+
+    public void SetDrm(long playlistId, DrmSettings? drm) =>
+        Execute("UPDATE playlist SET drm=$p1 WHERE id=$p0", playlistId, drm is null ? null : _secrets.Protect(drm.ToJson()));
 
     public void RemovePlaylist(long id) => Execute($"DELETE FROM playlist WHERE id=$p0; {RebuildSearch}", id);
 
@@ -476,7 +485,8 @@ public sealed class Library
 
     public ChannelEntry? Get(long channelId) => Query(
         """
-        SELECT name, url, tvg_id, tvg_name, logo, grp, language, country, shift, chno, user_agent, referrer, headers, vod, protected, resume_as, key
+        SELECT name, url, tvg_id, tvg_name, logo, grp, language, country, shift, chno, user_agent, referrer, headers, vod, protected, resume_as, key,
+               (SELECT drm FROM playlist WHERE playlist.id=channel.playlist_id)
         FROM channel WHERE id=$p0
         """,
         r => new ChannelEntry(r.GetString(0), r.GetString(1))
@@ -485,6 +495,7 @@ public sealed class Library
             Country = Text(r, 7), Shift = r.GetDouble(8), ChannelNumber = Text(r, 9), UserAgent = Text(r, 10),
             Referrer = Text(r, 11), Headers = Text(r, 12), Kind = (ChannelKind)r.GetInt32(13), IsProtected = r.GetBoolean(14),
             ResumeAs = Text(r, 15), Key = r.GetString(16),
+            Drm = r.IsDBNull(17) ? null : DrmSettings.FromJson(_secrets.Reveal(r.GetString(17))),
         },
         channelId).FirstOrDefault();
 

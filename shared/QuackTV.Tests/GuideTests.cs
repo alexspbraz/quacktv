@@ -207,7 +207,7 @@ public sealed class GuideTests : IDisposable
                 DROP TABLE programme_search; DROP INDEX programme_by_start; DROP TABLE epg_map; DROP TABLE programme; DROP TABLE epg_channel;
                 ALTER TABLE playlist DROP COLUMN epg_user; ALTER TABLE playlist DROP COLUMN epg_hours;
                 ALTER TABLE playlist DROP COLUMN epg_etag; ALTER TABLE playlist DROP COLUMN epg_modified;
-                ALTER TABLE playlist DROP COLUMN epg_updated; PRAGMA user_version=1;
+                ALTER TABLE playlist DROP COLUMN epg_updated; ALTER TABLE playlist DROP COLUMN drm; PRAGMA user_version=1;
                 """;
             command.ExecuteNonQuery();
         }

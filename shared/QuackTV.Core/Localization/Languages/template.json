@@ -325,6 +325,25 @@
     "No reminders.": "",
     "Reminders only appear while QuackTV is running.": "",
     "{0} starts now on {1}": "",
-    "Cancel reminder for {0}": ""
+    "Cancel reminder for {0}": "",
+    "Choose Widevine or PlayReady.": "",
+    "The license server must be an https address.": "",
+    "Write each header on its own line as Name: value.": "",
+    "Protected ({0})": "",
+    "The license server refused or could not be reached.": "",
+    "This computer cannot play this kind of protection.": "",
+    "Cannot reach the stream, or its server does not allow this player.": "",
+    "Install the Microsoft Edge WebView2 Runtime to play protected channels.": "",
+    "Protected streams need an https address.": "",
+    "Protected playback failed.": "",
+    "Protected channels (licensed playback)": "",
+    "Protection _system": "",
+    "Protection system": "",
+    "Not used": "",
+    "_License server": "",
+    "License server": "",
+    "License _headers (one per line, as Name: value)": "",
+    "License headers": "",
+    "Only with the license your provider gave you. Stored encrypted, and not included in backups.": ""
   }
 }

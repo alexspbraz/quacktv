@@ -41,7 +41,8 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Picture shape: original, 16:9, 4:3, 21:9, stretch, zoom | yes | yes | yes |
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
 | Automatic reconnect, with a switch to turn it off | yes | yes | yes |
-| Protected (DRM) channels are marked and explained, not played | yes | yes | yes |
+| Protected (DRM) channels are marked and explained | yes | yes | yes |
+| Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | not yet |
 | Small floating player | mini player | mini player | picture-in-picture |
 
 ## App

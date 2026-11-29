@@ -46,7 +46,7 @@ public sealed class AppSettings
         var options = new Dictionary<string, string>();
         // Elsewhere "automatic" is left to the player's own choice (NVDEC, then VA-API, never Vulkan), and a
         // Direct3D choice copied over from Windows means nothing.
-        if (OperatingSystem.IsWindows() || Hwdec != "auto-safe" && !Hwdec.StartsWith("d3d11", StringComparison.Ordinal)) options["hwdec"] = !OperatingSystem.IsWindows() && Hwdec is "nvdec" or "vaapi" ? $"{Hwdec},{Hwdec}-copy" : Hwdec;
+        if (OperatingSystem.IsWindows() || Hwdec != "auto-safe" && !Hwdec.StartsWith("d3d11", StringComparison.Ordinal)) options["hwdec"] = Hwdec is "nvdec" || !OperatingSystem.IsWindows() && Hwdec is "vaapi" ? $"{Hwdec},{Hwdec}-copy" : Hwdec;
         if (Adapter.Length > 0) options["d3d11-adapter"] = Adapter;
         if (AudioDevice.Length > 0) options["audio-device"] = AudioDevice;
         if (AudioLanguage.Length > 0) options["alang"] = AudioLanguage;
