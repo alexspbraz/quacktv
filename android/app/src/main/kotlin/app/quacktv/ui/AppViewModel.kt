@@ -1,0 +1,337 @@
+package app.quacktv.ui
+
+import app.quacktv.tr
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.util.UnstableApi
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.cachedIn
+import app.quacktv.QuackApp
+import app.quacktv.core.Kind
+import app.quacktv.core.UrlPolicy
+import app.quacktv.data.Airing
+import app.quacktv.data.Backup
+import app.quacktv.data.ChannelQuery
+import app.quacktv.data.ChannelRow
+import app.quacktv.data.Filter
+import app.quacktv.data.GuideChannel
+import app.quacktv.data.Playlist
+import app.quacktv.data.Settings
+import app.quacktv.data.Vault
+import app.quacktv.data.idsSql
+import app.quacktv.data.rowsSql
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class Browse(val filter: Filter = Filter.ALL, val group: String = "", val search: String = "", val kind: Int = Kind.LIVE)
+
+data class PlaylistForm(
+    val id: Long = 0,
+    val name: String = "",
+    val source: String = "",
+    val guide: String = "",
+    val refreshHours: Int = 24,
+    val guideHours: Int = 12,
+)
+
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalCoroutinesApi::class)
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as QuackApp
+    private val repo = app.repository
+    private val dao = repo.dao
+    val engine = app.engine
+    val player = engine.states
+
+    val settings = app.prefs.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+    val playlists = dao.playlistsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The playlist being browsed: the saved choice, or the first one. */
+    val playlistId = combine(settings, playlists) { s, list -> list.firstOrNull { it.id == s.playlistId }?.id ?: list.firstOrNull()?.id ?: 0 }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
+    val browse = MutableStateFlow(Browse())
+    /** Status line for imports and errors. */
+    val status = MutableStateFlow<String?>(null)
+    val busy = MutableStateFlow(false)
+
+    val query = combine(playlistId, browse, settings.map { it.sortByName }.distinctUntilChanged()) { id, b, byName ->
+        ChannelQuery(id, b.filter, b.group, b.search, byName, b.kind)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ChannelQuery(0))
+
+    val channels = query.flatMapLatest { q -> pager(q) }.cachedIn(viewModelScope)
+    val favourites = playlistId.flatMapLatest { pager(ChannelQuery(it, Filter.FAVOURITES)) }.cachedIn(viewModelScope)
+    val allGroups = playlistId.flatMapLatest { dao.groups(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** Sections that have something in them; Live TV is always offered. */
+    val kinds = playlistId.flatMapLatest { dao.kinds(it) }.map { found -> Kind.all.filter { it == Kind.LIVE || it in found } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, listOf(Kind.LIVE))
+    /** The categories of the section being browsed. */
+    val groups = combine(allGroups, browse.map { it.kind }.distinctUntilChanged()) { all, kind -> all.filter { it.kind == kind } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private fun pager(q: ChannelQuery) =
+        Pager(PagingConfig(pageSize = 60, initialLoadSize = 120, enablePlaceholders = true, jumpThreshold = 600)) {
+            dao.pagedChannels(rowsSql(q))
+        }.flow
+
+    /** Where a channel sits in the list being browsed, even when that page is not loaded. */
+    suspend fun position(channelId: Long): Int = dao.ids(idsSql(query.value)).indexOf(channelId).coerceAtLeast(0)
+
+    suspend fun rows(filter: Filter, limit: Int = 20): List<ChannelRow> =
+        dao.channelRows(rowsSql(ChannelQuery(playlistId.value, filter))).take(limit)
+
+    // ---- Playback ----
+
+    /** The list that was being browsed when the channel was chosen: CH+/- moves within it. */
+    private var zapQuery = ChannelQuery(0)
+
+    /** True from choosing a channel until the player has it. */
+    var starting = false
+        private set
+
+    fun play(channelId: Long, from: ChannelQuery = query.value, started: (kind: Int) -> Unit = {}) {
+        starting = true
+        viewModelScope.launch {
+            val channel = dao.channel(channelId) ?: return@launch
+            zapQuery = if (from.playlistId == channel.playlistId && from.filter != Filter.RECENT &&
+                (from.kind == null || from.kind == channel.kind)
+            ) from else ChannelQuery(channel.playlistId, kind = channel.kind)
+            // The lists follow what is playing: a film opened from Home belongs with the films.
+            if (browse.value.kind != channel.kind) browse.value = Browse(kind = channel.kind)
+            // Choosing the film that is already running must not jump back to the last saved point.
+            val running = player.value.let { it.channel?.id == channel.id && it.message == null && (it.playing || it.buffering) }
+            if (!(running && channel.kind == Kind.VOD)) {
+                engine.play(channel, if (channel.kind == Kind.VOD) dao.resumePosition(channel.playlistId, channel.key) ?: 0 else 0)
+            }
+            starting = false
+            dao.addHistory(channel.playlistId, channel.key)
+            app.prefs.update { it.copy(lastChannelId = channel.id, playlistId = channel.playlistId) }
+            started(channel.kind)
+        }
+    }
+
+    /** Switches section; whatever plays from another one stops. */
+    fun section(kind: Int) {
+        if (player.value.channel.let { it != null && it.kind != kind }) engine.stop()
+        if (browse.value.kind != kind) browse.value = Browse(kind = kind)
+    }
+
+    fun playLast() {
+        viewModelScope.launch {
+            val id = app.prefs.flow.first().lastChannelId
+            if (id > 0) play(id)
+        }
+    }
+
+    fun zap(step: Int) {
+        viewModelScope.launch {
+            val current = player.value.channel ?: return@launch playLast()
+            val ids = dao.ids(idsSql(zapQuery))
+            if (ids.isEmpty()) return@launch
+            val at = ids.indexOf(current.id)
+            play(ids[Math.floorMod(if (at < 0) 0 else at + step, ids.size)], zapQuery)
+        }
+    }
+
+    fun playNumber(number: Int) {
+        viewModelScope.launch {
+            val id = dao.channelByNumber(playlistId.value, number, browse.value.kind)
+            if (id != null) play(id) else status.value = tr("No channel %s", number)
+        }
+    }
+
+    // ---- Channels ----
+
+    fun toggleFavourite(row: ChannelRow) = viewModelScope.launch { repo.setFavourite(row, !row.favourite) }
+    fun moveFavourite(row: ChannelRow, by: Int) = viewModelScope.launch { repo.moveFavourite(row.playlistId, row.key, by) }
+    fun toggleHidden(row: ChannelRow) = viewModelScope.launch { repo.setHidden(row, !row.hidden) }
+    fun setGroupHidden(group: String, hidden: Boolean) = viewModelScope.launch {
+        // Do not leave the list showing a category that was just hidden.
+        if (hidden && browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
+        repo.setGroupHidden(playlistId.value, group, hidden)
+    }
+    fun selectPlaylist(id: Long) = viewModelScope.launch {
+        browse.value = Browse()
+        app.prefs.update { it.copy(playlistId = id) }
+    }
+    fun update(change: (Settings) -> Settings) = viewModelScope.launch { app.prefs.update(change) }
+    fun show(filter: Filter, group: String = "", kind: Int = browse.value.kind) = browse.update { Browse(filter, group, kind = kind) }
+
+    // ---- Guide ----
+
+    /** Programmes of one channel overlapping [from, to), in the channel's own (shifted) time. */
+    suspend fun schedule(row: ChannelRow, from: Long, to: Long, limit: Int = 200): List<Airing> {
+        val epg = row.epgId ?: return emptyList()
+        val shift = (row.shift * 3600).toLong() + settings.value.guideOffsetHours * 3600L
+        return dao.schedule(row.playlistId, epg, from - shift, to - shift, limit).map { it.copy(start = it.start + shift, stop = it.stop + shift) }
+    }
+
+    /** The programme on air and the one after. */
+    suspend fun nowNext(row: ChannelRow): List<Airing> {
+        val now = System.currentTimeMillis() / 1000
+        return schedule(row, now, now + 48 * 3600, 2)
+    }
+
+    suspend fun row(channelId: Long): ChannelRow? {
+        val channel = dao.channel(channelId) ?: return null
+        return dao.channelRows(rowsSql(ChannelQuery(channel.playlistId, Filter.ALL, search = channel.name)))
+            .firstOrNull { it.id == channelId }
+    }
+
+    /** Ticks each minute, only while something is collecting it. */
+    val minute = flow {
+        while (true) {
+            val now = System.currentTimeMillis()
+            emit(now / 1000)
+            kotlinx.coroutines.delay(60_000 - now % 60_000)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), System.currentTimeMillis() / 1000)
+
+    suspend fun searchGuide(text: String) = repo.searchGuide(playlistId.value, text)
+    suspend fun guideChannels(playlistId: Long): List<GuideChannel> = dao.guideChannels(playlistId)
+    fun setMapping(row: ChannelRow, xmltvId: String?) = viewModelScope.launch { repo.setMapping(row.playlistId, row.key, xmltvId) }
+
+    // ---- Playlists ----
+
+    fun form(p: Playlist) = PlaylistForm(p.id, p.name, Vault.open(p.source), Vault.open(p.epgOverride), p.refreshHours, p.epgHours)
+
+    /** @return false when the address is not usable, with the reason in [status]. */
+    fun save(form: PlaylistForm): Boolean {
+        val source = form.source.trim()
+        val guide = form.guide.trim()
+        if (!UrlPolicy.isAllowed(source) || !(source.startsWith("content:") || source.startsWith("file:") || UrlPolicy.isRemote(source))) {
+            status.value = tr("Enter an http(s) address or pick a file.")
+            return false
+        }
+        if (guide.isNotEmpty() && !(UrlPolicy.isRemote(guide) || guide.startsWith("content:"))) {
+            status.value = tr("The guide address must start with http:// or https://.")
+            return false
+        }
+        val name = form.name.trim().ifEmpty { tr("Playlist") }
+        viewModelScope.launch {
+            val id = if (form.id == 0L) {
+                repo.addPlaylist(name, source, form.refreshHours, guide)
+            } else {
+                repo.editPlaylist(form.id, name, source, form.refreshHours, guide, form.guideHours)
+                form.id
+            }
+            app.prefs.update { it.copy(playlistId = id) }
+            refresh(id)
+        }
+        return true
+    }
+
+    /** Keeps read access to a picked file across restarts. */
+    fun keepAccess(uri: Uri) {
+        runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    fun delete(id: Long) = viewModelScope.launch {
+        if (player.value.channel?.playlistId == id) engine.stop()
+        dao.deletePlaylist(id)
+    }
+
+    // The application scope: an import must finish even if the screen is rebuilt or closed.
+    fun refresh(id: Long) = work(tr("Importing playlist…")) {
+        val result = repo.refreshPlaylist(id) { status.value = tr("Importing playlist… %s channels", it) }
+        val skipped = if (result.rejected > 0) ", " + tr("%s skipped", result.rejected) else ""
+        val summary = tr("%s channels", result.channels) + skipped
+        status.value = summary
+        val playlist = dao.playlist(id)
+        if (playlist != null && repo.guideSource(playlist) != null) {
+            status.value = "$summary. " + tr("Loading the guide…")
+            val programmes = repo.refreshGuide(id)
+            status.value = "$summary. " + (programmes?.let { tr("%s programmes", it) } ?: tr("Guide unchanged"))
+        }
+    }
+
+    fun refreshGuide(id: Long) = work(tr("Loading the guide…")) {
+        val programmes = repo.refreshGuide(id, force = true)
+        status.value = tr("%s programmes, %s channels with a guide", programmes, repo.matchGuide(id))
+    }
+
+    private fun work(title: String, block: suspend () -> Unit) {
+        app.scope.launch {
+            busy.value = true
+            status.value = title
+            try {
+                block()
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                app.log.write("$title ${e.javaClass.simpleName}: ${e.message}")
+                // Only our own messages are shown: library errors can contain the address.
+                status.value = if (e is app.quacktv.core.PlaylistException || e is app.quacktv.core.GuideException) {
+                    tr(e.message.orEmpty())
+                } else {
+                    tr("That did not work. You can export the log in Settings.")
+                }
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    // ---- Data ----
+
+    fun export(uri: Uri, includeAddresses: Boolean) = work(tr("Exporting…")) {
+        val text = Backup.export(repo, settings.value, includeAddresses)
+        app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+        status.value = tr("Backup saved")
+    }
+
+    fun import(uri: Uri) = work(tr("Restoring…")) {
+        val text = app.contentResolver.openInputStream(uri)!!.use { it.readNBytesLimited(4 * 1024 * 1024) }
+        val added = Backup.import(repo, app.prefs, text)
+        status.value = tr("Restored %s playlists", added)
+        dao.playlists().takeLast(added).forEach { refresh(it.id) }
+    }
+
+    fun exportLog(uri: Uri) = work(tr("Exporting log…")) {
+        app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(app.log.read().toByteArray()) }
+        status.value = tr("Log saved")
+    }
+
+    fun clearCache() = work(tr("Clearing cache…")) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        }
+        coil3.SingletonImageLoader.get(app).memoryCache?.clear()
+        dao.clearHistory()
+        dao.clearAllResume()
+        status.value = tr("Cache and history cleared")
+    }
+
+    init {
+        // Only what existed at start: a playlist added later is imported by save().
+        app.scope.launch { repo.refreshDue(app.log::write) }
+    }
+}
+
+private fun java.io.InputStream.readNBytesLimited(limit: Int): String {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val n = read(buffer)
+        if (n < 0) break
+        require(out.size() + n <= limit) { tr("The file is too large.") }
+        out.write(buffer, 0, n)
+    }
+    return out.toString("UTF-8")
+}
