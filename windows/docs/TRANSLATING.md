@@ -1,6 +1,6 @@
 # Translating QuackTV
 
-This page is about the Windows app; Android has [its own](../../android/TRANSLATING.md). A language is one file. You don't need to program, or to install anything to write it.
+This page covers the Windows and Linux apps, which share their translations; Android has [its own](../../android/TRANSLATING.md). A language is one file. You don't need to program, or to install anything to write it.
 
 ## Add a language
 

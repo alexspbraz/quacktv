@@ -20,14 +20,14 @@ QuackTV is free, needs no account and sends no telemetry. It comes with no chann
 |---|---|---|
 | Windows 10 and 11 | [`windows/`](windows/README.md) | ready, download from [Releases](https://github.com/alexspbraz/quacktv/releases/latest) |
 | Android, Android TV and Google TV | [`android/`](android/README.md) | works, no download yet, [build it yourself](android/docs/BUILD.md) |
-| Linux | [`linux/`](linux/README.md) | in progress, no app yet |
+| Linux | [`linux/`](linux/README.md) | early version, not finished, [run it from source](linux/README.md#run-it-from-source) |
 
 The Windows and Linux apps share their core code, which lives in [`shared/`](shared).
 
 ## Translations
 
-Adding a language takes one file and no programming. See [translating the Windows app](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
+Adding a language takes one file and no programming. See [translating the Windows and Linux apps](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
 
 ## License
 
-The desktop code is under the [MIT License](LICENSE). The Android app in `android/` is under [GPL-3.0](android/LICENSE), because the FFmpeg decoders it uses are GPL. See the third-party notices for [Windows](windows/THIRD-PARTY-NOTICES.md) and [Android](android/THIRD-PARTY-NOTICES.md).
+The desktop code is under the [MIT License](LICENSE). The Android app in `android/` is under [GPL-3.0](android/LICENSE), because the FFmpeg decoders it uses are GPL. See the third-party notices for [Windows](windows/THIRD-PARTY-NOTICES.md), [Linux](linux/THIRD-PARTY-NOTICES.md) and [Android](android/THIRD-PARTY-NOTICES.md).
