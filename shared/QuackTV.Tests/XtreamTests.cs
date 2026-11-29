@@ -193,7 +193,7 @@ public sealed class XtreamTests : IDisposable
     public void Lists_are_read_as_they_are_needed()
     {
         var file = Path.Combine(_dir, "list.json");
-        File.WriteAllText(file, "[{\"name\":\"A\"}," + string.Concat(Enumerable.Repeat("{\"name\":\"B\"},", 100_000)) + "junk");
+        File.WriteAllText(file, "[{\"name\":\"A\"}," + string.Concat(Enumerable.Repeat("{\"name\":\"B\"},", 5_000)) + "junk"); // well past one read buffer
 
         using var items = XtreamReader.List(file).GetEnumerator();
 
