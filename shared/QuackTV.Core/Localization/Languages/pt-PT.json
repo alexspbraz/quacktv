@@ -305,6 +305,15 @@
     "Browse for a playlist file": "Procurar um ficheiro de lista",
     "Season {0}": "Temporada {0}",
     "No episodes here.": "Não há episódios aqui.",
-    "Could not update the episodes of: {0}": "Não foi possível atualizar os episódios de: {0}"
+    "Could not update the episodes of: {0}": "Não foi possível atualizar os episódios de: {0}",
+    "Films": "Filmes",
+    "Series": "Séries",
+    "Grid": "Grelha",
+    "List": "Lista",
+    "Back": "Voltar",
+    "Open": "Abrir",
+    "Films or series": "Filmes ou séries",
+    "Grid or list": "Grelha ou lista",
+    "Posters": "Cartazes"
   }
 }

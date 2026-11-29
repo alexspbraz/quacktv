@@ -305,6 +305,15 @@
     "Browse for a playlist file": "",
     "Season {0}": "",
     "No episodes here.": "",
-    "Could not update the episodes of: {0}": ""
+    "Could not update the episodes of: {0}": "",
+    "Films": "",
+    "Series": "",
+    "Grid": "",
+    "List": "",
+    "Back": "",
+    "Open": "",
+    "Films or series": "",
+    "Grid or list": "",
+    "Posters": ""
   }
 }
