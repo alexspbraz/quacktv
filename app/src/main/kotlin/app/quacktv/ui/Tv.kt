@@ -115,13 +115,18 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
     }
 
     var exitAt by remember { mutableStateOf(0L) }
+    val exitHint = "Press Back again to leave"
+    LaunchedEffect(exitAt) {
+        kotlinx.coroutines.delay(2500)
+        vm.status.compareAndSet(exitHint, null)
+    }
     BackHandler {
         when {
             screen != Screen.HOME -> screen = Screen.HOME
             SystemClock.elapsedRealtime() - exitAt < 2500 -> (context as Activity).finish()
             else -> {
                 exitAt = SystemClock.elapsedRealtime()
-                vm.status.value = "Press Back again to leave"
+                vm.status.value = exitHint
             }
         }
     }
@@ -375,7 +380,7 @@ private fun ChannelOverlay(vm: AppViewModel, chosen: () -> Unit) {
     var target by remember { mutableIntStateOf(0) }
     LaunchedEffect(channels.itemCount > 0, browse) {
         if (channels.itemCount == 0) return@LaunchedEffect
-        val playingIndex = (0 until channels.itemCount).firstOrNull { channels.peek(it)?.id == playing.channel?.id } ?: 0
+        val playingIndex = playing.channel?.let { vm.position(it.id) }?.coerceAtMost(channels.itemCount - 1) ?: 0
         target = playingIndex
         list.scrollToItem((playingIndex - 3).coerceAtLeast(0))
         withFrameNanos {}

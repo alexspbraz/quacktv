@@ -1,8 +1,8 @@
 """Test media, a playlist and a guide with current times, in fixtures/. Needs ffmpeg on PATH.
 
-  python tools/make-fixtures.py [--host 127.0.0.1:8765] [--big 50000]
+  python tools/make-fixtures.py [--host 127.0.0.1:8780] [--big 50000]
 
-For an emulator keep 127.0.0.1 and run `adb reverse tcp:8765 tcp:8765`; its own 10.0.2.2 network corrupts
+For an emulator keep 127.0.0.1 and run `adb reverse tcp:8780 tcp:8780`; its own 10.0.2.2 network corrupts
 downloads. For real devices pass the PC's LAN address.
 """
 import argparse
@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--host", default="127.0.0.1:8765")
+ap.add_argument("--host", default="127.0.0.1:8780")
 ap.add_argument("--big", type=int, default=50000)
 ap.add_argument("--guide-channels", type=int, default=2000)
 args = ap.parse_args()

@@ -133,6 +133,8 @@ private class RoutingSource(private val other: DataSource, private val datagram:
     override fun close() = current.close()
 }
 
+private const val PROTECTED = "This channel is protected (DRM), which QuackTV does not play."
+
 /**
  * The one player of the app. It is reused for every channel, so zapping does not rebuild decoders' owners,
  * and only released when playback settings change or the app lets go of it. Main thread only.
@@ -201,7 +203,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 policy.playing(SystemClock.elapsedRealtime())
-                state.update { it.copy(playing = true, message = null) }
+                state.update { it.copy(playing = true, message = it.message?.takeIf { m -> m == PROTECTED }) }
             } else {
                 state.update { it.copy(playing = false) }
             }
@@ -217,7 +219,14 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             if (playbackState == Player.STATE_ENDED) recover(false, "The stream ended.")
         }
 
-        override fun onTracksChanged(tracks: Tracks) = state.update { it.copy(tracks = tracks) }
+        override fun onTracksChanged(tracks: Tracks) {
+            state.update { it.copy(tracks = tracks) }
+            // Tracks exist but none can be used: without saying so this is just a silent black screen.
+            if (tracks.groups.isNotEmpty() && tracks.groups.none { it.isSelected }) {
+                val protected = tracks.groups.any { g -> (0 until g.length).any { g.getTrackFormat(it).drmInitData != null } }
+                state.update { it.copy(buffering = false, message = if (protected) PROTECTED else "This device cannot decode the stream.") }
+            }
+        }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) =
             state.update { it.copy(width = videoSize.width, height = videoSize.height) }
@@ -248,6 +257,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         in 3000..3999 -> "This stream's format is not supported."
         in 4000..4999 -> "This device cannot decode the stream."
         in 5000..5999 -> "Audio output failed."
+        in 6000..6999 -> PROTECTED
         else -> "Playback failed."
     }
 
@@ -272,6 +282,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         policy.reset()
         asHls = false
         subtitle = null
+        exo?.setPlaybackSpeed(1f)
         state.update { PlayerState(channel = channel, buffering = true, volume = it.volume) }
         load()
     }

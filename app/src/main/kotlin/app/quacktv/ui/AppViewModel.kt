@@ -82,6 +82,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             dao.pagedChannels(rowsSql(q))
         }.flow
 
+    /** Where a channel sits in the list being browsed, even when that page is not loaded. */
+    suspend fun position(channelId: Long): Int = dao.ids(idsSql(query.value)).indexOf(channelId).coerceAtLeast(0)
+
     suspend fun rows(filter: Filter, limit: Int = 20): List<ChannelRow> =
         dao.channelRows(rowsSql(ChannelQuery(playlistId.value, filter))).take(limit)
 

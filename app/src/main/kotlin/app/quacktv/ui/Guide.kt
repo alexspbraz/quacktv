@@ -174,6 +174,8 @@ fun GuideGrid(
                 val airings by produceState(emptyList<Airing>(), channel, block) {
                     if (channel != null) {
                         value = vm.schedule(channel, block - 3600, block + 18 * 3600)
+                        // Only the rows around the cursor are ever looked up here.
+                        if (loaded.size > 100) loaded.clear()
                         loaded[channel.id] = value
                     }
                 }

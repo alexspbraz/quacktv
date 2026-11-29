@@ -85,7 +85,7 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier) {
             when (tab) {
-                Tab.HOME -> Home(vm, ::watch) { tab = Tab.MORE }
+                Tab.HOME -> Home(vm, ::watch, browse = { filter, group -> vm.show(filter, group); tab = Tab.LIVE }) { tab = Tab.MORE }
                 Tab.LIVE -> Live(vm) { fullscreen = true }
                 Tab.GUIDE -> Guide(vm, ::watch)
                 Tab.FAVOURITES -> Favourites(vm, ::watch)
@@ -120,7 +120,8 @@ private fun Heading(text: String) =
     Text(text, Modifier.padding(16.dp, 16.dp, 16.dp, 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 
 @Composable
-private fun Home(vm: AppViewModel, watch: (Long) -> Unit, addPlaylist: () -> Unit) {
+private fun Home(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, String) -> Unit, addPlaylist: () -> Unit) {
+    val groups by vm.groups.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val playlist by vm.playlistId.collectAsStateWithLifecycle()
     val player by vm.player.collectAsStateWithLifecycle()
@@ -145,6 +146,11 @@ private fun Home(vm: AppViewModel, watch: (Long) -> Unit, addPlaylist: () -> Uni
             items(recent, key = { "r${it.id}" }) { row -> ChannelLine(vm, row) { watch(row.id) } }
             if (favourites.isNotEmpty()) item { Heading("Favourites") }
             items(favourites, key = { "f${it.id}" }) { row -> ChannelLine(vm, row) { watch(row.id) } }
+            item { Heading("Browse") }
+            item { Line("All channels") { browse(Filter.ALL, "") } }
+            items(groups.filter { !it.hidden }, key = { "g${it.grp}" }) { g ->
+                Line(g.grp, value = "${g.count}") { browse(Filter.GROUP, g.grp) }
+            }
         }
     }
 }

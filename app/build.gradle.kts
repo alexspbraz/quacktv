@@ -43,7 +43,8 @@ android {
     // One APK per CPU type (FFmpeg is large) plus a universal one for easy sideloading.
     splits {
         abi {
-            isEnable = true
+            // AGP cannot build an app bundle with splits on (issuetracker 402800800); the bundle splits by itself.
+            isEnable = gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
@@ -54,6 +55,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Media3 marks most of its player API "unstable"; using it is deliberate and the version is pinned.
+    lint { disable += "UnsafeOptInUsageError" }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

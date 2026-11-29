@@ -1,6 +1,7 @@
 package app.quacktv.data
 
 import android.content.Context
+import app.quacktv.core.UrlPolicy
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -108,7 +109,8 @@ object Backup {
         for (i in 0 until list.length()) {
             val o = list.getJSONObject(i)
             val source = o.optString("source")
-            if (source.isEmpty()) continue
+            // A backup file is untrusted: the same rule as for a typed address, and never a plain file path.
+            if (!UrlPolicy.isRemote(source) && !source.startsWith("content://")) continue
             val id = repo.addPlaylist(o.getString("name"), source, o.optInt("refreshHours", 24), o.optString("epg"))
             repo.dao.playlist(id)?.let { repo.dao.update(it.copy(epgHours = o.optInt("epgHours", 12))) }
             fun strings(name: String) = o.optJSONArray(name)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()

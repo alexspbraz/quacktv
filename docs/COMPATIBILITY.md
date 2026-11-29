@@ -1,0 +1,67 @@
+# What has been tested
+
+Date: 2026-11-29. **Everything here was run on emulators** (Android 16, x86_64: a TV image and a Pixel 7 image).
+**Nothing has been run on a physical TV box, phone or tablet yet**, so hardware decoding, real codec support,
+multicast, passthrough and performance on weak hardware are unproven.
+
+## Playback (`PlaybackMatrixTest`, TV emulator)
+
+| File / stream | Result | Video decoder | Audio decoder |
+|---|---|---|---|
+| HLS live | plays | device H.264 | device AAC |
+| MP4 (H.264/AAC) | plays | device H.264 | device AAC |
+| MPEG-TS (H.264/AAC) | plays | device H.264 | device AAC |
+| MKV (HEVC/AC3 5.1) | plays | device HEVC | **FFmpeg** AC3 |
+| MKV (H.264/E-AC3 5.1) | plays | device H.264 | **FFmpeg** E-AC3 |
+| MKV (H.264/DTS 5.1) | plays | device H.264 | **FFmpeg** DTS |
+| WebM (AV1/Opus) | plays | device AV1 (dav1d) | device Opus |
+| WebM (VP9/Vorbis) | plays | device VP9 | device Vorbis |
+| FLV (H.264/AAC) | plays | device H.264 | device AAC |
+| MPEG-TS (MPEG-2/MP2) | plays | device MPEG-2 | FFmpeg |
+| VOB (MPEG-2/AC3) | plays | device MPEG-2 | FFmpeg AC3 |
+| AVI (MPEG-4/MP3) | plays | device MPEG-4 | device MP3 |
+| UDP, raw transport stream (loopback) | plays | device H.264 | device AAC |
+| RTP-wrapped transport stream (loopback) | plays | device H.264 | device AAC |
+| WMV | **does not play** (no ASF support in Media3) | | |
+
+"Device" means the emulator's decoder. A real box may differ, most likely for MPEG-2, MPEG-4, HEVC and AV1:
+check **Settings → Diagnostics** on it.
+
+Not tested at all: DASH from a local source, RTSP, RTMP, real multicast, external subtitle files, audio passthrough.
+
+## DRM
+
+Not supported, by design. Protected channels show a message.
+
+## Large data (debug build, TV emulator on a Ryzen 7 PC)
+
+| | Measured |
+|---|---|
+| Import 50,000 channels | 20 to 32 s over two runs, peak heap 67 MB |
+| Channel search / category query over 50,000 | about 100 ms |
+| Import guide: 504,000 programmes, 128 MB XML (6 MB gzip) | 126 to 154 s, peak heap 40 MB |
+| Programme search over that guide | 0.5 s |
+| 200 Down presses held on a 50,000 channel list | focus moved exactly 200 rows |
+
+The plan's 15 s import target was **not** met in this debug build and has not been measured on a TV box.
+
+## Release build (TV emulator)
+
+Cold start about 1.0 s; idle CPU 0% on Home; about 51 MB PSS while playing 720p HEVC (the emulator reports no
+graphics memory, so a real device will show more). APK per CPU type: 15–20 MB; universal: 58 MB.
+
+## Real public data
+
+A public playlist of about 950 channels imported with its guide; 111 channels matched. An `.xz` guide link is not
+supported, so the `.gz` address has to be entered by hand.
+
+## Screens
+
+Checked by hand on the emulators: remote-only add playlist, home, channel list, banner, number entry, zapping,
+options, channel menu, TV guide, reconnect after killing the server; phone home, live (portrait and landscape),
+fullscreen, picture-in-picture, guide, settings. Not checked: tablet layout, light theme, backup/restore,
+subtitle loading, programme search dialog, manual guide mapping, background audio.
+
+## Emulator network warning
+
+The emulator's `10.0.2.2` route corrupted 3 of 4 downloads of the same file. Use `adb reverse` for tests.

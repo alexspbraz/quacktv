@@ -31,11 +31,11 @@ import kotlin.concurrent.thread
 class PlaybackMatrixTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as QuackApp
-    private val host = InstrumentationRegistry.getArguments().getString("host") ?: "127.0.0.1:8765"
+    private val host = InstrumentationRegistry.getArguments().getString("host") ?: "127.0.0.1:8780"
 
     private class Result(val ok: Boolean, val line: String)
 
-    private fun play(name: String, url: String): Result {
+    private fun play(name: String, url: String, channel: Channel? = null): Result {
         val thread = HandlerThread("frames").apply { start() }
         val reader = ImageReader.newInstance(1280, 720, ImageFormat.PRIVATE, 4)
         reader.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(thread.looper))
@@ -58,7 +58,7 @@ class PlaybackMatrixTest {
         instrumentation.runOnMainSync {
             engine.release() // a fresh player, so decoder names are reported for every file
             started = SystemClock.elapsedRealtime()
-            engine.play(Channel(1, 1, "k", name, name, "", url, null, null, null, 1, 0.0, null, null, null))
+            engine.play(channel ?: Channel(1, 1, "k", name, name, "", url, null, null, null, 1, 0.0, null, null, null))
             engine.player.value!!.apply {
                 addAnalyticsListener(listener)
                 setVideoSurface(reader.surface)
@@ -80,8 +80,21 @@ class PlaybackMatrixTest {
         thread.quitSafely()
         val ok = firstFrame >= 0 && position > 1000
         val line = "%-18s %-4s first frame %5d ms  video=%s  audio=%s  %s".format(name, if (ok) "OK" else "FAIL", firstFrame, video, audio, message ?: "")
-        Log.i("MATRIX", line)
+        Log.i("MATRIX", line + "  [" + url.substringAfter("://").substringBefore('/') + "]")
         return Result(ok, line)
+    }
+
+    /** Records how the first channels of the installed playlist behave (-e real 5). Never fails: streams come and go. */
+    @Test
+    fun channelsFromThePlaylist() = kotlinx.coroutines.runBlocking {
+        val count = InstrumentationRegistry.getArguments().getString("real")?.toIntOrNull()
+        org.junit.Assume.assumeTrue(count != null)
+        val dao = app.repository.dao
+        val playlist = dao.playlists().first()
+        dao.matchRows(playlist.id, 0, count!!).forEach { row ->
+            val channel = dao.channel(row.id)!!
+            play(channel.name, channel.url, channel)
+        }
     }
 
     @Test

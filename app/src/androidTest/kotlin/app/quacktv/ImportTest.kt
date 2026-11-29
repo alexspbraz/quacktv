@@ -29,7 +29,7 @@ import kotlin.concurrent.thread
 @OptIn(UnstableApi::class)
 class ImportTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val host = InstrumentationRegistry.getArguments().getString("host") ?: "127.0.0.1:8765"
+    private val host = InstrumentationRegistry.getArguments().getString("host") ?: "127.0.0.1:8780"
     private lateinit var db: AppDb
     private lateinit var repo: Repository
 

@@ -122,8 +122,12 @@ fun Logo(url: String?, name: String, show: Boolean, size: Dp = 48.dp) {
         Modifier.size(size).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        Text(name.take(2).uppercase(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (url != null) AsyncImage(url, contentDescription = null, Modifier.size(size), contentScale = ContentScale.Fit)
+        var loaded by remember(url) { mutableStateOf(false) }
+        // Initials stand in until the picture arrives; logos are often transparent.
+        if (!loaded) Text(name.take(2).uppercase(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (url != null) {
+            AsyncImage(url, contentDescription = null, Modifier.size(size), contentScale = ContentScale.Fit, onSuccess = { loaded = true })
+        }
     }
 }
 
@@ -157,7 +161,8 @@ fun ChannelLine(
             Text("…")
             return@Row
         }
-        Text("${row.number}", Modifier.width(52.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        // Wide enough for five digits.
+        Text("${row.number}", Modifier.width(56.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
         Logo(row.logo, row.name, settings.showLogos)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
