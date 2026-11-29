@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.quacktv.core.Kind
 import app.quacktv.data.Airing
 import app.quacktv.data.ChannelRow
 import coil3.compose.AsyncImage
@@ -70,6 +71,9 @@ fun QuackTheme(lightTheme: Boolean, content: @Composable () -> Unit) {
         Surface(color = MaterialTheme.colorScheme.background, content = content)
     }
 }
+
+fun sectionName(kind: Int) = when (kind) { Kind.VOD -> "Movies & Series"; Kind.RADIO -> "Radio & Music"; else -> "Live TV" }
+fun allName(kind: Int) = when (kind) { Kind.VOD -> "All movies & series"; Kind.RADIO -> "All radio & music"; else -> "All channels" }
 
 private val clock: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private val day: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
@@ -223,5 +227,9 @@ fun Video(vm: AppViewModel, modifier: Modifier = Modifier) {
             )
         }
         if (state.channel == null) Text("Choose a channel", color = Color.Gray)
+        // Radio has no picture; show what is on instead of a black screen.
+        state.channel?.takeIf { it.kind == Kind.RADIO && state.width == 0 }?.let {
+            Text("♫  ${it.name}", color = Accent, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(24.dp))
+        }
     }
 }

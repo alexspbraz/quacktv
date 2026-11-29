@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text as TvText
+import app.quacktv.core.Kind
 import app.quacktv.core.RemoteAction
 import app.quacktv.core.remoteAction
 import app.quacktv.data.Airing
@@ -65,7 +66,7 @@ import app.quacktv.data.ChannelRow
 import app.quacktv.data.Filter
 
 private enum class Screen(val label: String) {
-    HOME("Home"), LIVE("Live TV"), GUIDE("TV Guide"), PLAYLISTS("Playlists"), SETTINGS("Settings")
+    HOME("Home"), LIVE("Live TV"), VOD("Movies & Series"), RADIO("Radio & Music"), GUIDE("TV Guide"), PLAYLISTS("Playlists"), SETTINGS("Settings")
 }
 
 /** Keeps the focused row about a third of the way down, so what comes next is always visible. */
@@ -102,14 +103,17 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
     var screen by rememberSaveable { mutableStateOf(if (startOnLive) Screen.LIVE else Screen.HOME) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(screen) { onVideoVisible(screen == Screen.LIVE) }
+    val player = screen == Screen.LIVE || screen == Screen.VOD || screen == Screen.RADIO
+    LaunchedEffect(screen) { onVideoVisible(player) }
+    val kinds by vm.kinds.collectAsStateWithLifecycle()
 
     fun watch(id: Long) {
         vm.play(id)
         screen = Screen.LIVE
     }
 
-    if (screen == Screen.LIVE) {
+    // All three are the full-screen player; they differ in which list lies over it.
+    if (player) {
         TvLive(vm) { screen = Screen.HOME }
         return
     }
@@ -142,15 +146,27 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
     Row(Modifier.fillMaxSize().padding(margin)) {
         Column(Modifier.width(170.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("QuackTV", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-            Screen.entries.forEach { item ->
-                Surface(onClick = { screen = item }, modifier = Modifier.fillMaxWidth().focusRequester(menu.getValue(item)).testTag("menu-${item.name}")) {
+            Screen.entries.filter { (it != Screen.VOD || Kind.VOD in kinds) && (it != Screen.RADIO || Kind.RADIO in kinds) }.forEach { item ->
+                Surface(onClick = {
+                    when (item) {
+                        Screen.LIVE, Screen.GUIDE -> vm.section(Kind.LIVE)
+                        Screen.VOD -> vm.section(Kind.VOD)
+                        Screen.RADIO -> vm.section(Kind.RADIO)
+                        else -> {}
+                    }
+                    screen = item
+                }, modifier = Modifier.fillMaxWidth().focusRequester(menu.getValue(item)).testTag("menu-${item.name}")) {
                     TvText((if (item == screen) "▌ " else "   ") + item.label, Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
                 }
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp)) {
             when (screen) {
-                Screen.HOME -> TvHome(vm, ::watch, { vm.show(it.first, it.second); screen = Screen.LIVE }) { screen = Screen.PLAYLISTS }
+                Screen.HOME -> TvHome(vm, ::watch, { filter, group, kind ->
+                    vm.section(kind)
+                    vm.show(filter, group, kind)
+                    screen = Screen.LIVE
+                }) { screen = Screen.PLAYLISTS }
                 Screen.GUIDE -> TvGuide(vm, ::watch)
                 Screen.PLAYLISTS -> PlaylistsPane(vm, Modifier.fillMaxSize())
                 Screen.SETTINGS -> {
@@ -161,7 +177,7 @@ private fun TvScreens(vm: AppViewModel, startOnLive: Boolean, onVideoVisible: (B
                         LazyColumn(Modifier.fillMaxSize()) { items(items) { Line(it.title, value = it.value, onClick = it.onClick) } }
                     }
                 }
-                Screen.LIVE -> {}
+                Screen.LIVE, Screen.VOD, Screen.RADIO -> {}
             }
         }
     }
@@ -196,15 +212,18 @@ private fun <T> Shelf(title: String, items: List<T>, card: @Composable (T) -> Un
 }
 
 @Composable
-private fun TvHome(vm: AppViewModel, watch: (Long) -> Unit, browse: (Pair<Filter, String>) -> Unit, addPlaylist: () -> Unit) {
+private fun TvHome(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, String, Int) -> Unit, addPlaylist: () -> Unit) {
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val playlist by vm.playlistId.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val groups by vm.groups.collectAsStateWithLifecycle()
+    val groups by vm.allGroups.collectAsStateWithLifecycle()
+    val kinds by vm.kinds.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val recent by produceState(emptyList<ChannelRow>(), playlist, busy) { value = vm.rows(Filter.RECENT) }
     val favourites by produceState(emptyList<ChannelRow>(), playlist, busy) { value = vm.rows(Filter.FAVOURITES) }
+    var categories by remember { mutableStateOf(false) }
+    if (categories) CategoriesDialog(vm) { categories = false }
     val last by produceState<ChannelRow?>(null, settings.lastChannelId, busy) { value = vm.row(settings.lastChannelId) }
 
     LazyColumn(Modifier.fillMaxSize()) {
@@ -217,8 +236,15 @@ private fun TvHome(vm: AppViewModel, watch: (Long) -> Unit, browse: (Pair<Filter
                 Shelf("Continue watching", listOfNotNull(last)) { Card(vm, it.name, "Resume", it.logo) { watch(it.id) } }
                 Shelf("Recently watched", recent) { Card(vm, it.name, it.grp, it.logo) { watch(it.id) } }
                 Shelf("Favourites", favourites) { Card(vm, it.name, it.grp, it.logo) { watch(it.id) } }
-                Shelf("Categories", groups.filter { !it.hidden }) { g -> Card(vm, g.grp, "${g.count} channels") { browse(Filter.GROUP to g.grp) } }
-                if (playlists.isNotEmpty()) Shelf("All channels", listOf("All channels")) { Card(vm, it) { browse(Filter.ALL to "") } }
+                for (kind in kinds) {
+                    Shelf("${sectionName(kind)} categories", groups.filter { !it.hidden && it.kind == kind }) { g ->
+                        Card(vm, g.grp, "${g.count}") { browse(Filter.GROUP, g.grp, kind) }
+                    }
+                }
+                if (playlists.isNotEmpty()) {
+                    Shelf("Everything", kinds) { kind -> Card(vm, allName(kind)) { browse(Filter.ALL, "", kind) } }
+                }
+                Shelf("Manage", if (groups.isEmpty()) emptyList() else listOf("✎ Edit categories")) { Card(vm, it) { categories = true } }
                 if (playlists.size > 1) {
                     Shelf("Playlists", playlists) { p -> Card(vm, p.name, if (p.id == playlist) "In use" else null) { vm.selectPlaylist(p.id) } }
                 }
@@ -364,7 +390,7 @@ private fun ChannelOverlay(vm: AppViewModel, chosen: () -> Unit) {
         listOf(Filter.ALL to "", Filter.FAVOURITES to "", Filter.RECENT to "") + groups.filter { !it.hidden }.map { Filter.GROUP to it.grp }
     }
     val categoryName = when (browse.filter) {
-        Filter.ALL -> "All channels"
+        Filter.ALL -> allName(browse.kind)
         Filter.FAVOURITES -> "Favourites"
         Filter.RECENT -> "Recently watched"
         Filter.HIDDEN -> "Hidden"

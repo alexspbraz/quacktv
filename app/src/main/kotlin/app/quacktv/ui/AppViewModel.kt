@@ -11,6 +11,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
 import app.quacktv.QuackApp
+import app.quacktv.core.Kind
 import app.quacktv.core.UrlPolicy
 import app.quacktv.data.Airing
 import app.quacktv.data.Backup
@@ -36,7 +37,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class Browse(val filter: Filter = Filter.ALL, val group: String = "", val search: String = "")
+data class Browse(val filter: Filter = Filter.ALL, val group: String = "", val search: String = "", val kind: Int = Kind.LIVE)
 
 data class PlaylistForm(
     val id: Long = 0,
@@ -70,12 +71,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val busy = MutableStateFlow(false)
 
     val query = combine(playlistId, browse, settings.map { it.sortByName }.distinctUntilChanged()) { id, b, byName ->
-        ChannelQuery(id, b.filter, b.group, b.search, byName)
+        ChannelQuery(id, b.filter, b.group, b.search, byName, b.kind)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ChannelQuery(0))
 
     val channels = query.flatMapLatest { q -> pager(q) }.cachedIn(viewModelScope)
     val favourites = playlistId.flatMapLatest { pager(ChannelQuery(it, Filter.FAVOURITES)) }.cachedIn(viewModelScope)
-    val groups = playlistId.flatMapLatest { dao.groups(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allGroups = playlistId.flatMapLatest { dao.groups(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** Sections that have something in them; Live TV is always offered. */
+    val kinds = playlistId.flatMapLatest { dao.kinds(it) }.map { found -> Kind.all.filter { it == Kind.LIVE || it in found } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, listOf(Kind.LIVE))
+    /** The categories of the section being browsed. */
+    val groups = combine(allGroups, browse.map { it.kind }.distinctUntilChanged()) { all, kind -> all.filter { it.kind == kind } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private fun pager(q: ChannelQuery) =
         Pager(PagingConfig(pageSize = 60, initialLoadSize = 120, enablePlaceholders = true, jumpThreshold = 600)) {
@@ -93,14 +100,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** The list that was being browsed when the channel was chosen: CH+/- moves within it. */
     private var zapQuery = ChannelQuery(0)
 
-    fun play(channelId: Long, from: ChannelQuery = query.value) {
+    fun play(channelId: Long, from: ChannelQuery = query.value, started: (kind: Int) -> Unit = {}) {
         viewModelScope.launch {
             val channel = dao.channel(channelId) ?: return@launch
-            zapQuery = if (from.playlistId == channel.playlistId && from.filter != Filter.RECENT) from else ChannelQuery(channel.playlistId)
+            zapQuery = if (from.playlistId == channel.playlistId && from.filter != Filter.RECENT &&
+                (from.kind == null || from.kind == channel.kind)
+            ) from else ChannelQuery(channel.playlistId, kind = channel.kind)
+            // The lists follow what is playing: a film opened from Home belongs with the films.
+            if (browse.value.kind != channel.kind) browse.value = Browse(kind = channel.kind)
             engine.play(channel)
             dao.addHistory(channel.playlistId, channel.key)
             app.prefs.update { it.copy(lastChannelId = channel.id, playlistId = channel.playlistId) }
+            started(channel.kind)
         }
+    }
+
+    /** Switches section; whatever plays from another one stops. */
+    fun section(kind: Int) {
+        if (player.value.channel.let { it != null && it.kind != kind }) engine.stop()
+        if (browse.value.kind != kind) browse.value = Browse(kind = kind)
     }
 
     fun playLast() {
@@ -122,7 +140,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playNumber(number: Int) {
         viewModelScope.launch {
-            val id = dao.channelByNumber(playlistId.value, number)
+            val id = dao.channelByNumber(playlistId.value, number, browse.value.kind)
             if (id != null) play(id) else status.value = "No channel $number"
         }
     }
@@ -132,13 +150,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleFavourite(row: ChannelRow) = viewModelScope.launch { repo.setFavourite(row, !row.favourite) }
     fun moveFavourite(row: ChannelRow, by: Int) = viewModelScope.launch { repo.moveFavourite(row.playlistId, row.key, by) }
     fun toggleHidden(row: ChannelRow) = viewModelScope.launch { repo.setHidden(row, !row.hidden) }
-    fun setGroupHidden(group: String, hidden: Boolean) = viewModelScope.launch { repo.setGroupHidden(playlistId.value, group, hidden) }
+    fun setGroupHidden(group: String, hidden: Boolean) = viewModelScope.launch {
+        // Do not leave the list showing a category that was just hidden.
+        if (hidden && browse.value.group == group) browse.value = Browse(kind = browse.value.kind)
+        repo.setGroupHidden(playlistId.value, group, hidden)
+    }
     fun selectPlaylist(id: Long) = viewModelScope.launch {
         browse.value = Browse()
         app.prefs.update { it.copy(playlistId = id) }
     }
     fun update(change: (Settings) -> Settings) = viewModelScope.launch { app.prefs.update(change) }
-    fun show(filter: Filter, group: String = "") = browse.update { Browse(filter, group) }
+    fun show(filter: Filter, group: String = "", kind: Int = browse.value.kind) = browse.update { Browse(filter, group, kind = kind) }
 
     // ---- Guide ----
 

@@ -83,6 +83,8 @@ data class ChannelQuery(
     val group: String = "",
     val search: String = "",
     val byName: Boolean = false,
+    /** One section ([app.quacktv.core.Kind]), or (null) everything. */
+    val kind: Int? = null,
 )
 
 private const val ROW = """SELECT c.id, c.playlistId, c.`key`, c.name, c.grp, c.logo, c.number, c.shift,
@@ -108,6 +110,7 @@ private fun from(q: ChannelQuery): Pair<String, MutableList<Any>> {
         Filter.GROUP -> { sql.append(" AND c.grp = ? AND h.`key` IS NULL"); args.add(q.group) }
         Filter.RECENT -> {}
     }
+    q.kind?.let { sql.append(" AND c.kind = $it") }
     if (q.search.isNotBlank()) {
         sql.append(" AND instr(c.search, ?) > 0")
         args.add(fold(q.search.trim()))
@@ -194,7 +197,7 @@ class Repository(private val context: Context, val db: AppDb, private val http: 
                             name = c.name, search = fold(c.name), grp = c.group ?: "", url = c.url, tvgId = c.tvgId,
                             tvgName = c.tvgName, logo = c.logo?.takeIf(UrlPolicy::isRemote),
                             number = c.channelNumber?.toIntOrNull() ?: count, shift = c.shift,
-                            userAgent = c.userAgent, referrer = c.referrer, headers = c.headers,
+                            userAgent = c.userAgent, referrer = c.referrer, headers = c.headers, kind = c.kind,
                         )
                     },
                 )

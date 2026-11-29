@@ -24,7 +24,41 @@ data class ChannelEntry(
     val referrer: String? = null,
     /** "Name: value" lines. */
     val headers: String? = null,
+    /** One of [Kind]. */
+    val kind: Int = Kind.LIVE,
 )
+
+/** Where a channel belongs. Stored as these numbers. */
+object Kind {
+    const val LIVE = 0
+    const val VOD = 1
+    const val RADIO = 2
+    val all = listOf(LIVE, VOD, RADIO)
+}
+
+private val videoFiles = listOf(".mp4", ".mkv", ".avi", ".mov", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".webm")
+private val audioFiles = listOf(".mp3", ".aac", ".m4a", ".ogg", ".opus", ".flac")
+private val audioGroup = Regex("""\b(radios?|music|musica)\b""")
+
+/**
+ * M3U has no standard way to say what an entry is, so, in order: the list's own tvg-type or radio="true", the
+ * /movie/ and /series/ addresses panels use, an audio file or a radio/music category, a video file extension.
+ * shortcut: a live stream served as .flv or .mpg counts as VOD, and a music TV category counts as music.
+ */
+fun kindOf(url: String, type: String? = null, group: String? = null, radio: Boolean = false): Int {
+    when (type?.lowercase()) {
+        "movie", "movies", "series", "vod" -> return Kind.VOD
+        "radio", "music", "audio" -> return Kind.RADIO
+        "live" -> return Kind.LIVE
+    }
+    if (radio) return Kind.RADIO
+    val web = url.startsWith("http", true) || url.startsWith("file:", true) || url.startsWith("content:", true)
+    val path = url.substringBefore('?').substringBefore('#').lowercase()
+    if (web && ("/movie/" in path || "/series/" in path)) return Kind.VOD
+    if (web && audioFiles.any(path::endsWith)) return Kind.RADIO
+    if (group != null && audioGroup.containsMatchIn(fold(group))) return Kind.RADIO
+    return if (web && videoFiles.any(path::endsWith)) Kind.VOD else Kind.LIVE
+}
 
 class PlaylistException(message: String) : Exception(message)
 
@@ -119,6 +153,7 @@ class M3uParser(private val source: UrlSource, private val baseAddress: String? 
             userAgent = pending.userAgent,
             referrer = pending.referrer,
             headers = pending.headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }.ifEmpty { null },
+            kind = kindOf(url, value("tvg-type"), value("group-title") ?: pending.group, value("radio").toBoolean()),
         )
     }
 

@@ -1,7 +1,10 @@
 package app.quacktv.data
 
 import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -14,6 +17,8 @@ import androidx.room.RawQuery
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteQuery
+import app.quacktv.core.Kind
+import app.quacktv.core.kindOf
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "playlist")
@@ -58,7 +63,23 @@ data class Channel(
     val userAgent: String?,
     val referrer: String?,
     val headers: String?,
+    @ColumnInfo(defaultValue = "0") val kind: Int = Kind.LIVE,
 )
+
+/** Version 2 separates films and radio. Existing rows are sorted by address and category until the next refresh. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE channel ADD COLUMN kind INTEGER NOT NULL DEFAULT 0")
+        val changes = ArrayList<Pair<Long, Int>>()
+        db.query("SELECT id, url, grp FROM channel").use { rows ->
+            while (rows.moveToNext()) {
+                val kind = kindOf(rows.getString(1), group = rows.getString(2))
+                if (kind != Kind.LIVE) changes.add(rows.getLong(0) to kind)
+            }
+        }
+        for ((id, kind) in changes) db.execSQL("UPDATE channel SET kind = $kind WHERE id = $id")
+    }
+}
 
 @Entity(tableName = "favourite", primaryKeys = ["playlistId", "key"],
     foreignKeys = [ForeignKey(Playlist::class, ["id"], ["playlistId"], onDelete = ForeignKey.CASCADE)])
@@ -120,7 +141,7 @@ data class ChannelRow(
     val epgId: String?,
 )
 
-data class GroupInfo(val grp: String, val count: Int, val hidden: Boolean)
+data class GroupInfo(val grp: String, val count: Int, val hidden: Boolean, val kind: Int)
 data class MatchRow(val id: Long, val key: String, val tvgId: String?, val tvgName: String?, val name: String)
 data class SearchHit(
     val channelId: Long,
@@ -146,8 +167,14 @@ interface LibraryDao {
     @Query("SELECT * FROM channel WHERE id = :id") suspend fun channel(id: Long): Channel?
     @Query("SELECT id FROM channel WHERE playlistId = :playlistId AND `key` = :key LIMIT 1")
     suspend fun channelId(playlistId: Long, key: String): Long?
-    @Query("SELECT id FROM channel WHERE playlistId = :playlistId AND number = :number ORDER BY id LIMIT 1")
-    suspend fun channelByNumber(playlistId: Long, number: Int): Long?
+    @Query("SELECT id FROM channel WHERE playlistId = :playlistId AND number = :number AND kind = :kind ORDER BY id LIMIT 1")
+    suspend fun channelByNumber(playlistId: Long, number: Int, kind: Int): Long?
+
+    /** Which sections have something to show. */
+    @Query("""SELECT DISTINCT c.kind FROM channel c WHERE c.playlistId = :playlistId
+        AND NOT EXISTS(SELECT 1 FROM hidden h WHERE h.playlistId = c.playlistId AND h.`key` = c.`key`)
+        AND NOT EXISTS(SELECT 1 FROM hidden_group g WHERE g.playlistId = c.playlistId AND g.grp = c.grp)""")
+    fun kinds(playlistId: Long): Flow<List<Int>>
     @Query("SELECT COUNT(*) FROM channel WHERE playlistId = :playlistId") suspend fun channelCount(playlistId: Long): Int
 
     @RawQuery(observedEntities = [Channel::class, Favourite::class, Hidden::class, HiddenGroup::class, History::class, EpgMap::class])
@@ -156,9 +183,10 @@ interface LibraryDao {
     @RawQuery suspend fun ids(query: SupportSQLiteQuery): List<Long>
 
     @Query("""
-        SELECT c.grp AS grp, COUNT(*) AS count, g.grp IS NOT NULL AS hidden FROM channel c
+        SELECT c.grp AS grp, COUNT(*) AS count, g.grp IS NOT NULL AS hidden, c.kind AS kind FROM channel c
         LEFT JOIN hidden_group g ON g.playlistId = c.playlistId AND g.grp = c.grp
-        WHERE c.playlistId = :playlistId AND c.grp <> '' GROUP BY c.grp ORDER BY MIN(c.id)""")
+        WHERE c.playlistId = :playlistId AND c.grp <> '' GROUP BY c.kind, c.grp ORDER BY c.kind, MIN(c.id)""")
+    // shortcut: hiding is by name, so a category found in two sections is hidden in both.
     fun groups(playlistId: Long): Flow<List<GroupInfo>>
 
     // Favourites, hidden items, history
@@ -212,7 +240,10 @@ interface LibraryDao {
             p.stop + CAST(c.shift * 3600 AS INTEGER) AS stop, p.title AS title
         FROM programme p
         JOIN channel c ON c.id = (SELECT c2.id FROM epg_map m JOIN channel c2 ON c2.playlistId = m.playlistId AND c2.`key` = m.`key`
-            WHERE m.playlistId = :playlistId AND m.xmltvId = p.channel LIMIT 1)
+            WHERE m.playlistId = :playlistId AND m.xmltvId = p.channel
+              AND NOT EXISTS(SELECT 1 FROM hidden h WHERE h.playlistId = :playlistId AND h.`key` = c2.`key`)
+              AND NOT EXISTS(SELECT 1 FROM hidden_group g WHERE g.playlistId = :playlistId AND g.grp = c2.grp)
+            LIMIT 1)
         WHERE p.playlistId = :playlistId AND p.stop > :notEndedBy AND p.search LIKE :pattern ESCAPE '\'
         ORDER BY p.start LIMIT 100""")
     suspend fun searchAirings(playlistId: Long, pattern: String, notEndedBy: Long): List<SearchHit>
@@ -221,7 +252,7 @@ interface LibraryDao {
 @Database(
     entities = [Playlist::class, Channel::class, Favourite::class, Hidden::class, HiddenGroup::class, History::class,
         GuideChannel::class, Airing::class, EpgMap::class],
-    version = 1,
+    version = 2,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): LibraryDao

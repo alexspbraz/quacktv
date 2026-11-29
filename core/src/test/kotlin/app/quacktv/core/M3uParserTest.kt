@@ -85,6 +85,19 @@ class M3uParserTest {
         assertEquals(4, parser.rejected)
     }
 
+    @Test fun sortsLiveFilmsAndRadio() {
+        for (u in listOf("http://h/movie/u/p/1.ts", "http://h/series/u/p/2.mkv", "http://h/films/a.MP4?x=1", "file:///sdcard/a.avi"))
+            assertEquals(u, Kind.VOD, kindOf(u))
+        for (u in listOf("http://h/live/u/p/1.ts", "http://h/index.m3u8", "http://h/channel", "udp://@239.0.0.1:1/a.mp4"))
+            assertEquals(u, Kind.LIVE, kindOf(u))
+        assertEquals(Kind.RADIO, kindOf("http://h/stream.mp3"))
+        for (group in listOf("Rádios", "RADIO PT", "Music", "Música")) assertEquals(group, Kind.RADIO, kindOf("http://h/1", group = group))
+        for (group in listOf("Musicals", "Radiology docs", "Sport")) assertEquals(group, Kind.LIVE, kindOf("http://h/1", group = group))
+        assertEquals(Kind.VOD, kindOf("http://h/movie/u/p/1.mkv", group = "Music")) // a concert film stays a film
+        val c = parse("#EXTINF:-1 tvg-type=\"movie\",A\nhttp://h/1\n#EXTINF:-1 radio=\"true\",B\nhttp://h/2\n#EXTINF:-1 tvg-type=\"live\",C\nhttp://h/3.mp4").first
+        assertEquals(listOf(Kind.VOD, Kind.RADIO, Kind.LIVE), c.map { it.kind })
+    }
+
     @Test fun survivesMalformedLines() {
         mapOf(
             "#EXTINF:-1 tvg-id=\"unclosed,Name\nhttp://host/1" to "Name",

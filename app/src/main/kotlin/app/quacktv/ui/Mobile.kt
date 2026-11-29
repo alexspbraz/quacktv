@@ -53,12 +53,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
+import app.quacktv.core.Kind
 import app.quacktv.data.Airing
 import app.quacktv.data.ChannelRow
 import app.quacktv.data.Filter
 
+private fun tabOf(kind: Int) = when (kind) { Kind.VOD -> Tab.VOD; Kind.RADIO -> Tab.RADIO; else -> Tab.LIVE }
+private val Tab.kind get() = when (this) { Tab.LIVE, Tab.GUIDE -> Kind.LIVE; Tab.VOD -> Kind.VOD; Tab.RADIO -> Kind.RADIO; else -> null }
+
 private enum class Tab(val label: String, val symbol: String) {
-    HOME("Home", "⌂"), LIVE("Live TV", "▶"), GUIDE("Guide", "▤"), FAVOURITES("Favourites", "★"), MORE("More", "⋯")
+    HOME("Home", "⌂"), LIVE("Live TV", "▶"), VOD("Movies", "▣"), RADIO("Radio", "♫"), GUIDE("Guide", "▤"), FAVOURITES("Favourites", "★"), MORE("More", "⋯")
 }
 
 @Composable
@@ -67,12 +71,15 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
     var fullscreen by rememberSaveable { mutableStateOf(startFullscreen) }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
 
-    val videoVisible = fullscreen || tab == Tab.LIVE
+    val videoVisible = fullscreen || tab == Tab.LIVE || tab == Tab.VOD || tab == Tab.RADIO
     LaunchedEffect(videoVisible) { onVideoVisible(videoVisible) }
 
-    fun watch(id: Long) {
-        vm.play(id)
-        tab = Tab.LIVE
+    fun watch(id: Long) = vm.play(id) { kind -> tab = tabOf(kind) }
+    // Movies and Radio appear only when the playlist has something for them.
+    val kinds by vm.kinds.collectAsStateWithLifecycle()
+    val tabs = Tab.entries.filter { (it != Tab.VOD || Kind.VOD in kinds) && (it != Tab.RADIO || Kind.RADIO in kinds) }
+    LaunchedEffect(tab) {
+        tab.kind?.let(vm::section)
     }
 
     if (fullscreen) {
@@ -85,8 +92,12 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier) {
             when (tab) {
-                Tab.HOME -> Home(vm, ::watch, browse = { filter, group -> vm.show(filter, group); tab = Tab.LIVE }) { tab = Tab.MORE }
-                Tab.LIVE -> Live(vm) { fullscreen = true }
+                Tab.HOME -> Home(vm, ::watch, browse = { filter, group, kind ->
+                    vm.section(kind)
+                    vm.show(filter, group, kind)
+                    tab = tabOf(kind)
+                }) { tab = Tab.MORE }
+                Tab.LIVE, Tab.VOD, Tab.RADIO -> Live(vm) { fullscreen = true }
                 Tab.GUIDE -> Guide(vm, ::watch)
                 Tab.FAVOURITES -> Favourites(vm, ::watch)
                 Tab.MORE -> More(vm)
@@ -96,7 +107,7 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
     if (wide) {
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             NavigationRail {
-                Tab.entries.forEach {
+                tabs.forEach {
                     NavigationRailItem(tab == it, { tab = it }, { Text(it.symbol) }, label = { Text(it.label) })
                 }
             }
@@ -106,8 +117,8 @@ fun MobileRoot(vm: AppViewModel, startFullscreen: Boolean, onVideoVisible: (Bool
         Scaffold(
             bottomBar = {
                 NavigationBar {
-                    Tab.entries.forEach {
-                        NavigationBarItem(tab == it, { tab = it }, { Text(it.symbol) }, label = { Text(it.label, maxLines = 1) })
+                    tabs.forEach {
+                        NavigationBarItem(tab == it, { tab = it }, { Text(it.symbol) }, label = { Text(it.label, maxLines = 1) }, alwaysShowLabel = tabs.size <= 5)
                     }
                 }
             },
@@ -120,8 +131,11 @@ private fun Heading(text: String) =
     Text(text, Modifier.padding(16.dp, 16.dp, 16.dp, 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 
 @Composable
-private fun Home(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, String) -> Unit, addPlaylist: () -> Unit) {
-    val groups by vm.groups.collectAsStateWithLifecycle()
+private fun Home(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, String, Int) -> Unit, addPlaylist: () -> Unit) {
+    val groups by vm.allGroups.collectAsStateWithLifecycle()
+    val kinds by vm.kinds.collectAsStateWithLifecycle()
+    var categories by remember { mutableStateOf(false) }
+    if (categories) CategoriesDialog(vm) { categories = false }
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val playlist by vm.playlistId.collectAsStateWithLifecycle()
     val player by vm.player.collectAsStateWithLifecycle()
@@ -146,11 +160,14 @@ private fun Home(vm: AppViewModel, watch: (Long) -> Unit, browse: (Filter, Strin
             items(recent, key = { "r${it.id}" }) { row -> ChannelLine(vm, row) { watch(row.id) } }
             if (favourites.isNotEmpty()) item { Heading("Favourites") }
             items(favourites, key = { "f${it.id}" }) { row -> ChannelLine(vm, row) { watch(row.id) } }
-            item { Heading("Browse") }
-            item { Line("All channels") { browse(Filter.ALL, "") } }
-            items(groups.filter { !it.hidden }, key = { "g${it.grp}" }) { g ->
-                Line(g.grp, value = "${g.count}") { browse(Filter.GROUP, g.grp) }
+            for (kind in kinds) {
+                item { Heading(sectionName(kind)) }
+                item { Line(allName(kind)) { browse(Filter.ALL, "", kind) } }
+                items(groups.filter { !it.hidden && it.kind == kind }, key = { "g$kind/${it.grp}" }) { g ->
+                    Line(g.grp, value = "${g.count}") { browse(Filter.GROUP, g.grp, kind) }
+                }
             }
+            if (groups.isNotEmpty()) item { Line("✎ Edit categories") { categories = true } }
         }
     }
 }
@@ -176,7 +193,7 @@ private fun Channels(vm: AppViewModel, modifier: Modifier, watch: (Long) -> Unit
     var menu by remember { mutableStateOf<ChannelRow?>(null) }
     menu?.let { ChannelMenu(vm, it) { menu = null } }
     Column(modifier) {
-        Field(browse.search, "Search channels", Modifier.padding(horizontal = 12.dp)) { vm.browse.value = browse.copy(search = it) }
+        Field(browse.search, if (browse.kind == Kind.LIVE) "Search channels" else "Search ${sectionName(browse.kind).lowercase()}", Modifier.padding(horizontal = 12.dp)) { vm.browse.value = browse.copy(search = it) }
         Filters(vm)
         LazyColumn(Modifier.fillMaxSize().testTag("channels")) {
             items(channels.itemCount) { index ->

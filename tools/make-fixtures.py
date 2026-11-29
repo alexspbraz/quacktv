@@ -40,9 +40,13 @@ for name, codec in MEDIA.items():
     if not target.exists():
         subprocess.run(["ffmpeg", "-loglevel", "error", *SRC, "-t", "20", *codec, str(target)], check=True)
 
+if not (out / "radio.mp3").exists():
+    subprocess.run(["ffmpeg", "-loglevel", "error", *SRC[4:], "-t", "60", "-c:a", "libmp3lame", str(out / "radio.mp3")], check=True)
+
 base = f"http://{args.host}"
 channels = [("live", "HLS live", f"{base}/hls/live.m3u8", "Live")]
 channels += [(n.split(".")[0] + "." + n.split(".")[-1], n, f"{base}/{n}", "Files") for n in MEDIA]
+channels += [("radio", "Test radio", f"{base}/radio.mp3", "Rádios")]
 channels += [("udp", "UDP multicast", "udp://@239.1.1.1:1234", "Multicast"), ("rtp", "RTP multicast", "rtp://@239.1.1.2:5000", "Multicast")]
 
 lines = [f'#EXTM3U url-tvg="{base}/guide.xml.gz"']

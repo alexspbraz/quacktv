@@ -316,6 +316,33 @@ fun AboutDialog(onDismiss: () -> Unit) = Sheet("About QuackTV", onDismiss) {
     }
 }
 
+/** Every category of the current playlist; choosing one hides or shows it. */
+@Composable
+fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    val groups by vm.allGroups.collectAsStateWithLifecycle()
+    val first = remember { FocusRequester() }
+    LaunchedEffect(groups.isNotEmpty()) { runCatching { first.requestFocus() } }
+    Sheet("Edit categories", onDismiss) {
+        if (groups.isEmpty()) {
+            Text("This playlist has no categories.")
+        } else {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(groups, key = { "${it.kind}/${it.grp}" }) { g ->
+                    // A heading over the first category of each section.
+                    if (groups.first { it.kind == g.kind } == g) {
+                        Text(sectionName(g.kind), Modifier.padding(16.dp, 12.dp), color = MaterialTheme.colorScheme.primary)
+                    }
+                    Line(
+                        "${g.grp} (${g.count})",
+                        if (g.kind == groups.first().kind && g.grp == groups.first().grp) Modifier.focusRequester(first) else Modifier,
+                        value = if (g.hidden) "Hidden" else "Shown",
+                    ) { vm.setGroupHidden(g.grp, !g.hidden) }
+                }
+            }
+        }
+    }
+}
+
 /** One line of the settings screen; both interfaces draw the same list. */
 class SettingItem(val title: String, val value: String? = null, val onClick: () -> Unit)
 
@@ -334,6 +361,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
     }
 
     when (dialog) {
+        "categories" -> CategoriesDialog(vm) { dialog = null }
         "diagnostics" -> DiagnosticsDialog { dialog = null }
         "about" -> AboutDialog { dialog = null }
         "export" -> Sheet("Export backup", { dialog = null }) {
@@ -352,6 +380,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
     val languages = listOf("", "en", "pt", "es", "fr", "de", "it")
 
     return listOf(
+        SettingItem("Edit categories") { dialog = "categories" },
         SettingItem("Network buffer", "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
         SettingItem("Audio decoder", if (s.preferFfmpeg) "FFmpeg first" else "Device first") { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
         toggle("Audio passthrough to TV/receiver", s.passthrough) { v -> s.copy(passthrough = v) },

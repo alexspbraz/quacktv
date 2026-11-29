@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.quacktv.core.Redactor
 import app.quacktv.data.AppDb
+import app.quacktv.data.MIGRATION_1_2
 import app.quacktv.data.Prefs
 import app.quacktv.data.Repository
 import app.quacktv.playback.PlayerEngine
@@ -60,7 +61,7 @@ class QuackApp : Application() {
     val http by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     }
-    val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").build() }
+    val database by lazy { Room.databaseBuilder(this, AppDb::class.java, "quacktv.db").addMigrations(MIGRATION_1_2).build() }
     val repository by lazy { Repository(this, database, http) }
     val prefs by lazy { Prefs(this) }
     val engine by lazy { PlayerEngine(this, http, log::write) }

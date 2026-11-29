@@ -8,12 +8,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.quacktv.core.Kind
 import app.quacktv.data.AppDb
 import app.quacktv.data.ChannelQuery
 import app.quacktv.data.Filter
 import app.quacktv.data.Repository
 import app.quacktv.data.Vault
 import app.quacktv.data.rowsSql
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,6 +84,40 @@ class ImportTest {
         assertTrue(rows.first().favourite)
         assertTrue(rows.all { it.epgId != null })
         assertTrue(repo.searchGuide(id, "show").isNotEmpty())
+    }
+
+    @Test fun hiddenCategoriesStayHiddenUntilShownAgain() = runBlocking {
+        val id = repo.addPlaylist("t", "http://$host/test.m3u", 24, null)
+        val total = repo.refreshPlaylist(id).channels
+        repo.refreshGuide(id)
+        suspend fun visible() = db.dao().channelRows(rowsSql(ChannelQuery(id))).size
+        val inFiles = db.dao().channelRows(rowsSql(ChannelQuery(id, Filter.GROUP, "Files"))).size
+
+        repo.setGroupHidden(id, "Files", true)
+        repo.refreshPlaylist(id) // a refresh must not bring it back
+        assertEquals(total - inFiles, visible())
+        assertTrue(repo.searchGuide(id, "h264.mp4").isEmpty())
+
+        repo.setGroupHidden(id, "Files", false)
+        assertEquals(total, visible())
+        assertTrue(repo.searchGuide(id, "h264.mp4").isNotEmpty())
+    }
+
+    @Test fun liveFilmsAndRadioAreSeparate() = runBlocking {
+        val id = repo.addPlaylist("t", "http://$host/test.m3u", 24, null)
+        val total = repo.refreshPlaylist(id).channels
+        suspend fun names(kind: Int) = db.dao().channelRows(rowsSql(ChannelQuery(id, kind = kind))).map { it.name }
+        val live = names(Kind.LIVE)
+        val films = names(Kind.VOD)
+        val radio = names(Kind.RADIO)
+        assertEquals(total, live.size + films.size + radio.size)
+        assertTrue("HLS live" in live && "h264.ts" in live && "UDP multicast" in live)
+        assertTrue("h264.mp4" in films && "hevc-ac3.mkv" in films)
+        assertEquals(listOf("Test radio"), radio)
+        assertEquals(Kind.all, db.dao().kinds(id).first().sorted())
+        // A section with everything hidden is not offered.
+        repo.setGroupHidden(id, "Rádios", true)
+        assertTrue(Kind.RADIO !in db.dao().kinds(id).first())
     }
 
     @Test fun largePlaylistAndGuide() = runBlocking {
