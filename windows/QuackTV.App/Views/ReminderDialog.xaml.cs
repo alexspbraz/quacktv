@@ -14,7 +14,8 @@ public partial class ReminderDialog : Window
         InitializeComponent();
         _watch = watch;
         Message.Text = message;
-        Loaded += (_, _) => Keyboard.Focus(DismissButton);
+        // Logical focus: it takes the keyboard when the window is activated, without taking it from another one now.
+        FocusManager.SetFocusedElement(this, DismissButton);
     }
 
     private void OnWatch(object sender, RoutedEventArgs e)
