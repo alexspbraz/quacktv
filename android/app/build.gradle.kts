@@ -20,7 +20,7 @@ android {
         minSdk = 24 // the oldest the current Compose libraries allow
         targetSdk = 36
         versionCode = commits.get()
-        versionName = "1.0.0"
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
