@@ -79,7 +79,7 @@ Get-FileHash .\QuackTV-x.y.z-setup.exe
 
 Right-click a channel to favourite it, hide it, move it or fix its guide match. Press **Ctrl+G** for the TV guide.
 
-The options button (the sliders), or a right click on the video, has the audio and subtitle tracks, the picture shape, **Stream properties** and **Playback statistics**. The statistics show frame rate, dropped and late frames, audio/video offset and buffered seconds over the picture.
+The options button (the sliders), or a right click on the video, has **Last channel**, a **Sleep timer** (30, 60 or 90 minutes), the audio and subtitle tracks, the picture shape, **Stream properties** and **Playback statistics**. The statistics show frame rate, dropped and late frames, audio/video offset and buffered seconds over the picture.
 
 The tabs above the categories separate **Live TV**, **VOD**, **Radio** and **All**. VOD and Radio appear only if the playlist has some. In **Edit categories** you can untick what you don't want to see (**Select all** and **Unselect all** act on the categories listed, so search first to change only some), rename categories (two with the same name merge) and move them between tabs. Your changes stay after a playlist refresh. QuackTV guesses the type from the playlist, so move anything it gets wrong.
 
@@ -96,6 +96,7 @@ Main window, when not typing in a box:
 |---|---|
 | Space | Play or pause |
 | S | Stop |
+| L | Back to the last channel watched before this one |
 | M | Mute |
 | + / - | Volume |
 | Left / Right | Back or forward 10 seconds (films and files) |
@@ -155,7 +156,7 @@ Limits of this player:
 
 ## Privacy
 
-QuackTV connects to the addresses in your playlists and guides, including the logo addresses they contain. You can turn logos off in Settings.
+QuackTV connects to the addresses in your playlists and guides, including the logo addresses they contain. You can turn logos off in Settings. If you switch on **Check for new versions on start**, it also asks GitHub for the list of releases, at most once a day. It is off until you do.
 
 Data is stored in `%LOCALAPPDATA%\QuackTV`, or in `data\` beside the program for the portable zip. Playlist and guide addresses are encrypted for your Windows account. Individual stream addresses are not encrypted, and with many providers they contain your password, so treat the database file as private. Resume positions are saved against a fingerprint of the address.
 

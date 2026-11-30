@@ -37,6 +37,9 @@ public sealed class AppSettings
     public int GuideOffsetHours { get; set; }
     public bool PlayLastOnStart { get; set; }
     public bool StartFullscreen { get; set; }
+    /// <summary>Off unless the user switches it on: it contacts GitHub. Not part of a backup.</summary>
+    public bool CheckForUpdates { get; set; }
+    public DateTimeOffset? LastUpdateCheck { get; set; }
 
     /// <summary>"por, pt eng" as the player wants it: "por,pt,eng".</summary>
     public static string LanguageList(string text) =>

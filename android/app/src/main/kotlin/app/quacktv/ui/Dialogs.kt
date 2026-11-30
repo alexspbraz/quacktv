@@ -1,5 +1,8 @@
 package app.quacktv.ui
 
+import app.quacktv.core.UpdateCheck
+import android.net.Uri
+import android.content.Intent
 import app.quacktv.playback.DeviceDrm
 
 import app.quacktv.core.fold
@@ -383,6 +386,12 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             Line(if (state.volume == 0f) tr("Unmute") else tr("Mute")) { vm.engine.setVolume(if (state.volume == 0f) 1f else 0f) }
             Line(tr("Volume up"), value = "${(state.volume * 100).toInt()}%") { vm.engine.setVolume(state.volume + 0.1f) }
             Line(tr("Volume down")) { vm.engine.setVolume(state.volume - 0.1f) }
+            Line(tr("Last channel")) { vm.playLastChannel(); onDismiss() }
+            val sleep by vm.engine.sleepMinutes.collectAsStateWithLifecycle()
+            Line(tr("Sleep timer"), value = if (sleep == 0) tr("Off") else tr("%s min", sleep)) {
+                val choices = listOf(0, 30, 60, 90)
+                vm.engine.sleepAfter(choices[(choices.indexOf(sleep) + 1) % choices.size])
+            }
             if (state.seekable) Line(tr("Start from the beginning")) { vm.engine.seekTo(0); onDismiss() }
             if (!state.live) {
                 Line(tr("Speed"), value = "${state.speed}×") {
@@ -444,6 +453,25 @@ fun DiagnosticsDialog(onDismiss: () -> Unit) {
             // Each line is focusable so a remote can scroll the list.
             items(lines) { Line(it) {} }
         }
+    }
+}
+
+/** Says there is a newer version, with its address in text for devices that have no browser. */
+@Composable
+fun UpdateDialog(vm: AppViewModel) {
+    val version by vm.newVersion.collectAsStateWithLifecycle()
+    val newer = version ?: return
+    val context = LocalContext.current
+    Sheet(
+        tr("New version"), { vm.newVersion.value = null },
+        confirm = {
+            TextButton({
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PAGE))) }
+                vm.newVersion.value = null
+            }, Modifier.focusRing(20.dp)) { Text(tr("Open")) }
+        },
+    ) {
+        Text(tr("QuackTV %s is available.", newer) + "\n" + UpdateCheck.PAGE)
     }
 }
 
@@ -680,6 +708,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
         toggle(tr("Channel logos"), s.showLogos) { v -> s.copy(showLogos = v) },
         toggle(tr("Poster grid for films and series"), s.posterGrid) { v -> s.copy(posterGrid = v) },
         toggle(tr("Sort channels by name"), s.sortByName) { v -> s.copy(sortByName = v) },
+        toggle(tr("Check for new versions at start (asks GitHub)"), s.checkForUpdates) { v -> s.copy(checkForUpdates = v) },
         toggle(tr("TV edge margin (overscan)"), s.overscan) { v -> s.copy(overscan = v) },
         SettingItem(tr("Interface"), listOf(tr("Automatic"), tr("TV"), tr("Phone/tablet"))[s.interfaceMode]) { vm.update { it.copy(interfaceMode = (it.interfaceMode + 1) % 3) } },
         SettingItem(tr("Guide time correction"), "${if (s.guideOffsetHours > 0) "+" else ""}${s.guideOffsetHours} h") {

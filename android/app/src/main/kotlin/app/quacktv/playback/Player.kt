@@ -149,6 +149,24 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     val states = state.asStateFlow()
 
     private val handler = Handler(Looper.getMainLooper())
+    // Its own handler: the other one is emptied on every channel change.
+    private val sleeper = Handler(Looper.getMainLooper())
+    private val sleeping = MutableStateFlow(0)
+    /** The sleep timer's chosen minutes; 0 is off. */
+    val sleepMinutes = sleeping.asStateFlow()
+
+    /** Stops playback after [minutes]; 0 switches the timer off. */
+    // shortcut: with nothing playing and the screen off, Android may run this late; an alarm if that matters.
+    fun sleepAfter(minutes: Int) {
+        sleeper.removeCallbacksAndMessages(null)
+        sleeping.value = minutes
+        if (minutes > 0) {
+            sleeper.postDelayed({
+                sleeping.value = 0
+                stop()
+            }, minutes * 60_000L)
+        }
+    }
     private val statsShown = MutableStateFlow(false)
     /** Whether the statistics are drawn over the picture; kept from channel to channel. */
     val showStats = statsShown.asStateFlow()

@@ -23,6 +23,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
     private readonly IUiTimer _numberDelay = UiPlatform.Current.Timer(TimeSpan.FromSeconds(1.5));
     private string _number = "";
     private long? _playing;
+    // The channel on now and the one before it, by key: ids change when a playlist is refreshed.
+    private (long Playlist, string Key)? _current, _lastChannel;
     private readonly Dictionary<long, CancellationTokenSource> _refreshing = [];
     private readonly IUiTimer _searchDelay = UiPlatform.Current.Timer(TimeSpan.FromMilliseconds(150));
     private readonly IUiTimer _autoRefresh = UiPlatform.Current.Timer(TimeSpan.FromMinutes(15));
@@ -539,10 +541,25 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         var channel = _library.Get(row.Id);
         if (playlist is null || channel is null) return;
         _playing = row.Id;
+        var now = (playlist.Id, row.Key);
+        if (_current is { } was && was != now) _lastChannel = was;
+        _current = now;
         SelectedChannel = Channels.FirstOrDefault(c => c.Id == row.Id) ?? SelectedChannel;
         _play(channel);
         // One after another, so quick channel changes are recorded in the order they happened.
         HistorySaved = HistorySaved.ContinueWith(_ => _library.AddHistory(playlist.Id, row.Key), TaskScheduler.Default);
+    }
+
+    /// <summary>Back to the channel watched before this one, in whichever playlist; asking again returns.</summary>
+    public async Task PlayLastChannelAsync()
+    {
+        if (_lastChannel is not var (playlistId, key) || Playlists.FirstOrDefault(p => p.Id == playlistId) is not { } playlist) return;
+        if (_selectedPlaylist?.Id != playlist.Id)
+        {
+            SelectedPlaylist = playlist;
+            await Loading;
+        }
+        if (await Task.Run(() => _library.Row(playlist.Id, key)) is { } row) Play(row);
     }
 
     /// <summary>The channel after (+1) or before (-1) the one playing, in the listed order, wrapping round.</summary>

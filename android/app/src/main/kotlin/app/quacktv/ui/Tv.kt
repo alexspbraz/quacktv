@@ -393,6 +393,7 @@ private fun TvLive(vm: AppViewModel, grid: () -> Unit, exit: () -> Unit) {
                     RemoteAction.QuickSettings -> overlay = Overlay.OPTIONS
                     RemoteAction.NextChannel -> vm.zap(1)
                     RemoteAction.PreviousChannel -> vm.zap(-1)
+                    RemoteAction.LastChannel -> vm.playLastChannel()
                     RemoteAction.PlayPause -> { vm.engine.togglePause(); overlay = Overlay.BANNER }
                     RemoteAction.Stop -> { vm.engine.stop(); exit() }
                     is RemoteAction.Digit -> if (digits.length < 5) digits += action.value

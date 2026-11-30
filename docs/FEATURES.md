@@ -47,6 +47,8 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Playback statistics over the picture (frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |
 | Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | yes, where the device has the system |
+| Last channel: back to the one watched before | yes (L) | yes (L) | yes (playback options; the remote's last-channel button) |
+| Sleep timer: 30, 60 or 90 minutes | yes | yes | yes |
 | Small floating player | mini player | mini player | picture-in-picture (on a TV, off until switched on) |
 
 ## App
@@ -56,6 +58,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Dark and light themes, channel logos on or off | yes | yes | yes |
 | English and Portuguese (Portugal), more by adding one file | yes | yes | yes |
 | Start with the last channel | yes | yes | yes |
+| Notice of a newer version (off until switched on) | yes | yes | yes |
 | Backup and restore, shared by all three apps | yes | yes | yes |
 | Diagnostics and a log with passwords removed | yes | yes | yes |
 | Keep on top, start in fullscreen | yes | yes | not for this platform |

@@ -1,5 +1,10 @@
 package app.quacktv.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import okhttp3.Request
+import app.quacktv.core.UpdateCheck
+import app.quacktv.BuildConfig
 import app.quacktv.core.DrmSettings
 
 import app.quacktv.data.Channel
@@ -196,6 +201,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var starting = false
         private set
 
+    // The channel on now and the one before it, by key: ids change when a playlist is refreshed.
+    private var current: Pair<Long, String>? = null
+    private var before: Pair<Long, String>? = null
+
+    /** Back to the channel watched before this one; asking again returns. */
+    fun playLastChannel() {
+        before?.let { (playlist, key) -> watchChannel(playlist, key) }
+    }
+
     fun play(channelId: Long, from: ChannelQuery = query.value, started: (kind: Int) -> Unit = {}) {
         starting = true
         viewModelScope.launch {
@@ -220,6 +234,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 engine.play(channel, if (channel.kind == Kind.VOD) dao.resumePosition(channel.playlistId, channel.key) ?: 0 else 0, repo.drm(channel.playlistId))
             }
             starting = false
+            val now = channel.playlistId to channel.key
+            current?.takeIf { it != now }?.let { before = it }
+            current = now
             dao.addHistory(channel.playlistId, channel.key)
             app.prefs.update { it.copy(lastChannelId = channel.id, playlistId = channel.playlistId) }
             started(channel.kind)
@@ -336,6 +353,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun watchChannel(playlistId: Long, key: String) {
         // The channel's id changes with every refresh; its key does not.
         app.scope.launch { dao.channelId(playlistId, key)?.let { watchRequest.value = it } }
+    }
+
+    /** A newer version found by the check at start; shown once. */
+    val newVersion = MutableStateFlow<String?>(null)
+
+    init {
+        viewModelScope.launch {
+            val saved = app.prefs.flow.first()
+            val now = System.currentTimeMillis()
+            if (!UpdateCheck.due(saved.checkForUpdates, saved.lastUpdateCheck, now)) return@launch
+            app.prefs.update { it.copy(lastUpdateCheck = now) }
+            newVersion.value = withContext(Dispatchers.IO) {
+                // Offline, refused or rate-limited: only the log hears of it.
+                runCatching {
+                    val request = Request.Builder().url(UpdateCheck.LIST).header("User-Agent", "QuackTV").build()
+                    app.http.newCall(request).execute().use { response ->
+                        // peekBody caps what is read, whatever the server sends.
+                        if (!response.isSuccessful) null
+                        else UpdateCheck.newer(response.peekBody(4L * 1024 * 1024).string(), "android-v", BuildConfig.VERSION_NAME)
+                    }
+                }.getOrNull()
+            }
+        }
     }
 
     fun toggleReminder(row: ChannelRow, airing: Airing) = app.scope.launch {

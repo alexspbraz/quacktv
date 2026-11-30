@@ -46,6 +46,24 @@ public sealed class LibraryViewModelTests : IDisposable
     private void Select(FilterKind kind) => _model.SelectedFilter = _model.Filters.First(f => f.Filter.Kind == kind);
 
     [Fact]
+    public async Task Last_channel_goes_back_to_the_one_before_and_then_returns()
+    {
+        await _model.OpenPlaylistFileAsync(WriteList("tv", "one", "two", "three"));
+        await Until(() => Shown.Length == 3);
+        ChannelRow Row(string name) => _model.Channels.Single(c => c.Name == name);
+
+        await _model.PlayLastChannelAsync(); // nothing before: nothing happens
+        _model.Play(Row("one"));
+        _model.Play(Row("two"));
+        _model.Play(Row("two")); // the same one again is not a change
+
+        await _model.PlayLastChannelAsync();
+        await _model.PlayLastChannelAsync();
+
+        Assert.Equal(["one", "two", "two", "one", "two"], _played.Select(c => c.Name));
+    }
+
+    [Fact]
     public async Task Opening_a_playlist_file_adds_it_once_and_reloads_it_without_losing_settings()
     {
         var path = WriteList("tv", "one");

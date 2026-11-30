@@ -15,6 +15,8 @@ using QuackTV.Core.Playlists;
 using QuackTV.Core.Settings;
 using QuackTV.Core.Storage;
 using QuackTV.Core.ViewModels;
+using QuackTV.Core.Net;
+using System.Diagnostics;
 
 namespace QuackTV.Linux;
 
@@ -40,6 +42,7 @@ public sealed partial class MainWindow : Window
         model.Announce = _player.Announce;
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
         _player.ResumeAt = library.ResumeAt;
+        _player.PlayLastChannel = () => _ = model.PlayLastChannelAsync();
         // Off the UI thread (a write waits while an import holds the database), in order, and finished before exit.
         _player.SaveResume = (url, position, duration) =>
             _resumeWrites = _resumeWrites.ContinueWith(_ => library.SaveResume(url, position, duration), TaskScheduler.Default);
@@ -81,7 +84,23 @@ public sealed partial class MainWindow : Window
             if (openOnStart is not null) _player.OpenAddress(openOnStart);
             else if (_settings.PlayLastOnStart) model.PlayLastWatched();
             if (_settings.StartFullscreen) ToggleFullscreen();
+            await OfferUpdateAsync();
         };
+    }
+
+    private async Task OfferUpdateAsync()
+    {
+        if (await UpdateCheck.RunAsync(_settings, "desktop-v", typeof(App).Assembly.GetName().Version!) is not { } newer) return;
+        var ask = new PromptDialog(L.T("New version"), L.F("QuackTV {0} is available. Open the download page?", newer));
+        if (await ask.ShowDialog<string?>(this) is null) return;
+        try
+        {
+            using var opened = Process.Start(new ProcessStartInfo(UpdateCheck.Page) { UseShellExecute = true }); // xdg-open
+        }
+        catch (System.ComponentModel.Win32Exception ex) // no browser to hand it to
+        {
+            Log.Warn($"could not open the download page: {ex.Message}");
+        }
     }
 
     // The player is shared with the Windows app; its state is copied to the controls here.
@@ -530,8 +549,13 @@ public sealed partial class MainWindow : Window
         var buffer = new[] { 0, 2, 5, 10 }
             .Select(s => (object)Item(s == 0 ? L.T("Automatic") : L.F("{0} seconds", s), () => _player.BufferSeconds = s, _player.BufferSeconds == s)).ToList();
 
+        var sleep = new[] { 0, 30, 60, 90 }
+            .Select(m => (object)Item(m == 0 ? L.T("Off") : L.F("{0} minutes", m), () => _player.SleepMinutes = m, _player.SleepMinutes == m)).ToList();
+        if (_player.SleepMinutesLeft > 0) sleep.Insert(0, new MenuItem { Header = L.F("{0} minutes left", _player.SleepMinutesLeft), IsEnabled = false });
+
         var items = new List<object>
         {
+            Item(L.T("Last channel"), () => _player.PlayLastChannel?.Invoke()),
             new MenuItem { Header = L.T("Audio track"), ItemsSource = audio, IsEnabled = audio.Count > 0 },
             new MenuItem { Header = L.T("Subtitles"), ItemsSource = subtitles },
             new MenuItem { Header = L.T("Picture"), ItemsSource = picture },
@@ -539,6 +563,7 @@ public sealed partial class MainWindow : Window
         if (_player.CanSeek) items.Add(Item(L.T("Start from the beginning"), _player.StartOver));
         items.Add(new MenuItem { Header = L.T("Speed"), ItemsSource = speed, IsEnabled = _player.CanChangeSpeed });
         items.Add(new MenuItem { Header = L.T("Network buffer"), ItemsSource = buffer });
+        items.Add(new MenuItem { Header = L.T("Sleep timer"), ItemsSource = sleep });
         items.Add(Item(L.T("Playback statistics"), () => _player.ShowStats = !_player.ShowStats, _player.ShowStats));
         var properties = Item(L.T("Stream properties"), async () =>
             await new PromptDialog(L.T("Stream properties"), _player.StreamProperties()).ShowDialog<string?>(this));
@@ -599,6 +624,7 @@ public sealed partial class MainWindow : Window
         else if (e.Key == Key.Space && focused is not Button) _player.PlayPause.Execute(null);
         else if (e.Key == Key.S) _player.Stop.Execute(null);
         else if (e.Key == Key.M) _player.Mute.Execute(null);
+        else if (e.Key == Key.L) _player.PlayLastChannel?.Invoke();
         else if (e.Key == Key.F) ToggleFullscreen();
         else if (e.Key == Key.Escape && _mini) ToggleMiniPlayer();
         else if (e.Key is Key.Up or Key.Down && focused is not (ListBoxItem or Slider or ComboBox)) _library.Zap(e.Key == Key.Down ? 1 : -1);

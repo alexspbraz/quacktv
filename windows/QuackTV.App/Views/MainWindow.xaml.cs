@@ -1,5 +1,7 @@
 using QuackTV.Core;
 using QuackTV.Core.Localization;
+using QuackTV.Core.Net;
+using System.Diagnostics;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -53,6 +55,7 @@ public partial class MainWindow : Window
         };
         _player.AddPlaylistFile = path => _ = model.OpenPlaylistFileAsync(path);
         _player.ResumeAt = library.ResumeAt;
+        _player.PlayLastChannel = () => _ = model.PlayLastChannelAsync();
         // Off the UI thread (a write waits while an import holds the database), in order, and finished before exit.
         _player.SaveResume = (url, position, duration) =>
             _resumeWrites = _resumeWrites.ContinueWith(_ => library.SaveResume(url, position, duration), TaskScheduler.Default);
@@ -81,7 +84,16 @@ public partial class MainWindow : Window
             if (openOnStart is not null) _player.OpenAddress(openOnStart);
             else if (_settings.PlayLastOnStart) model.PlayLastWatched();
             if (_settings.StartFullscreen) ToggleFullscreen();
+            await OfferUpdateAsync();
         };
+    }
+
+    private async Task OfferUpdateAsync()
+    {
+        if (await UpdateCheck.RunAsync(_settings, "desktop-v", typeof(App).Assembly.GetName().Version!) is not { } newer) return;
+        var answer = MessageBox.Show(this, L.F("QuackTV {0} is available. Open the download page?", newer), L.T("New version"),
+            MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes) Process.Start(new ProcessStartInfo(UpdateCheck.Page) { UseShellExecute = true });
     }
 
     // Owned by this window, so it stays above the fullscreen controls and the mini player.
@@ -338,6 +350,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Space && e.OriginalSource is not ButtonBase) _player.PlayPause.Execute(null);
         else if (e.Key == Key.S) _player.Stop.Execute(null);
         else if (e.Key == Key.M) _player.Mute.Execute(null);
+        else if (e.Key == Key.L) _player.PlayLastChannel?.Invoke();
         else if (e.Key == Key.F) ToggleFullscreen();
         else if (e.Key == Key.Escape && _mini) ToggleMiniPlayer();
         // Inside a list the arrows move the selection; anywhere else they change channel.

@@ -49,6 +49,8 @@ Edit it only while QuackTV is closed. If the file is damaged, QuackTV starts wit
 | `SortByName` | `false` |
 | `GuideOffsetHours` | `0`, from `-12` to `12` |
 | `PlayLastOnStart`, `StartFullscreen`, `AlwaysOnTop` | `false` |
+| `CheckForUpdates` | `false`; `true` asks GitHub at start, at most once a day |
+| `LastUpdateCheck` | written by the app |
 | `Volume`, `Muted` | `100`, `false` |
 | `WindowLeft`, `WindowTop`, `WindowWidth`, `WindowHeight`, `Maximized`, `LibraryWidth` | written when you close the app |
 

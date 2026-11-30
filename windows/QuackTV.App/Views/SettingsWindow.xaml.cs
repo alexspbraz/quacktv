@@ -43,6 +43,7 @@ public partial class SettingsWindow : Window
         PlayLastBox.IsChecked = settings.PlayLastOnStart;
         FullscreenBox.IsChecked = settings.StartFullscreen;
         TopmostBox.IsChecked = settings.AlwaysOnTop;
+        UpdatesBox.IsChecked = settings.CheckForUpdates;
         ReconnectBox.IsChecked = settings.AutoReconnect;
         SortBox.IsChecked = settings.SortByName;
         Choose(SizeBox, new[] { 75, 100, 125, 150, 200 }, settings.SubtitlePercent, v => $"{v} %");
@@ -79,6 +80,7 @@ public partial class SettingsWindow : Window
         _settings.PlayLastOnStart = PlayLastBox.IsChecked == true;
         _settings.StartFullscreen = FullscreenBox.IsChecked == true;
         _settings.AlwaysOnTop = TopmostBox.IsChecked == true;
+        _settings.CheckForUpdates = UpdatesBox.IsChecked == true;
         _settings.AutoReconnect = ReconnectBox.IsChecked == true;
         _settings.SortByName = SortBox.IsChecked == true;
         _settings.SubtitlePercent = SizeBox.SelectedValue is int size ? size : 100;

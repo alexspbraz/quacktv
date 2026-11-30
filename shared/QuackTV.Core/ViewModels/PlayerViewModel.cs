@@ -34,6 +34,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private Dictionary<string, string> _engineOptions = [];
     private readonly IUiTimer _progress = UiPlatform.Current.Timer(TimeSpan.FromMilliseconds(500));
     private double _position, _duration;
+    private readonly IUiTimer _sleep = UiPlatform.Current.Timer(TimeSpan.Zero);
+    private DateTimeOffset _sleepAt;
+    private int _sleepMinutes;
     private readonly IUiTimer _stats = UiPlatform.Current.Timer(TimeSpan.FromSeconds(1));
     private bool _loaded, _scrubbing;
     private int _ticks;
@@ -69,6 +72,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         };
         _progress.Tick += () => ReadProgress();
         _stats.Tick += () => DrawStats();
+        _sleep.Tick += FallAsleep;
         _stall.Tick += () =>
         {
             _stall.Stop();
@@ -508,6 +512,38 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         : $"player: {_player.Get("mpv-version")}, hwdec {_player.Get("hwdec-current") ?? "-"}, video {_player.Get("video-codec") ?? "-"}, "
           + $"audio {_player.Get("audio-codec") ?? "-"}, dropped frames {_player.Get("frame-drop-count") ?? "-"}";
 
+    /// <summary>Set by the window: back to the channel watched before this one.</summary>
+    public Action? PlayLastChannel { get; set; }
+
+    /// <summary>Playback stops after this many minutes; 0 switches the timer off. Not kept between runs.</summary>
+    public int SleepMinutes
+    {
+        get => _sleepMinutes;
+        set
+        {
+            _sleep.Stop();
+            _sleepMinutes = Math.Max(0, value);
+            if (_sleepMinutes > 0)
+            {
+                _sleep.Interval = TimeSpan.FromMinutes(_sleepMinutes);
+                _sleepAt = DateTimeOffset.UtcNow + _sleep.Interval;
+                _sleep.Start();
+            }
+            Notify(nameof(SleepMinutes));
+        }
+    }
+
+    /// <summary>Whole minutes until the sleep timer stops playback, or 0 when it is off.</summary>
+    public int SleepMinutesLeft => _sleepMinutes == 0 ? 0 : Math.Max(1, (int)Math.Ceiling((_sleepAt - DateTimeOffset.UtcNow).TotalMinutes));
+
+    /// <summary>What the sleep timer does when its time is up.</summary>
+    public void FallAsleep()
+    {
+        SleepMinutes = 0;
+        StopPlayback();
+        Status = L.T("Stopped by the sleep timer.");
+    }
+
     /// <summary>The usual player has a stream open, so there is something to describe.</summary>
     public bool CanShowProperties => Active && _loaded && !_protectedActive && _player is not null;
 
@@ -660,6 +696,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         RememberPosition();
         _progress.Stop();
         _stats.Stop();
+        _sleep.Stop();
         _retry.Stop();
         _stall.Stop();
         _player?.Dispose();

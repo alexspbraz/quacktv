@@ -76,6 +76,7 @@
                 <CheckBox x:Name="PlayLastBox" Content="{l:T '_Play the last watched channel on start'}" />
                 <CheckBox x:Name="FullscreenBox" Content="{l:T 'Start in _fullscreen'}" />
                 <CheckBox x:Name="TopmostBox" Content="{l:T '_Keep the window on top'}" />
+                <CheckBox x:Name="UpdatesBox" Content="{l:T 'Check for new versions on start (asks GitHub)'}" />
                 <TextBlock Style="{StaticResource Note}" Text="{l:T 'Each playlist has its own addresses and update times. Change them with the edit button in the sidebar.'}" />
 
                 <TextBlock Style="{StaticResource Heading}" Text="{l:T 'Backup'}" />

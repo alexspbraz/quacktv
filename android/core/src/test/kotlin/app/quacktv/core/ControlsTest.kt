@@ -5,6 +5,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ControlsTest {
+    @Test fun theLastChannelButtonGoesBack() {
+        org.junit.Assert.assertEquals(RemoteAction.LastChannel, remoteAction(229))
+        org.junit.Assert.assertEquals(RemoteAction.LastChannel, remoteAction(229, seekable = true))
+    }
+
     private fun packet(vararg head: Int) = ByteArray(200).also { b -> head.forEachIndexed { i, v -> b[i] = v.toByte() } }
 
     @Test fun findsTheMediaInADatagram() {

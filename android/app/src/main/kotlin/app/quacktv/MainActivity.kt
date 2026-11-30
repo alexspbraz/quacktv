@@ -1,5 +1,6 @@
 package app.quacktv
 
+import app.quacktv.ui.UpdateDialog
 import app.quacktv.core.UrlSource
 import androidx.lifecycle.ViewModelProvider
 import app.quacktv.tr
@@ -128,6 +129,7 @@ class MainActivity : ComponentActivity() {
                 val start = startOnLive ?: return@QuackTheme
                 // The PiP window replaces the interface; this keeps which screen was open for the way back.
                 val screens = rememberSaveableStateHolder()
+                if (!inPip) UpdateDialog(vm)
                 if (inPip) {
                     Video(vm, Modifier.fillMaxSize())
                 } else {

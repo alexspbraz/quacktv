@@ -35,6 +35,9 @@ data class Settings(
     val backgroundAudio: Boolean = false,
     /** Off by default: it works poorly on Android TV. Phones and tablets always have picture-in-picture. */
     val tvPictureInPicture: Boolean = false,
+    /** Off unless switched on: it contacts GitHub. Not part of a backup. */
+    val checkForUpdates: Boolean = false,
+    val lastUpdateCheck: Long = 0,
     /** 0 automatic, 1 TV, 2 mobile. */
     val interfaceMode: Int = 0,
     /** Correction for guides with wrong times, in hours. */
@@ -72,6 +75,8 @@ private val fields: List<Field<*>> = listOf(
     Field(intPreferencesKey("interface"), { it.interfaceMode }, { s, v -> s.copy(interfaceMode = v) }),
     Field(intPreferencesKey("guideOffset"), { it.guideOffsetHours }, { s, v -> s.copy(guideOffsetHours = v) }),
     Field(booleanPreferencesKey("tvPip"), { it.tvPictureInPicture }, { s, v -> s.copy(tvPictureInPicture = v) }),
+    Field(booleanPreferencesKey("checkUpdates"), { it.checkForUpdates }, { s, v -> s.copy(checkForUpdates = v) }),
+    Field(longPreferencesKey("lastUpdateCheck"), { it.lastUpdateCheck }, { s, v -> s.copy(lastUpdateCheck = v) }),
     Field(booleanPreferencesKey("overscan"), { it.overscan }, { s, v -> s.copy(overscan = v) }),
     Field(stringPreferencesKey("languageTag"), { it.language }, { s, v -> s.copy(language = v) }),
     Field(booleanPreferencesKey("posterGrid"), { it.posterGrid }, { s, v -> s.copy(posterGrid = v) }),

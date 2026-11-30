@@ -75,6 +75,10 @@ public partial class ControlBar : UserControl
         var menu = new ContextMenu();
         var tracks = player.Tracks;
 
+        var last = new MenuItem { Header = L.T("Last channel"), InputGestureText = "L" };
+        last.Click += (_, _) => player.PlayLastChannel?.Invoke();
+        menu.Items.Add(last);
+
         var audio = Section(menu, L.T("Audio track"));
         foreach (var t in tracks.Where(t => t.Type == "audio"))
             Choice(audio, t.Label, t.Selected, () => player.SelectTrack("audio", t.Id));
@@ -110,6 +114,11 @@ public partial class ControlBar : UserControl
         var buffer = Section(menu, L.T("Network buffer"));
         foreach (var seconds in new[] { 0, 2, 5, 10 })
             Choice(buffer, seconds == 0 ? L.T("Automatic") : L.F("{0} seconds", seconds), player.BufferSeconds == seconds, () => player.BufferSeconds = seconds);
+
+        var sleep = Section(menu, L.T("Sleep timer"));
+        if (player.SleepMinutesLeft > 0) sleep.Items.Add(new MenuItem { Header = L.F("{0} minutes left", player.SleepMinutesLeft), IsEnabled = false });
+        foreach (var minutes in new[] { 0, 30, 60, 90 })
+            Choice(sleep, minutes == 0 ? L.T("Off") : L.F("{0} minutes", minutes), player.SleepMinutes == minutes, () => player.SleepMinutes = minutes);
 
         var stats = new MenuItem { Header = L.T("Playback statistics"), IsCheckable = true, IsChecked = player.ShowStats };
         stats.Click += (_, _) => player.ShowStats = stats.IsChecked;

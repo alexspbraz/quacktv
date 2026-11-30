@@ -18,6 +18,8 @@ sealed interface RemoteAction {
     data object QuickSettings : RemoteAction
     data object NextChannel : RemoteAction
     data object PreviousChannel : RemoteAction
+    /** Back to the channel watched before this one. */
+    data object LastChannel : RemoteAction
     data object PlayPause : RemoteAction
     data object Stop : RemoteAction
     data class Digit(val value: Int) : RemoteAction
@@ -36,6 +38,7 @@ fun remoteAction(keyCode: Int, seekable: Boolean = false): RemoteAction? = (if (
     88 -> RemoteAction.PreviousChannel // MEDIA_PREVIOUS
     85, 126, 127 -> RemoteAction.PlayPause // MEDIA_PLAY_PAUSE, PLAY, PAUSE
     86 -> RemoteAction.Stop
+    229 -> RemoteAction.LastChannel // LAST_CHANNEL
     in 7..16 -> RemoteAction.Digit(keyCode - 7)
     in 144..153 -> RemoteAction.Digit(keyCode - 144)
     else -> null

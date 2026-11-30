@@ -1,7 +1,8 @@
 # QuackTV for Android
 
 An IPTV player for Android phones, tablets, Android TV and Google TV. It plays your own M3U playlists; it
-contains no channels, has no accounts and sends no telemetry.
+contains no channels, has no accounts and sends no telemetry. A check for new versions can be switched on in Settings;
+it asks GitHub once a day and is off otherwise.
 
 The [Windows](../windows/README.md) and [Linux](../linux/README.md) apps are in the same repository.
 
@@ -20,6 +21,7 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 - Series grouped into shows, seasons and episodes (from Xtream, or from names like `Show S01E02` in a playlist); films and series as a poster grid or a list
 - XMLTV guides (plain, gzip or xz), up to five per playlist, the first one winning for a channel: automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
+- Last channel and a sleep timer (30, 60 or 90 minutes) in the playback options
 - Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection (a stream that never opens is retried once; one that keeps dying is given up after five tries)
 - Stream properties and playback statistics (frame rate, dropped frames, audio interruptions, buffer) in the playback options
 - Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface. On a TV, picture-in-picture is off unless you switch it on in Settings
@@ -49,6 +51,7 @@ QuackTV uses the device's own hardware video decoders, so it needs nothing speci
 | In a film: Left / Right, rewind / forward | Skip 10 seconds (options move to Down, the list opens with OK twice) |
 | Up / Down, CH+ / CH- | Next / previous channel |
 | 0-9 | Channel number |
+| Last channel (if the remote has it) | Back to the channel watched before |
 | Play/Pause, Stop | As labelled |
 | Back | Close what is open, then leave live TV |
 
