@@ -20,7 +20,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Continue watching list for unfinished films | yes | yes | yes |
 | Hide, rename, merge and move categories; move single channels; undo | yes | yes | yes |
 | Edit many categories in one go | yes | yes | yes |
-| Select or unselect all listed categories | yes | yes | yes (all categories) |
+| Select or unselect all listed categories | yes | yes | yes |
 
 ## TV guide
 
@@ -47,7 +47,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Playback statistics over the picture (frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |
 | Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | yes, where the device has the system |
-| Small floating player | mini player | mini player | picture-in-picture |
+| Small floating player | mini player | mini player | picture-in-picture (on a TV, off until switched on) |
 
 ## App
 

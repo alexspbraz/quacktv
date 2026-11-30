@@ -14,7 +14,7 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 ## Features
 
 - M3U and extended M3U playlists from a web address or a file, several at once, refreshed automatically
-- Categories you can hide, rename and move (single channels too), with select all and unselect all, favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
+- Categories you can hide, rename and move (single channels too), with a search box, tick boxes for choosing several, select all and unselect all, favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
 - Xtream Codes login (server, username, password) as well as M3U addresses and files
 - Reminders from the guide: a notification shortly before the programme (a minute or two) and, with the app open, a prompt to watch it (televisions show only the prompt). Without the exact-alarm permission, a notification on a sleeping device can be late
 - Series grouped into shows, seasons and episodes (from Xtream, or from names like `Show S01E02` in a playlist); films and series as a poster grid or a list
@@ -22,7 +22,7 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
 - Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection (a stream that never opens is retried once; one that keeps dying is given up after five tries)
 - Stream properties and playback statistics (frame rate, dropped frames, audio interruptions, buffer) in the playback options
-- Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface
+- Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface. On a TV, picture-in-picture is off unless you switch it on in Settings
 - English and European Portuguese (Settings → Language); [add your language](TRANSLATING.md) with one file
 - Encrypted playlist addresses, redacted local log, backup and restore (the same file works with the Windows and Linux apps)
 

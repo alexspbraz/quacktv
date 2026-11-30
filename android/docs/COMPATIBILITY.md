@@ -130,3 +130,9 @@ The emulator's `10.0.2.2` route corrupted 3 of 4 downloads of the same file. Use
 
 With the release build: stream properties and the statistics overlay on an H.264 MP4, a refused address given up after
 one retry, and Select all / Unselect all on three categories. Not tried on a TV with these, or on real hardware.
+
+## Category editor and picture-in-picture on TV (Android 16 phone emulator, 2026-11-30)
+
+Category search and ticking several were tried in portrait and, with the TV interface, in landscape. With the TV
+interface, Home gave no picture-in-picture window with the setting off and one with it on. Not tried on a real TV; the
+TV emulator used here has no picture-in-picture.

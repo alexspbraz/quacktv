@@ -69,6 +69,13 @@ class MainActivity : ComponentActivity() {
     }
     private val canPip by lazy { Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
 
+    /** A television (or the TV interface) only gets picture-in-picture when the user has switched it on. */
+    private val pipAllowed: Boolean
+        get() {
+            val settings = vm.settings.value
+            return canPip && (settings.tvPictureInPicture || !(television || settings.interfaceMode == 1))
+        }
+
     private val pipReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.getIntExtra("step", 0)) {
@@ -95,6 +102,10 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             vm.player.map { it.playing }.distinctUntilChanged().collect { updatePip() }
+        }
+        // Switching the setting (or the interface) must reach Android at once: it enters by itself from version 12.
+        lifecycleScope.launch {
+            vm.settings.map { it.tvPictureInPicture to it.interfaceMode }.distinctUntilChanged().collect { updatePip() }
         }
 
         if (savedInstanceState == null) openFrom(intent)
@@ -156,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     action(1, android.R.drawable.ic_media_next, tr("Next channel")),
                 ),
             )
-        if (Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(videoVisible && playing)
+        if (Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(pipAllowed && videoVisible && playing)
         return builder.build()
     }
 
@@ -184,7 +195,7 @@ class MainActivity : ComponentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // Android 12 and later enter by themselves (see setAutoEnterEnabled).
-        if (Build.VERSION.SDK_INT in 26..30 && canPip && videoVisible && vm.player.value.playing) {
+        if (Build.VERSION.SDK_INT in 26..30 && pipAllowed && videoVisible && vm.player.value.playing) {
             runCatching { enterPictureInPictureMode(pipParams()) }
         }
     }

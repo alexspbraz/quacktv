@@ -33,6 +33,8 @@ data class Settings(
     val sortByName: Boolean = false,
     val startOnLastChannel: Boolean = false,
     val backgroundAudio: Boolean = false,
+    /** Off by default: it works poorly on Android TV. Phones and tablets always have picture-in-picture. */
+    val tvPictureInPicture: Boolean = false,
     /** 0 automatic, 1 TV, 2 mobile. */
     val interfaceMode: Int = 0,
     /** Correction for guides with wrong times, in hours. */
@@ -69,6 +71,7 @@ private val fields: List<Field<*>> = listOf(
     Field(booleanPreferencesKey("background"), { it.backgroundAudio }, { s, v -> s.copy(backgroundAudio = v) }),
     Field(intPreferencesKey("interface"), { it.interfaceMode }, { s, v -> s.copy(interfaceMode = v) }),
     Field(intPreferencesKey("guideOffset"), { it.guideOffsetHours }, { s, v -> s.copy(guideOffsetHours = v) }),
+    Field(booleanPreferencesKey("tvPip"), { it.tvPictureInPicture }, { s, v -> s.copy(tvPictureInPicture = v) }),
     Field(booleanPreferencesKey("overscan"), { it.overscan }, { s, v -> s.copy(overscan = v) }),
     Field(stringPreferencesKey("languageTag"), { it.language }, { s, v -> s.copy(language = v) }),
     Field(booleanPreferencesKey("posterGrid"), { it.posterGrid }, { s, v -> s.copy(posterGrid = v) }),
@@ -112,7 +115,7 @@ object Backup {
             .put("subtitleSize", prefs.subtitlePercent).put("aspect", prefs.aspect).put("light", prefs.lightTheme)
             .put("logos", prefs.showLogos).put("sortByName", prefs.sortByName).put("startOnLast", prefs.startOnLastChannel)
             .put("background", prefs.backgroundAudio).put("guideOffset", prefs.guideOffsetHours).put("overscan", prefs.overscan).put("language", prefs.language)
-            .put("posterGrid", prefs.posterGrid)
+            .put("posterGrid", prefs.posterGrid).put("tvPip", prefs.tvPictureInPicture)
         return JSONObject().put("version", 1).put("playlists", playlists).put("settings", settings).toString(2)
     }
 
@@ -181,6 +184,7 @@ object Backup {
                     backgroundAudio = j.optBoolean("background", s.backgroundAudio),
                     guideOffsetHours = j.optInt("guideOffset", s.guideOffsetHours), overscan = j.optBoolean("overscan", s.overscan),
                     language = j.optString("language", s.language), posterGrid = j.optBoolean("posterGrid", s.posterGrid),
+                    tvPictureInPicture = j.optBoolean("tvPip", s.tvPictureInPicture),
                 )
             }
         }

@@ -20,6 +20,9 @@ channel → Choose guide channel.
 
 **Multicast does not play** Needs a network that carries multicast; many Wi-Fi routers filter it.
 
+**Pressing Home on a TV stops the video instead of shrinking it** Picture-in-picture is off on TVs by default.
+Switch on Settings → Picture-in-picture on TV. It does not work well on every TV.
+
 **"Pick a file" does nothing useful on TV** Many boxes have no file picker. Use a web address.
 
 **Reporting a problem** Settings → Export log. Addresses and passwords are removed from it.

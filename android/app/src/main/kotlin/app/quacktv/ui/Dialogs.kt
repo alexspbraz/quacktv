@@ -2,11 +2,13 @@ package app.quacktv.ui
 
 import app.quacktv.playback.DeviceDrm
 
+import app.quacktv.core.fold
 import app.quacktv.tr
 import app.quacktv.Language
 import android.Manifest
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import androidx.core.app.NotificationManagerCompat
 import app.quacktv.core.ReminderRules
@@ -18,6 +20,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -477,6 +481,7 @@ private fun NameDialog(vm: AppViewModel, title: String, initial: String, offerCa
 }
 
 /** Every category of the current playlist; choosing one offers to hide, rename or move it. */
+@kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val groups by vm.allGroups.collectAsStateWithLifecycle()
@@ -484,6 +489,11 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var renaming by remember { mutableStateOf<String?>(null) }
     // Null unless several categories are being picked to change together.
     var picked by remember { mutableStateOf<Set<String>?>(null) }
+    var search by remember { mutableStateOf("") }
+    // The sections to move to are listed only when asked for: they would push the categories away.
+    var moving by remember { mutableStateOf(false) }
+    // What is listed; Select all and Unselect all act on these.
+    val listed = groups.filter { fold(search.trim()) in fold(it.grp) }
     val first = remember { FocusRequester() }
     LaunchedEffect(groups.isNotEmpty(), chosen, renaming) { runCatching { first.requestFocus() } }
 
@@ -510,35 +520,50 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             Text(tr("This playlist has no categories."))
         } else {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                item {
-                    Line(if (picked == null) tr("Select several") else tr("Done")) { picked = if (picked == null) emptySet() else null }
-                }
+                // Everything scrolls together: on a short screen fixed parts would leave no room for the categories.
                 item {
                     Column {
-                        // Shows or hides every category at once.
-                        Line(tr("Select all")) { vm.setGroups(groups.map { it.grp }.toSet(), false); picked = null }
-                        Line(tr("Unselect all")) { vm.setGroups(groups.map { it.grp }.toSet(), true); picked = null }
-                    }
-                }
-                picked?.takeIf { it.isNotEmpty() }?.let { names ->
-                    item {
-                        Column {
-                            Line(tr("Show selected")) { vm.setGroups(names, false); picked = null }
-                            Line(tr("Hide selected")) { vm.setGroups(names, true); picked = null }
-                            for (kind in listOf(Kind.LIVE, Kind.VOD, Kind.RADIO)) {
-                                Line(tr("Move selected to %s", sectionName(kind))) { vm.moveGroups(names, kind); picked = null }
+                    Field(search, tr("Search categories")) { search = it }
+                    // Compact buttons so the ticked categories stay close.
+                    FlowRow {
+                        @Composable
+                        fun action(text: String, run: () -> Unit) {
+                            TextButton(run, Modifier.focusRing(20.dp)) { Text(text) }
+                        }
+                        action(if (picked == null) tr("Select several") else tr("Done")) { picked = if (picked == null) emptySet() else null }
+                        // While picking they tick the listed categories; otherwise they show or hide them.
+                        action(tr("Select all")) {
+                            val names = listed.map { it.grp }.toSet()
+                            picked?.let { picked = it + names } ?: vm.setGroups(names, false)
+                        }
+                        action(tr("Unselect all")) {
+                            val names = listed.map { it.grp }.toSet()
+                            picked?.let { picked = it - names } ?: vm.setGroups(names, true)
+                        }
+                        picked?.takeIf { it.isNotEmpty() }?.let { names ->
+                            action(tr("Show selected")) { vm.setGroups(names, false); picked = null }
+                            action(tr("Hide selected")) { vm.setGroups(names, true); picked = null }
+                            action(tr("Move selected…")) { moving = !moving }
+                            if (moving) {
+                                for (kind in listOf(Kind.LIVE, Kind.VOD, Kind.RADIO)) {
+                                    action(tr("Move selected to %s", sectionName(kind))) { vm.moveGroups(names, kind); picked = null; moving = false }
+                                }
                             }
                         }
                     }
+                    picked?.let { Text(tr("%s selected", it.size), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary) }
+                    }
                 }
-                items(groups, key = { "${it.kind}/${it.grp}" }) { g ->
+                items(listed, key = { "${it.kind}/${it.grp}" }) { g ->
                     // A heading over the first category of each section.
-                    if (groups.first { it.kind == g.kind } == g) {
+                    if (listed.first { it.kind == g.kind } == g) {
                         Text(sectionName(g.kind), Modifier.padding(16.dp, 12.dp), color = MaterialTheme.colorScheme.primary)
                     }
+                    // A box in front of the name while picking: colour alone did not show what was chosen.
+                    val box = picked?.let { if (g.grp in it) "☑  " else "☐  " }.orEmpty()
                     Line(
-                        "${g.grp} (${g.count})",
-                        if (g.kind == groups.first().kind && g.grp == groups.first().grp) Modifier.focusRequester(first) else Modifier,
+                        "$box${g.grp} (${g.count})",
+                        if (g == listed.first()) Modifier.focusRequester(first) else Modifier,
                         value = if (g.hidden) tr("Not shown") else tr("Shown"),
                         selected = picked?.contains(g.grp) == true,
                     ) {
@@ -626,7 +651,12 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
         SettingItem(title, onOff(value)) { vm.update { change(!value) } }
     val languages = listOf("", "en", "pt", "es", "fr", "de", "it")
 
-    return listOf(
+    // Offered where it applies: on a television, or with the TV interface.
+    val onTv = s.interfaceMode == 1 ||
+        context.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
+    return listOfNotNull(
         SettingItem(tr("Play an address")) { vm.status.value = null; dialog = "address" },
         SettingItem(tr("Edit categories")) { dialog = "categories" },
         SettingItem(tr("Reminders"), pending.size.takeIf { it > 0 }?.toString()) { dialog = "reminders" },
@@ -645,6 +675,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
         SettingItem(tr("Subtitle size"), "${s.subtitlePercent}%") { vm.update { it.copy(subtitlePercent = cycle(listOf(75, 100, 125, 150), it.subtitlePercent)) } },
         toggle(tr("Resume last channel at start"), s.startOnLastChannel) { v -> s.copy(startOnLastChannel = v) },
         toggle(tr("Keep audio playing in background"), s.backgroundAudio) { v -> s.copy(backgroundAudio = v) },
+        if (onTv) toggle(tr("Picture-in-picture on TV"), s.tvPictureInPicture) { v -> s.copy(tvPictureInPicture = v) } else null,
         toggle(tr("Light theme (phone and tablet)"), s.lightTheme) { v -> s.copy(lightTheme = v) },
         toggle(tr("Channel logos"), s.showLogos) { v -> s.copy(showLogos = v) },
         toggle(tr("Poster grid for films and series"), s.posterGrid) { v -> s.copy(posterGrid = v) },
