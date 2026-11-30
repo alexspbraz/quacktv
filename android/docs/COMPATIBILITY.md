@@ -125,3 +125,8 @@ subtitle loading, programme search dialog, manual guide mapping, background audi
 ## Emulator network warning
 
 The emulator's `10.0.2.2` route corrupted 3 of 4 downloads of the same file. Use `adb reverse` for tests.
+
+## Stream properties, statistics and category buttons (Android 16 phone emulator, 2026-11-30)
+
+With the release build: stream properties and the statistics overlay on an H.264 MP4, a refused address given up after
+one retry, and Select all / Unselect all on three categories. Not tried on a TV with these, or on real hardware.
