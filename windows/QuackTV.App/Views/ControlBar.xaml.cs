@@ -50,11 +50,21 @@ public partial class ControlBar : UserControl
 
     private void OnScrubEnd(object sender, DragCompletedEventArgs e) => ((PlayerViewModel)DataContext).Scrubbing = false;
 
-    private void OnOptions(object sender, RoutedEventArgs e)
+    private void OnOptions(object sender, RoutedEventArgs e) => ShowOptions((UIElement)sender, PlacementMode.Top);
+
+    /// <summary>The playback menu, from its button or from a right click on the picture.</summary>
+    public void ShowOptions(UIElement target, PlacementMode placement)
     {
-        var menu = BuildOptions((PlayerViewModel)DataContext);
-        menu.PlacementTarget = (UIElement)sender;
-        menu.Placement = PlacementMode.Top;
+        var player = (PlayerViewModel)DataContext;
+        var window = Window.GetWindow(this)!;
+        var menu = BuildOptions(player);
+        var properties = new MenuItem { Header = L.T("Stream properties"), IsEnabled = player.CanShowProperties };
+        properties.Click += (_, _) => MessageBox.Show(window, player.StreamProperties(), L.T("Stream properties"));
+        menu.Items.Add(properties);
+        // A menu takes its font from what it opens on, and the button's is the icon font: text came out as squares.
+        menu.FontFamily = window.FontFamily;
+        menu.PlacementTarget = target;
+        menu.Placement = placement;
         menu.Closed += (_, _) => MenuOpen = false;
         MenuOpen = true;
         menu.IsOpen = true;
@@ -100,6 +110,10 @@ public partial class ControlBar : UserControl
         var buffer = Section(menu, L.T("Network buffer"));
         foreach (var seconds in new[] { 0, 2, 5, 10 })
             Choice(buffer, seconds == 0 ? L.T("Automatic") : L.F("{0} seconds", seconds), player.BufferSeconds == seconds, () => player.BufferSeconds = seconds);
+
+        var stats = new MenuItem { Header = L.T("Playback statistics"), IsCheckable = true, IsChecked = player.ShowStats };
+        stats.Click += (_, _) => player.ShowStats = stats.IsChecked;
+        menu.Items.Add(stats);
 
         return menu;
     }

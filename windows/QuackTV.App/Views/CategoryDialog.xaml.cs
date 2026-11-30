@@ -38,9 +38,15 @@ public partial class CategoryDialog : Window
 
     private IReadOnlyList<string> Selected => Categories.SelectedItems.Cast<Item>().Select(i => i.Name).ToList();
 
-    private async Task Apply(Func<IReadOnlyList<string>, Task> change)
+    // Ticks or unticks every category listed, so a search narrows what they change.
+    private async void OnSelectAll(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsHiddenAsync(n, false), Listed);
+    private async void OnUnselectAll(object sender, RoutedEventArgs e) => await Apply(n => _model.SetGroupsHiddenAsync(n, true), Listed);
+
+    private IReadOnlyList<string> Listed => Categories.Items.Cast<Item>().Select(i => i.Name).ToList();
+
+    private async Task Apply(Func<IReadOnlyList<string>, Task> change, IReadOnlyList<string>? listed = null)
     {
-        var names = Selected;
+        var names = listed ?? Selected;
         if (names.Count == 0) return;
         IsEnabled = false; // one change at a time
         await change(names);

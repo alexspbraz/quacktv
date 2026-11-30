@@ -63,6 +63,12 @@ public partial class MainWindow : Window
         {
             if (e.ChangedButton == MouseButton.Left && OverVideo(e)) ToggleFullscreen();
         };
+        PreviewMouseRightButtonUp += (_, e) =>
+        {
+            if (!OverVideo(e)) return;
+            Bar.ShowOptions(Video, PlacementMode.MousePoint);
+            e.Handled = true;
+        };
         PreviewMouseWheel += (_, e) =>
         {
             if (!OverVideo(e)) return;
@@ -270,6 +276,10 @@ public partial class MainWindow : Window
             _overlay.PreviewKeyDown += OnKey;
             _overlay.Closed += (_, _) => _overlay = null;
             _overlay.MouseWheel += (_, e) => _player.Volume += Math.Sign(e.Delta) * 5;
+            _overlay.MouseRightButtonUp += (_, e) =>
+            {
+                if (!_overlay.Bar.IsMouseOver) _overlay.Bar.ShowOptions(_overlay, PlacementMode.MousePoint);
+            };
             _overlay.MouseDoubleClick += (_, e) =>
             {
                 if (!_overlay.Bar.IsMouseOver) ToggleFullscreen();

@@ -8,7 +8,10 @@ public sealed class ReconnectPolicy
     private static readonly string[] Recordings = [".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".flv", ".mpg", ".mpeg", ".m4v", ".mp3"];
     private DateTimeOffset? _playingSince;
 
-    public static int MaxAttempts => DelaySeconds.Length;
+    /// <summary>A stream that never opened is tried once more; one that played and dropped gets every attempt.</summary>
+    public int Limit => Played ? DelaySeconds.Length : 1;
+    /// <summary>The picked stream has opened at least once.</summary>
+    public bool Played { get; private set; }
     public int Attempt { get; private set; }
 
     /// <param name="failed">True for an error, false for a normal end of stream.</param>
@@ -26,10 +29,11 @@ public sealed class ReconnectPolicy
     public void Reset()
     {
         Attempt = 0;
+        Played = false;
         _playingSince = null;
     }
 
-    public void Playing(DateTimeOffset now) => _playingSince = now;
+    public void Playing(DateTimeOffset now) => (Played, _playingSince) = (true, now);
 
     /// <returns>How long to wait before the next attempt, or null to give up.</returns>
     public TimeSpan? Next(DateTimeOffset now)
@@ -37,6 +41,6 @@ public sealed class ReconnectPolicy
         // A stream that ran for a while starts over; one that drops straight away keeps counting.
         if (_playingSince is { } since && now - since >= StableAfter) Attempt = 0;
         _playingSince = null;
-        return Attempt < DelaySeconds.Length ? TimeSpan.FromSeconds(DelaySeconds[Attempt++]) : null;
+        return Attempt < Limit ? TimeSpan.FromSeconds(DelaySeconds[Attempt++]) : null;
     }
 }

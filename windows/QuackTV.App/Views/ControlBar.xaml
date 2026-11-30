@@ -48,7 +48,7 @@
                     </Style>
                 </Button.Style>
             </Button>
-            <Slider x:Name="VolumeSlider" Width="110" Maximum="100" VerticalAlignment="Center" Margin="4,0,12,0"
+            <Slider x:Name="VolumeSlider" Width="110" Maximum="100" VerticalAlignment="Center" Margin="4,0,12,0" IsMoveToPointEnabled="True"
                     Value="{Binding Volume}" AutomationProperties.Name="{l:T 'Volume'}" />
         </StackPanel>
         <!-- Last, so it fills what is left; on its own row when the window is narrow. -->

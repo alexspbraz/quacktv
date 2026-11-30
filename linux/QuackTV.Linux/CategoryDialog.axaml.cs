@@ -29,6 +29,9 @@ public sealed partial class CategoryDialog : Window
         VodButton.Click += async (_, _) => await Apply(n => _model.SetGroupsKindAsync(n, ChannelKind.Vod));
         LiveButton.Click += async (_, _) => await Apply(n => _model.SetGroupsKindAsync(n, ChannelKind.Live));
         RadioButton.Click += async (_, _) => await Apply(n => _model.SetGroupsKindAsync(n, ChannelKind.Radio));
+        // Ticks or unticks every category listed, so a search narrows what they change.
+        SelectAllButton.Click += async (_, _) => await Apply(n => _model.SetGroupsHiddenAsync(n, false), Listed);
+        UnselectAllButton.Click += async (_, _) => await Apply(n => _model.SetGroupsHiddenAsync(n, true), Listed);
         RenameButton.Click += async (_, _) => await Rename();
         ResetButton.Click += async (_, _) =>
         {
@@ -54,9 +57,11 @@ public sealed partial class CategoryDialog : Window
 
     private IReadOnlyList<string> Selected => Categories.SelectedItems?.OfType<Item>().Select(i => i.Name).ToList() ?? [];
 
-    private async Task Apply(Func<IReadOnlyList<string>, Task> change)
+    private IReadOnlyList<string> Listed => Categories.Items.OfType<Item>().Select(i => i.Name).ToList();
+
+    private async Task Apply(Func<IReadOnlyList<string>, Task> change, IReadOnlyList<string>? listed = null)
     {
-        var names = Selected;
+        var names = listed ?? Selected;
         if (names.Count == 0) return;
         IsEnabled = false; // one change at a time
         await change(names);

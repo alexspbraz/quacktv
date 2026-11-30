@@ -11,6 +11,10 @@
             <TextBox x:Name="SearchBox" TextChanged="OnSearch" AutomationProperties.Name="{l:T 'Search categories'}" />
             <TextBlock Style="{StaticResource Placeholder}" Tag="{Binding ElementName=SearchBox}" Text="{l:T 'Search categories'}" />
         </Grid>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="{l:T 'Select all'}" Click="OnSelectAll" Margin="0,0,8,0" />
+            <Button Content="{l:T 'Unselect all'}" Click="OnUnselectAll" />
+        </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
             <Button Content="{l:T '_Undo all changes'}" Click="OnReset" ToolTip="{l:T 'Back to the playlist\'s own names and sections. Hidden categories stay hidden.'}" />
             <Button DockPanel.Dock="Right" Content="{l:T 'Close'}" IsCancel="True" IsDefault="True" MinWidth="90" />

@@ -24,14 +24,29 @@ public class PlaybackLogicTests
     public void Backs_off_and_gives_up()
     {
         var policy = new ReconnectPolicy();
+        policy.Playing(Start);
         var delays = Enumerable.Range(0, 6).Select(_ => policy.Next(Start)?.TotalSeconds).ToArray();
         Assert.Equal([1, 2, 4, 8, 8, null], delays);
+    }
+
+    [Fact]
+    public void A_stream_that_never_opened_is_tried_once_more_and_then_given_up()
+    {
+        var policy = new ReconnectPolicy();
+        Assert.Equal(1, policy.Next(Start)!.Value.TotalSeconds);
+        Assert.Null(policy.Next(Start.AddMinutes(1)));
+
+        policy.Playing(Start);
+        policy.Reset(); // another channel: what played before does not count for it
+        Assert.NotNull(policy.Next(Start));
+        Assert.Null(policy.Next(Start));
     }
 
     [Fact]
     public void Only_a_stream_that_stayed_up_earns_a_fresh_set_of_attempts()
     {
         var policy = new ReconnectPolicy();
+        policy.Playing(Start);
         policy.Next(Start);
         policy.Next(Start);
 

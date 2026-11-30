@@ -34,6 +34,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private Dictionary<string, string> _engineOptions = [];
     private readonly IUiTimer _progress = UiPlatform.Current.Timer(TimeSpan.FromMilliseconds(500));
     private double _position, _duration;
+    private readonly IUiTimer _stats = UiPlatform.Current.Timer(TimeSpan.FromSeconds(1));
     private bool _loaded, _scrubbing;
     private int _ticks;
     private double _resumed, _brokeAt;
@@ -67,6 +68,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             if (_last is { } last) Load(last.Url, last.Channel, _brokeAt);
         };
         _progress.Tick += () => ReadProgress();
+        _stats.Tick += () => DrawStats();
         _stall.Tick += () =>
         {
             _stall.Stop();
@@ -471,14 +473,17 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         if (_settings.AutoReconnect && _last is { } last && ReconnectPolicy.Applies(last.Url, failed, last.Channel?.Kind == ChannelKind.Vod) && _reconnect.Next(DateTimeOffset.UtcNow) is { } delay)
         {
             _player?.Command("stop");
-            Status = L.F("Reconnecting in {0} s (attempt {1} of {2})", (int)delay.TotalSeconds, _reconnect.Attempt, ReconnectPolicy.MaxAttempts);
+            Status = L.F("Reconnecting in {0} s (attempt {1} of {2})", (int)delay.TotalSeconds, _reconnect.Attempt, _reconnect.Limit);
             _retry.Interval = delay;
             _retry.Start();
             return;
         }
         _player?.Command("stop");
         Active = false;
-        Status = error is null ? L.T("Stream ended") : L.F("Can't play this stream: {0}", error);
+        var unreachable = !_reconnect.Played && _last is { } never && ReconnectPolicy.Applies(never.Url, true)
+            && (error == "loading failed" || error == L.T("the stream stopped responding"));
+        Status = unreachable ? L.T("Can't reach this stream.")
+            : error is null ? L.T("Stream ended") : L.F("Can't play this stream: {0}", error);
         Decoder = "";
     }
 
@@ -502,6 +507,39 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         ? "player: not started"
         : $"player: {_player.Get("mpv-version")}, hwdec {_player.Get("hwdec-current") ?? "-"}, video {_player.Get("video-codec") ?? "-"}, "
           + $"audio {_player.Get("audio-codec") ?? "-"}, dropped frames {_player.Get("frame-drop-count") ?? "-"}";
+
+    /// <summary>The usual player has a stream open, so there is something to describe.</summary>
+    public bool CanShowProperties => Active && _loaded && !_protectedActive && _player is not null;
+
+    /// <summary>What the playing stream is made of; no addresses.</summary>
+    public string StreamProperties() => CanShowProperties ? StreamInfo.Properties(_player!.Get) : "";
+
+    private bool _showStats;
+
+    /// <summary>Frame rate, dropped frames and sync, drawn by the engine over the picture.</summary>
+    public bool ShowStats
+    {
+        get => _showStats;
+        set
+        {
+            if (!Change(ref _showStats, value)) return;
+            if (value) _stats.Start();
+            else
+            {
+                _stats.Stop();
+                _player?.Command("show-text", "");
+            }
+            DrawStats();
+        }
+    }
+
+    private void DrawStats()
+    {
+        if (!_showStats || !CanShowProperties) return;
+        _player!.Set("osd-font-size", "24");
+        // show-text expands "$"; the time is a little over the timer's, so the text does not blink.
+        _player.Command("show-text", StreamInfo.Statistics(_player.Get).Replace("$", "$$"), "1500");
+    }
 
     private async void OpenFile()
     {
@@ -621,6 +659,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         RememberPosition();
         _progress.Stop();
+        _stats.Stop();
         _retry.Stop();
         _stall.Stop();
         _player?.Dispose();

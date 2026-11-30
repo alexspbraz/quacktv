@@ -539,6 +539,11 @@ public sealed partial class MainWindow : Window
         if (_player.CanSeek) items.Add(Item(L.T("Start from the beginning"), _player.StartOver));
         items.Add(new MenuItem { Header = L.T("Speed"), ItemsSource = speed, IsEnabled = _player.CanChangeSpeed });
         items.Add(new MenuItem { Header = L.T("Network buffer"), ItemsSource = buffer });
+        items.Add(Item(L.T("Playback statistics"), () => _player.ShowStats = !_player.ShowStats, _player.ShowStats));
+        var properties = Item(L.T("Stream properties"), async () =>
+            await new PromptDialog(L.T("Stream properties"), _player.StreamProperties()).ShowDialog<string?>(this));
+        properties.IsEnabled = _player.CanShowProperties;
+        items.Add(properties);
         Open((Control)sender!, items);
     }
 

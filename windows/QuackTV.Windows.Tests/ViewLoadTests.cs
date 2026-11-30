@@ -64,7 +64,7 @@ public class ViewLoadTests
                 }
                 var player = new QuackTV.Core.ViewModels.PlayerViewModel(() => 0, new QuackTV.Core.Settings.AppSettings(), () => { }, () => { });
                 var menu = ControlBar.BuildOptions(player);
-                Assert.Equal(["Audio track", "Subtitles", "Picture", "Speed", "Network buffer"],
+                Assert.Equal(["Audio track", "Subtitles", "Picture", "Speed", "Network buffer", "Playback statistics"],
                     menu.Items.OfType<MenuItem>().Select(i => (string)i.Header));
                 Assert.Equal("widevine", ((ComboBox)windows[^1].FindName("SystemBox")).SelectedValue);
                 Assert.Equal("https://host/license", ((TextBox)windows[^1].FindName("LicenseBox")).Text);
