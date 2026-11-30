@@ -13,14 +13,16 @@ Look at the log first (**Settings**, then **Open log folder**). **Copy diagnosti
 
 | What you see | Likely cause |
 |---|---|
-| "Can't play this stream: loading failed" | the server is down, the address has expired, or it refuses your region or app. Try the address in a browser or VLC. |
-| "Reconnecting in … (attempt n of 5)" | a live stream broke or went silent for 15 seconds |
-| "… is protected (DRM)" and a lock in the list | the channel is encrypted and QuackTV does not support that. Use the broadcaster's website or app. |
+| "Can't reach this stream." | the server is down, the address has expired, or it refuses your region or app. Try the address in a browser or VLC. |
+| "Reconnecting in … (attempt n of 5)" | a stream that was playing broke or went silent for 15 seconds |
+| "Reconnecting in … (attempt 1 of 1)" | the stream did not open; it is tried once more |
+| "… is protected (DRM)" and a lock in the list | the channel is encrypted. It plays only with a license your provider gives you, entered under **Protected channels** in the playlist's settings. Otherwise use the broadcaster's website or app. |
 | A black picture and no lock | the channel may be encrypted without the playlist saying so |
 | "That address is not a supported stream or file." | the address uses a protocol QuackTV does not accept |
 
 ## Picture or sound
 
+- To see what is happening, turn on **Playback statistics** in the options button (dropped and late frames, audio/video offset).
 - Stutter or a black picture: set **Settings**, **Hardware decoding** to "Off". If that helps, try another decoding method or graphics card.
 - Frequent buffering: raise the network buffer to 5 or 10 seconds.
 - No sound: check the mute button, then **Settings**, **Audio output**.

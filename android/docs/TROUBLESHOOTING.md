@@ -1,6 +1,7 @@
 # Troubleshooting (Android)
 
-**"This channel is protected (DRM)"** The stream is encrypted. QuackTV does not play protected streams.
+**"This channel is protected (DRM)"** The stream is encrypted. It plays only with a license your provider gives you:
+see [Protected channels](../README.md#protected-channels).
 
 **"This stream's format is not supported"** WMV/ASF and MMS are not supported. Other formats depend on the device:
 see Settings → Diagnostics.

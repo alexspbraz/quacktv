@@ -69,7 +69,9 @@ were looked at in Portuguese on the TV and phone emulators; other screens and er
 
 ## DRM
 
-Not supported, by design. Protected channels show a message.
+Protected channels show a message unless you enter your provider's license server for the playlist. Licensed
+playback was tried with public Widevine test streams on the phone and TV emulators, not on real devices or with a
+commercial provider.
 
 ## Large data (debug build, TV emulator on a Ryzen 7 PC)
 
@@ -86,7 +88,7 @@ The plan's 15 s import target was not met in this debug build and has not been m
 ## Release build (TV emulator)
 
 Cold start about 1.0 s; idle CPU 0% on Home; about 51 MB PSS while playing 720p HEVC (the emulator reports no
-graphics memory, so a real device will show more). APK per CPU type: 15–20 MB; universal: 58 MB.
+graphics memory, so a real device will show more). APK per CPU type: 15 to 20 MB; universal: 58 MB.
 
 The signed 1.0.0 release APK was also run on the phone emulator: playlist and guide import, live HLS, HEVC with
 5.1 AC3 audio opened from another app, settings, diagnostics and backup export.

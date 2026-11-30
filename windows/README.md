@@ -24,7 +24,7 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 | Films and series | a poster grid or a list; series grouped into shows, seasons and episodes |
 | Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites in your own order, recently watched, continue watching, sort by name |
 | TV guide | XMLTV (plain, `.gz` or `.xz`), up to five guides per playlist, what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
-| Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films |
+| Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films, stream properties and playback statistics |
 | Reminders | for a programme that has not started: a message one minute before, while QuackTV is running |
 | Window | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
 | Backup | save your setup to a file and restore it here, on Linux or on Android |
@@ -79,7 +79,9 @@ Get-FileHash .\QuackTV-x.y.z-setup.exe
 
 Right-click a channel to favourite it, hide it, move it or fix its guide match. Press **Ctrl+G** for the TV guide.
 
-The tabs above the categories separate **Live TV**, **VOD**, **Radio** and **All**. VOD and Radio appear only if the playlist has some. In **Edit categories** you can untick what you don't want to see, rename categories (two with the same name merge) and move them between tabs. Your changes stay after a playlist refresh. QuackTV guesses the type from the playlist, so move anything it gets wrong.
+The options button (the sliders), or a right click on the video, has the audio and subtitle tracks, the picture shape, **Stream properties** and **Playback statistics**. The statistics show frame rate, dropped and late frames, audio/video offset and buffered seconds over the picture.
+
+The tabs above the categories separate **Live TV**, **VOD**, **Radio** and **All**. VOD and Radio appear only if the playlist has some. In **Edit categories** you can untick what you don't want to see (**Select all** and **Unselect all** act on the categories listed, so search first to change only some), rename categories (two with the same name merge) and move them between tabs. Your changes stay after a playlist refresh. QuackTV guesses the type from the playlist, so move anything it gets wrong.
 
 **VOD** shows posters; **Grid** and **List** switch the view, and with logos turned off the posters are titles only. A playlist with series also has **Films** and **Series**. In Series, open a show, then a season, then an episode; the arrow button (or Backspace) goes back. In an M3U playlist, entries named like `Show S01E02` are grouped into that show. An Xtream show's episodes are downloaded when you first open it, and downloaded again at each refresh if you have a favourite, a watched episode or a film position in it. Search finds episodes already downloaded.
 
@@ -114,7 +116,7 @@ Main window, when not typing in a box:
 | Ctrl+D | Favourite the selected channel |
 | Enter | Play the selected channel, first search result or typed address |
 
-On the video, double-click for fullscreen and use the wheel for volume.
+On the video, double-click for fullscreen, use the wheel for volume and right-click for the options.
 
 TV guide window:
 
@@ -147,7 +149,7 @@ Limits of this player:
 
 - QuackTV comes with no channels or content. Use playlists and streams you have the right to watch.
 - Without a license entered for the playlist, DRM-protected channels don't play. They show a lock.
-- A live stream that fails or goes silent for 15 seconds is reconnected up to five times.
+- A live stream that was playing and then fails or goes silent for 15 seconds is reconnected up to five times. A stream that never opens is retried once and then reported as unreachable.
 - Seeking and speed control work for films, episodes and local files, not live channels.
 - In the author's tests, memory during 1080p playback was about 310 to 330 MB.
 
