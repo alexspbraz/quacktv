@@ -567,7 +567,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         if (!_showInfo || !Active || !_loaded || _protectedActive || _player is null) return;
         _player.Set("osd-font", OperatingSystem.IsWindows() ? "Consolas" : "monospace"); // fixed width, for the columns
-        _player.Set("osd-font-size", "20");
+        _player.Set("osd-font-size", "28");
         // show-text expands "$"; the time is a little over the timer's, so the text does not blink.
         _player.Command("show-text", StreamInfo.Columns(StreamInfo.Rows(_player.Get)).Replace("$", "$$"), "1500");
     }
