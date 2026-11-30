@@ -126,7 +126,7 @@ subtitle loading, programme search dialog, manual guide mapping, background audi
 
 The emulator's `10.0.2.2` route corrupted 3 of 4 downloads of the same file. Use `adb reverse` for tests.
 
-## Stream properties, statistics and category buttons (Android 16 phone emulator, 2026-11-30)
+## Version 1.0.0: stream properties, statistics and category buttons (Android 16 phone emulator, 2026-11-30)
 
 With the release build: stream properties and the statistics overlay on an H.264 MP4, a refused address given up after
 one retry, and Select all / Unselect all on three categories. Not tried on a TV with these, or on real hardware.
@@ -136,3 +136,10 @@ one retry, and Select all / Unselect all on three categories. Not tried on a TV 
 Category search and ticking several were tried in portrait and, with the TV interface, in landscape. With the TV
 interface, Home gave no picture-in-picture window with the setting off and one with it on. Not tried on a real TV; the
 TV emulator used here has no picture-in-picture.
+
+## Version 1.0.1 (emulators, 2026-11-30)
+
+On the Android 16 phone emulator: Last channel, the sleep timer (with its time shortened for the test), the update
+notice (with a build numbered older than the release), and Stream information over an H.264 MP4. On the Android TV
+emulator: the remote's last-channel key, the new playback options reached with the arrows, and the update dialog.
+None of it was tried on real hardware.

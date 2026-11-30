@@ -49,11 +49,11 @@ The app has been seen decoding with NVDEC (`nvdec-copy`) on an NVIDIA card under
 
 ## What has been tried
 
-The package was installed and played a test video on Ubuntu 26.04 and 24.04, Debian 13 and 12, Fedora 44 and Arch Linux, all running under WSL on a virtual display. Version 1.0.0 as released was installed and played again on Ubuntu 26.04 only.
+The package was installed and played a test video on Ubuntu 26.04 and 24.04, Debian 13 and 12, Fedora 44 and Arch Linux, all running under WSL on a virtual display. Versions 1.0.0 and 1.0.1 were installed and played again on Ubuntu 26.04 only.
 
 On Ubuntu under the same conditions, these were also tried: adding, renaming and removing playlists; categories and the category editor; search, favourites and logos; the guide, the timeline and guide matching; seeking, picture shape, fullscreen and the mini player; the settings window; English and Portuguese.
 
-Not tried: a real Linux desktop (GNOME, KDE and so on), sound, real IPTV streams, audio tracks and subtitles, the file pickers, saving or restoring a backup through the window, and what is new in 1.0.0 (the unreachable message, select and unselect all, stream information; only its menu entry has been seen).
+Not tried: a real Linux desktop (GNOME, KDE and so on), sound, real IPTV streams, audio tracks and subtitles, the file pickers, saving or restoring a backup through the window, and, of what is newer: the unreachable message, select and unselect all, the last channel, the sleep timer and the update notice. Stream information was seen over a test video.
 
 ## Notes
 
