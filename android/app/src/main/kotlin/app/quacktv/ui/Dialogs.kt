@@ -417,12 +417,8 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                 }
             }
             Line(tr("Load a subtitle file")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
-            val showStats by vm.engine.showStats.collectAsStateWithLifecycle()
-            Line(tr("Playback statistics"), value = if (showStats) tr("On") else tr("Off")) { vm.engine.showStats(!showStats) }
-            var properties by remember { mutableStateOf(emptyList<String>()) }
-            Line(tr("Stream properties")) { properties = if (properties.isEmpty()) vm.engine.properties() else emptyList() }
-            // Each line is focusable so a remote can scroll down to it.
-            properties.forEach { Line(it) {} }
+            val showInfo by vm.engine.showInfo.collectAsStateWithLifecycle()
+            Line(tr("Stream information"), value = if (showInfo) tr("On") else tr("Off")) { vm.engine.showInfo(!showInfo) }
             if (state.width > 0) Text(tr("Video %s", "${state.width}×${state.height}"), Modifier.padding(top = 8.dp))
         }
     }

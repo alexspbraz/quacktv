@@ -167,9 +167,9 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             }, minutes * 60_000L)
         }
     }
-    private val statsShown = MutableStateFlow(false)
-    /** Whether the statistics are drawn over the picture; kept from channel to channel. */
-    val showStats = statsShown.asStateFlow()
+    private val infoShown = MutableStateFlow(false)
+    /** Whether the stream information is drawn over the picture; kept from channel to channel. */
+    val showInfo = infoShown.asStateFlow()
     private var videoDecoder: String? = null
     private var audioUnderruns = 0
     /** Frames drawn and the time, at the last look: the difference is the measured frame rate. */
@@ -504,38 +504,20 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         }
     }
 
-    fun showStats(on: Boolean) {
-        statsShown.value = on
+    fun showInfo(on: Boolean) {
+        infoShown.value = on
     }
 
-    /** What the playing stream is made of, one fact a line; no addresses. Empty when nothing is loaded. */
-    fun properties(): List<String> {
+    /** What is playing and how it is going, as label and value; no addresses. Looked at once a second while shown. */
+    fun info(): List<Pair<String, String>> {
         val player = exo ?: return emptyList()
         val video = player.videoFormat
         val audio = player.audioFormat
         fun rate(bits: Int) = if (bits > 0) "${bits / 1000} kbit/s" else null
         fun join(vararg parts: String?) = parts.filterNotNull().joinToString(", ").ifEmpty { null }
-        val container = (video ?: audio)?.containerMimeType
-        val size = video?.takeIf { it.width > 0 }?.let { "${it.width}×${it.height}" }
-        val frames = video?.frameRate?.takeIf { it > 0 }?.let { "%.2f fps".format(it) }
-        val picture = join(video?.sampleMimeType, video?.codecs, rate(video?.bitrate ?: 0))
-        val sound = join(
-            audio?.sampleMimeType, audio?.sampleRate?.takeIf { it > 0 }?.let { "$it Hz" },
-            audio?.channelCount?.takeIf { it > 0 }?.let { "$it ch" }, rate(audio?.bitrate ?: 0),
-        )
-        return listOfNotNull(
-            container?.let { tr("Format: %s", it) },
-            picture?.let { tr("Video: %s", it) },
-            size?.let { tr("Resolution: %s", it) },
-            frames?.let { tr("Frame rate: %s", it) },
-            sound?.let { tr("Audio: %s", it) },
-            videoDecoder?.takeIf { video != null }?.let { tr("Decoding: %s", it) },
-        )
-    }
+        // "video/avc" reads as "avc"; the kind is already the label.
+        fun short(type: String?) = type?.substringAfter('/')
 
-    /** Looked at once a second while shown. */
-    fun statistics(): List<String> {
-        val player = exo ?: return emptyList()
         val counters = player.videoDecoderCounters
         counters?.ensureUpdated()
         val now = SystemClock.elapsedRealtime()
@@ -543,13 +525,23 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         val (before, then) = lastFrames
         lastFrames = rendered to now
         // A new decoder starts counting again, so a fall is not a rate.
-        val measured = if (then > 0 && now > then && rendered >= before) (rendered - before) * 1000f / (now - then) else null
-        return listOfNotNull(
-            measured?.let { tr("Frame rate: %s", "%.1f fps".format(it)) },
-            counters?.let { tr("Dropped frames: %s", it.droppedBufferCount) },
-            tr("Audio interruptions: %s", audioUnderruns),
-            tr("Buffered: %s", "%.1f s".format(player.totalBufferedDuration / 1000f)),
-        )
+        val measured = if (then > 0 && now > then && rendered >= before) "%.1f fps".format((rendered - before) * 1000f / (now - then)) else null
+        val stated = video?.frameRate?.takeIf { it > 0 }?.let { "%.2f fps".format(it) }
+
+        return listOf(
+            tr("Format") to short((video ?: audio)?.containerMimeType),
+            tr("Video") to join(short(video?.sampleMimeType), video?.codecs, rate(video?.bitrate ?: 0)),
+            tr("Resolution") to video?.takeIf { it.width > 0 }?.let { "${it.width}×${it.height}" },
+            tr("Frame rate") to if (stated != null && measured != null) tr("%s (now %s)", stated, measured) else stated ?: measured,
+            tr("Audio") to join(
+                short(audio?.sampleMimeType), audio?.sampleRate?.takeIf { it > 0 }?.let { "$it Hz" },
+                audio?.channelCount?.takeIf { it > 0 }?.let { "$it ch" }, rate(audio?.bitrate ?: 0),
+            ),
+            tr("Decoding") to videoDecoder?.takeIf { video != null },
+            tr("Dropped frames") to counters?.droppedBufferCount?.toString(),
+            tr("Audio interruptions") to audioUnderruns.toString(),
+            tr("Buffered") to "%.1f s".format(player.totalBufferedDuration / 1000f),
+        ).mapNotNull { (label, value) -> value?.let { label to it } }
     }
 
     fun setVolume(value: Float) {

@@ -43,8 +43,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
 | Automatic reconnect, with a switch to turn it off; given up after five tries if the stream keeps dying within two minutes | yes | yes | yes |
 | A stream that never opens is reported as unreachable after one retry | yes | yes | yes |
-| Stream properties (format, codecs, resolution, frame rate) | yes | yes | yes |
-| Playback statistics over the picture (frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
+| Stream information over the picture (format, codecs, resolution, frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |
 | Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | yes, where the device has the system |
 | Last channel: back to the one watched before | yes (L) | yes (L) | yes (playback options; the remote's last-channel button) |

@@ -564,11 +564,7 @@ public sealed partial class MainWindow : Window
         items.Add(new MenuItem { Header = L.T("Speed"), ItemsSource = speed, IsEnabled = _player.CanChangeSpeed });
         items.Add(new MenuItem { Header = L.T("Network buffer"), ItemsSource = buffer });
         items.Add(new MenuItem { Header = L.T("Sleep timer"), ItemsSource = sleep });
-        items.Add(Item(L.T("Playback statistics"), () => _player.ShowStats = !_player.ShowStats, _player.ShowStats));
-        var properties = Item(L.T("Stream properties"), async () =>
-            await new PromptDialog(L.T("Stream properties"), _player.StreamProperties()).ShowDialog<string?>(this));
-        properties.IsEnabled = _player.CanShowProperties;
-        items.Add(properties);
+        items.Add(Item(L.T("Stream information"), () => _player.ShowInfo = !_player.ShowInfo, _player.ShowInfo));
         Open((Control)sender!, items);
     }
 

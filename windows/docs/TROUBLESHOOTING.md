@@ -22,7 +22,7 @@ Look at the log first (**Settings**, then **Open log folder**). **Copy diagnosti
 
 ## Picture or sound
 
-- To see what is happening, turn on **Playback statistics** in the options button (dropped and late frames, audio/video offset).
+- To see what is happening, turn on **Stream information** in the options button (dropped and late frames, audio/video offset).
 - Stutter or a black picture: set **Settings**, **Hardware decoding** to "Off". If that helps, try another decoding method or graphics card.
 - Frequent buffering: raise the network buffer to 5 or 10 seconds.
 - No sound: check the mute button, then **Settings**, **Audio output**.

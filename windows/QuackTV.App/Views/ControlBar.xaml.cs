@@ -58,9 +58,6 @@ public partial class ControlBar : UserControl
         var player = (PlayerViewModel)DataContext;
         var window = Window.GetWindow(this)!;
         var menu = BuildOptions(player);
-        var properties = new MenuItem { Header = L.T("Stream properties"), IsEnabled = player.CanShowProperties };
-        properties.Click += (_, _) => MessageBox.Show(window, player.StreamProperties(), L.T("Stream properties"));
-        menu.Items.Add(properties);
         // A menu takes its font from what it opens on, and the button's is the icon font: text came out as squares.
         menu.FontFamily = window.FontFamily;
         menu.PlacementTarget = target;
@@ -120,9 +117,9 @@ public partial class ControlBar : UserControl
         foreach (var minutes in new[] { 0, 30, 60, 90 })
             Choice(sleep, minutes == 0 ? L.T("Off") : L.F("{0} minutes", minutes), player.SleepMinutes == minutes, () => player.SleepMinutes = minutes);
 
-        var stats = new MenuItem { Header = L.T("Playback statistics"), IsCheckable = true, IsChecked = player.ShowStats };
-        stats.Click += (_, _) => player.ShowStats = stats.IsChecked;
-        menu.Items.Add(stats);
+        var info = new MenuItem { Header = L.T("Stream information"), IsCheckable = true, IsChecked = player.ShowInfo };
+        info.Click += (_, _) => player.ShowInfo = info.IsChecked;
+        menu.Items.Add(info);
 
         return menu;
     }

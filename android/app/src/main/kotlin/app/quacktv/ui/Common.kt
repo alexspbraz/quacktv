@@ -278,21 +278,30 @@ fun Video(vm: AppViewModel, modifier: Modifier = Modifier) {
             modifier = Modifier.matchParentSize(),
         )
         if (state.buffering) CircularProgressIndicator(color = Accent)
-        val showStats by vm.engine.showStats.collectAsStateWithLifecycle()
-        if (showStats && (state.playing || state.buffering)) {
-            var lines by remember { mutableStateOf(emptyList<String>()) }
+        val showInfo by vm.engine.showInfo.collectAsStateWithLifecycle()
+        if (showInfo && (state.playing || state.buffering)) {
+            var rows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
             LaunchedEffect(Unit) {
                 while (true) {
-                    lines = vm.engine.statistics()
+                    rows = vm.engine.info()
                     kotlinx.coroutines.delay(1000)
                 }
             }
-            if (lines.isNotEmpty()) {
-                Text(
-                    lines.joinToString("\n"), color = Color.White, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(8.dp),
-                )
+            if (rows.isNotEmpty()) {
+                val style = MaterialTheme.typography.bodySmall
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(12.dp)
+                        .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(6.dp)).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Two columns of single lines, so label and value stay level.
+                    Column {
+                        rows.forEach { Text(it.first, color = Color.LightGray, style = style, maxLines = 1) }
+                    }
+                    Column(Modifier.weight(1f, fill = false)) {
+                        rows.forEach { Text(it.second, color = Color.White, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
             }
         }
         state.message?.let {

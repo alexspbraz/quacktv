@@ -24,7 +24,7 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 | Films and series | a poster grid or a list; series grouped into shows, seasons and episodes |
 | Organising | Live TV, VOD and radio in separate tabs, categories you can rename, move or hide, search, favourites in your own order, recently watched, continue watching, sort by name |
 | TV guide | XMLTV (plain, `.gz` or `.xz`), up to five guides per playlist, what's on now and next, a timeline, programme search, automatic channel matching you can correct, time correction |
-| Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films, stream properties and playback statistics |
+| Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films, stream information over the picture |
 | Reminders | for a programme that has not started: a message one minute before, while QuackTV is running |
 | Window | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
 | Backup | save your setup to a file and restore it here, on Linux or on Android |
@@ -79,7 +79,7 @@ Get-FileHash .\QuackTV-x.y.z-setup.exe
 
 Right-click a channel to favourite it, hide it, move it or fix its guide match. Press **Ctrl+G** for the TV guide.
 
-The options button (the sliders), or a right click on the video, has **Last channel**, a **Sleep timer** (30, 60 or 90 minutes), the audio and subtitle tracks, the picture shape, **Stream properties** and **Playback statistics**. The statistics show frame rate, dropped and late frames, audio/video offset and buffered seconds over the picture.
+The options button (the sliders), or a right click on the video, has **Last channel**, a **Sleep timer** (30, 60 or 90 minutes), the audio and subtitle tracks, the picture shape, **Stream information**: format, codecs, resolution, frame rate, dropped and late frames, audio/video offset and buffered seconds, updated over the picture.
 
 The tabs above the categories separate **Live TV**, **VOD**, **Radio** and **All**. VOD and Radio appear only if the playlist has some. In **Edit categories** you can untick what you don't want to see (**Select all** and **Unselect all** act on the categories listed, so search first to change only some), rename categories (two with the same name merge) and move them between tabs. Your changes stay after a playlist refresh. QuackTV guesses the type from the playlist, so move anything it gets wrong.
 

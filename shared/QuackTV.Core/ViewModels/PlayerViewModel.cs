@@ -37,7 +37,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private readonly IUiTimer _sleep = UiPlatform.Current.Timer(TimeSpan.Zero);
     private DateTimeOffset _sleepAt;
     private int _sleepMinutes;
-    private readonly IUiTimer _stats = UiPlatform.Current.Timer(TimeSpan.FromSeconds(1));
+    private readonly IUiTimer _info = UiPlatform.Current.Timer(TimeSpan.FromSeconds(1));
     private bool _loaded, _scrubbing;
     private int _ticks;
     private double _resumed, _brokeAt;
@@ -71,7 +71,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             if (_last is { } last) Load(last.Url, last.Channel, _brokeAt);
         };
         _progress.Tick += () => ReadProgress();
-        _stats.Tick += () => DrawStats();
+        _info.Tick += () => DrawInfo();
         _sleep.Tick += FallAsleep;
         _stall.Tick += () =>
         {
@@ -544,37 +544,32 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Status = L.T("Stopped by the sleep timer.");
     }
 
-    /// <summary>The usual player has a stream open, so there is something to describe.</summary>
-    public bool CanShowProperties => Active && _loaded && !_protectedActive && _player is not null;
+    private bool _showInfo;
 
-    /// <summary>What the playing stream is made of; no addresses.</summary>
-    public string StreamProperties() => CanShowProperties ? StreamInfo.Properties(_player!.Get) : "";
-
-    private bool _showStats;
-
-    /// <summary>Frame rate, dropped frames and sync, drawn by the engine over the picture.</summary>
-    public bool ShowStats
+    /// <summary>What is playing and how it is going, drawn by the engine over the picture.</summary>
+    public bool ShowInfo
     {
-        get => _showStats;
+        get => _showInfo;
         set
         {
-            if (!Change(ref _showStats, value)) return;
-            if (value) _stats.Start();
+            if (!Change(ref _showInfo, value)) return;
+            if (value) _info.Start();
             else
             {
-                _stats.Stop();
+                _info.Stop();
                 _player?.Command("show-text", "");
             }
-            DrawStats();
+            DrawInfo();
         }
     }
 
-    private void DrawStats()
+    private void DrawInfo()
     {
-        if (!_showStats || !CanShowProperties) return;
-        _player!.Set("osd-font-size", "24");
+        if (!_showInfo || !Active || !_loaded || _protectedActive || _player is null) return;
+        _player.Set("osd-font", OperatingSystem.IsWindows() ? "Consolas" : "monospace"); // fixed width, for the columns
+        _player.Set("osd-font-size", "20");
         // show-text expands "$"; the time is a little over the timer's, so the text does not blink.
-        _player.Command("show-text", StreamInfo.Statistics(_player.Get).Replace("$", "$$"), "1500");
+        _player.Command("show-text", StreamInfo.Columns(StreamInfo.Rows(_player.Get)).Replace("$", "$$"), "1500");
     }
 
     private async void OpenFile()
@@ -695,7 +690,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         RememberPosition();
         _progress.Stop();
-        _stats.Stop();
+        _info.Stop();
         _sleep.Stop();
         _retry.Stop();
         _stall.Stop();
