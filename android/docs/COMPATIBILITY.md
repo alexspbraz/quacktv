@@ -1,6 +1,6 @@
 # What has been tested
 
-Date: 2026-11-29. Most of this was run on emulators (Android 16, x86_64: a TV image and a Pixel 7 image). The
+Dates: 2026-11-29 and 2026-11-30. Most of this was run on emulators (Android 16, x86_64: a TV image and a Pixel 7 image). The
 real tablet and phone sections say what was run on hardware. No TV or TV box has been tried yet, and multicast and
 audio passthrough are unproven.
 

@@ -14,13 +14,13 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 ## Features
 
 - M3U and extended M3U playlists from a web address or a file, several at once, refreshed automatically
-- Categories you can hide, rename and move (single channels too), favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
+- Categories you can hide, rename and move (single channels too), with select all and unselect all, favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
 - Xtream Codes login (server, username, password) as well as M3U addresses and files
 - Reminders from the guide: a notification shortly before the programme (a minute or two) and, with the app open, a prompt to watch it (televisions show only the prompt). Without the exact-alarm permission, a notification on a sleeping device can be late
 - Series grouped into shows, seasons and episodes (from Xtream, or from names like `Show S01E02` in a playlist); films and series as a poster grid or a list
 - XMLTV guides (plain, gzip or xz), up to five per playlist, the first one winning for a channel: automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
-- Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection
+- Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection (a stream that never opens is retried once; one that keeps dying is given up after five tries)
 - Stream properties and playback statistics (frame rate, dropped frames, audio interruptions, buffer) in the playback options
 - Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface
 - English and European Portuguese (Settings → Language); [add your language](TRANSLATING.md) with one file

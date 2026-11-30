@@ -14,7 +14,7 @@ Look at the log first (**Settings**, then **Open log folder**). **Copy diagnosti
 | What you see | Likely cause |
 |---|---|
 | "Can't reach this stream." | the server is down, the address has expired, or it refuses your region or app. Try the address in a browser or VLC. |
-| "Reconnecting in … (attempt n of 5)" | a stream that was playing broke or went silent for 15 seconds |
+| "Reconnecting in … (attempt n of 5)" | a stream that was playing broke or went silent for 15 seconds. The count starts over only after two minutes of steady playback |
 | "Reconnecting in … (attempt 1 of 1)" | the stream did not open; it is tried once more |
 | "… is protected (DRM)" and a lock in the list | the channel is encrypted. It plays only with a license your provider gives you, entered under **Protected channels** in the playlist's settings. Otherwise use the broadcaster's website or app. |
 | A black picture and no lock | the channel may be encrypted without the playlist saying so |

@@ -41,7 +41,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Subtitle size | yes | yes | yes |
 | Picture shape: original, 16:9, 4:3, 21:9, stretch, zoom | yes | yes | yes |
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
-| Automatic reconnect, with a switch to turn it off | yes | yes | yes |
+| Automatic reconnect, with a switch to turn it off; given up after five tries if the stream keeps dying within two minutes | yes | yes | yes |
 | A stream that never opens is reported as unreachable after one retry | yes | yes | yes |
 | Stream properties (format, codecs, resolution, frame rate) | yes | yes | yes |
 | Playback statistics over the picture (frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
