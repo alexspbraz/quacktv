@@ -702,8 +702,8 @@ public sealed class LibraryViewModel : INotifyPropertyChanged
         }
         var added = id is null;
         if (added) id = await Task.Run(() => _library.AddPlaylist(name, source, refreshHours));
-        if (epgHours is { } hours) await Task.Run(() => _library.SetGuideSettings(id.Value, epgAddress, hours));
-        if (setDrm) await Task.Run(() => _library.SetDrm(id.Value, drm));
+        if (epgHours is { } hours) await Task.Run(() => _library.SetGuideSettings(id!.Value, epgAddress, hours));
+        if (setDrm) await Task.Run(() => _library.SetDrm(id!.Value, drm));
 
         ReloadPlaylists(id);
         await ShowPlaylistAsync();
