@@ -149,7 +149,7 @@ Limits of this player:
 
 - QuackTV comes with no channels or content. Use playlists and streams you have the right to watch.
 - Without a license entered for the playlist, DRM-protected channels don't play. They show a lock.
-- A live stream that was playing and then fails or goes silent for 15 seconds is reconnected up to five times. A stream that never opens is retried once and then reported as unreachable.
+- A live stream that was playing and then fails or goes silent for 15 seconds is reconnected up to five times. A stream that keeps dying within two minutes is given up after those five. A stream that never opens is retried once and then reported as unreachable.
 - Seeking and speed control work for films, episodes and local files, not live channels.
 - In the author's tests, memory during 1080p playback was about 310 to 330 MB.
 

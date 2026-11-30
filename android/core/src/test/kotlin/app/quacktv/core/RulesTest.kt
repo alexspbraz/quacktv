@@ -102,6 +102,19 @@ class ReconnectPolicyTest {
         assertEquals(listOf(1000L, 2000L, 4000L, 8000L, 8000L, null), List(6) { p.next(0) })
     }
 
+    @Test fun aStreamThatKeepsDyingAfterAMinuteIsGivenUp() {
+        val p = ReconnectPolicy()
+        var now = 0L
+        var attempts = 0
+        while (attempts < 20) {
+            p.playing(now)
+            now += 60_000
+            if (p.next(now) == null) break
+            attempts++
+        }
+        assertEquals(5, attempts)
+    }
+
     @Test fun aStreamThatNeverOpenedIsTriedOnceMoreAndThenGivenUp() {
         val p = ReconnectPolicy()
         assertEquals(1000L, p.next(0))

@@ -143,7 +143,7 @@ class ReconnectPolicy {
 
     /** How long to wait before the next attempt in milliseconds, or null to give up. */
     fun next(nowMs: Long): Long? {
-        // A stream that ran for a while starts over; one that drops straight away keeps counting.
+        // Only a stream that held for two minutes starts over: one that keeps dying sooner is given up.
         playingSince?.let { if (nowMs - it >= STABLE_MS) attempt = 0 }
         playingSince = null
         return if (attempt < limit) delays[attempt++] * 1000L else null
@@ -151,7 +151,7 @@ class ReconnectPolicy {
 
     companion object {
         private val delays = intArrayOf(1, 2, 4, 8, 8)
-        private const val STABLE_MS = 30_000L
+        private const val STABLE_MS = 120_000L
         private val recordings = listOf(".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".flv", ".mpg", ".mpeg", ".m4v", ".mp3")
         /** [failed] is true for an error, false for a normal end of stream. */
         fun applies(url: String, failed: Boolean): Boolean {

@@ -4,7 +4,7 @@ namespace QuackTV.Core.Playback;
 public sealed class ReconnectPolicy
 {
     private static readonly int[] DelaySeconds = [1, 2, 4, 8, 8];
-    private static readonly TimeSpan StableAfter = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan StableAfter = TimeSpan.FromMinutes(2);
     private static readonly string[] Recordings = [".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".flv", ".mpg", ".mpeg", ".m4v", ".mp3"];
     private DateTimeOffset? _playingSince;
 
@@ -38,7 +38,7 @@ public sealed class ReconnectPolicy
     /// <returns>How long to wait before the next attempt, or null to give up.</returns>
     public TimeSpan? Next(DateTimeOffset now)
     {
-        // A stream that ran for a while starts over; one that drops straight away keeps counting.
+        // Only a stream that held for two minutes starts over: one that keeps dying sooner is given up.
         if (_playingSince is { } since && now - since >= StableAfter) Attempt = 0;
         _playingSince = null;
         return Attempt < Limit ? TimeSpan.FromSeconds(DelaySeconds[Attempt++]) : null;

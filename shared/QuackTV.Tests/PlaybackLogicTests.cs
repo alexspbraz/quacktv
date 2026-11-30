@@ -30,6 +30,21 @@ public class PlaybackLogicTests
     }
 
     [Fact]
+    public void A_stream_that_keeps_dying_after_a_minute_is_given_up()
+    {
+        var policy = new ReconnectPolicy();
+        var now = Start;
+        var attempts = 0;
+        for (; attempts < 20; attempts++)
+        {
+            policy.Playing(now);
+            now = now.AddSeconds(60);
+            if (policy.Next(now) is null) break;
+        }
+        Assert.Equal(5, attempts);
+    }
+
+    [Fact]
     public void A_stream_that_never_opened_is_tried_once_more_and_then_given_up()
     {
         var policy = new ReconnectPolicy();
