@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -277,6 +278,23 @@ fun Video(vm: AppViewModel, modifier: Modifier = Modifier) {
             modifier = Modifier.matchParentSize(),
         )
         if (state.buffering) CircularProgressIndicator(color = Accent)
+        val showStats by vm.engine.showStats.collectAsStateWithLifecycle()
+        if (showStats && (state.playing || state.buffering)) {
+            var lines by remember { mutableStateOf(emptyList<String>()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    lines = vm.engine.statistics()
+                    kotlinx.coroutines.delay(1000)
+                }
+            }
+            if (lines.isNotEmpty()) {
+                Text(
+                    lines.joinToString("\n"), color = Color.White, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(8.dp),
+                )
+            }
+        }
         state.message?.let {
             Text(
                 it, color = Color.White,

@@ -252,5 +252,18 @@
   "License headers, one per line as Name: value": "Cabeçalhos da licença, um por linha, como Nome: valor",
   "Protected playback on this device:": "Reprodução protegida neste dispositivo:",
   "not available": "não disponível",
-  "available": "disponível"
+  "available": "disponível",
+  "Select all": "Selecionar tudo",
+  "Unselect all": "Anular a seleção",
+  "Stream properties": "Propriedades da emissão",
+  "Playback statistics": "Estatísticas de reprodução",
+  "Format: %s": "Formato: %s",
+  "Video: %s": "Vídeo: %s",
+  "Resolution: %s": "Resolução: %s",
+  "Frame rate: %s": "Fotogramas por segundo: %s",
+  "Audio: %s": "Áudio: %s",
+  "Decoding: %s": "Descodificação: %s",
+  "Dropped frames: %s": "Fotogramas perdidos: %s",
+  "Audio interruptions: %s": "Interrupções de áudio: %s",
+  "Buffered: %s": "Em memória: %s"
 }

@@ -98,11 +98,23 @@ class ReconnectPolicyTest {
 
     @Test fun backsOffAndGivesUp() {
         val p = ReconnectPolicy()
+        p.playing(0)
         assertEquals(listOf(1000L, 2000L, 4000L, 8000L, 8000L, null), List(6) { p.next(0) })
+    }
+
+    @Test fun aStreamThatNeverOpenedIsTriedOnceMoreAndThenGivenUp() {
+        val p = ReconnectPolicy()
+        assertEquals(1000L, p.next(0))
+        assertEquals(null, p.next(60_000))
+        p.playing(0)
+        p.reset() // another channel: what played before does not count for it
+        assertEquals(1000L, p.next(0))
+        assertEquals(null, p.next(0))
     }
 
     @Test fun onlyAStreamThatStayedUpEarnsAFreshSet() {
         val p = ReconnectPolicy()
+        p.playing(0)
         p.next(0); p.next(0)
         p.playing(0)
         assertEquals(4000L, p.next(5_000))

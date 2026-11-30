@@ -125,13 +125,19 @@ class ReconnectPolicy {
     var attempt = 0
         private set
 
+    private var played = false
+    /** A stream that never opened is tried once more; one that played and dropped gets every attempt. */
+    val limit get() = if (played) delays.size else 1
+
     /** For a channel the user picked. */
     fun reset() {
         attempt = 0
+        played = false
         playingSince = null
     }
 
     fun playing(nowMs: Long) {
+        played = true
         playingSince = nowMs
     }
 
@@ -140,15 +146,13 @@ class ReconnectPolicy {
         // A stream that ran for a while starts over; one that drops straight away keeps counting.
         playingSince?.let { if (nowMs - it >= STABLE_MS) attempt = 0 }
         playingSince = null
-        return if (attempt < delays.size) delays[attempt++] * 1000L else null
+        return if (attempt < limit) delays[attempt++] * 1000L else null
     }
 
     companion object {
         private val delays = intArrayOf(1, 2, 4, 8, 8)
         private const val STABLE_MS = 30_000L
         private val recordings = listOf(".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".flv", ".mpg", ".mpeg", ".m4v", ".mp3")
-        val maxAttempts get() = delays.size
-
         /** [failed] is true for an error, false for a normal end of stream. */
         fun applies(url: String, failed: Boolean): Boolean {
             if ("://" !in url || url.startsWith("file:", true) || url.startsWith("content:", true)) return false

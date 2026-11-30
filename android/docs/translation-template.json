@@ -252,5 +252,18 @@
   "License headers, one per line as Name: value": "",
   "Protected playback on this device:": "",
   "not available": "",
-  "available": ""
+  "available": "",
+  "Select all": "",
+  "Unselect all": "",
+  "Stream properties": "",
+  "Playback statistics": "",
+  "Format: %s": "",
+  "Video: %s": "",
+  "Resolution: %s": "",
+  "Frame rate: %s": "",
+  "Audio: %s": "",
+  "Decoding: %s": "",
+  "Dropped frames: %s": "",
+  "Audio interruptions: %s": "",
+  "Buffered: %s": ""
 }

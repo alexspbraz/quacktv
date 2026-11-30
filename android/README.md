@@ -21,6 +21,7 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 - XMLTV guides (plain, gzip or xz), up to five per playlist, the first one winning for a channel: automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
 - Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection
+- Stream properties and playback statistics (frame rate, dropped frames, audio interruptions, buffer) in the playback options
 - Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface
 - English and European Portuguese (Settings → Language); [add your language](TRANSLATING.md) with one file
 - Encrypted playlist addresses, redacted local log, backup and restore (the same file works with the Windows and Linux apps)

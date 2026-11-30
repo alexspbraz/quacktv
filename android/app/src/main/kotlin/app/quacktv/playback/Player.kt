@@ -26,6 +26,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -148,6 +149,13 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     val states = state.asStateFlow()
 
     private val handler = Handler(Looper.getMainLooper())
+    private val statsShown = MutableStateFlow(false)
+    /** Whether the statistics are drawn over the picture; kept from channel to channel. */
+    val showStats = statsShown.asStateFlow()
+    private var videoDecoder: String? = null
+    private var audioUnderruns = 0
+    /** Frames drawn and the time, at the last look: the difference is the measured frame rate. */
+    private var lastFrames = 0 to 0L
     private val policy = ReconnectPolicy()
     private var settings = Settings()
     private var exo: ExoPlayer? = null
@@ -232,9 +240,20 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         }
         player.volume = state.value.volume
         player.addListener(listener)
+        player.addAnalyticsListener(analytics)
         exo = player
         playerState.value = player
         return player
+    }
+
+    private val analytics = object : AnalyticsListener {
+        override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+            videoDecoder = decoderName
+        }
+
+        override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+            audioUnderruns++
+        }
     }
 
     private val listener = object : Player.Listener {
@@ -329,7 +348,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             return
         }
         remember() // the reload continues where the film broke off
-        state.update { it.copy(message = reason + " " + tr("Reconnecting (%s/%s)…", policy.attempt, ReconnectPolicy.maxAttempts)) }
+        state.update { it.copy(message = reason + " " + tr("Reconnecting (%s/%s)…", policy.attempt, policy.limit)) }
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ load() }, delay)
     }
@@ -341,6 +360,9 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         asHls = false
         softwareDecoding = false
         drm = licence
+        videoDecoder = null
+        audioUnderruns = 0
+        lastFrames = 0 to 0L
         subtitle = null
         startAt = fromMs
         exo?.setPlaybackSpeed(1f)
@@ -462,6 +484,54 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             policy.reset()
             load()
         }
+    }
+
+    fun showStats(on: Boolean) {
+        statsShown.value = on
+    }
+
+    /** What the playing stream is made of, one fact a line; no addresses. Empty when nothing is loaded. */
+    fun properties(): List<String> {
+        val player = exo ?: return emptyList()
+        val video = player.videoFormat
+        val audio = player.audioFormat
+        fun rate(bits: Int) = if (bits > 0) "${bits / 1000} kbit/s" else null
+        fun join(vararg parts: String?) = parts.filterNotNull().joinToString(", ").ifEmpty { null }
+        val container = (video ?: audio)?.containerMimeType
+        val size = video?.takeIf { it.width > 0 }?.let { "${it.width}×${it.height}" }
+        val frames = video?.frameRate?.takeIf { it > 0 }?.let { "%.2f fps".format(it) }
+        val picture = join(video?.sampleMimeType, video?.codecs, rate(video?.bitrate ?: 0))
+        val sound = join(
+            audio?.sampleMimeType, audio?.sampleRate?.takeIf { it > 0 }?.let { "$it Hz" },
+            audio?.channelCount?.takeIf { it > 0 }?.let { "$it ch" }, rate(audio?.bitrate ?: 0),
+        )
+        return listOfNotNull(
+            container?.let { tr("Format: %s", it) },
+            picture?.let { tr("Video: %s", it) },
+            size?.let { tr("Resolution: %s", it) },
+            frames?.let { tr("Frame rate: %s", it) },
+            sound?.let { tr("Audio: %s", it) },
+            videoDecoder?.takeIf { video != null }?.let { tr("Decoding: %s", it) },
+        )
+    }
+
+    /** Looked at once a second while shown. */
+    fun statistics(): List<String> {
+        val player = exo ?: return emptyList()
+        val counters = player.videoDecoderCounters
+        counters?.ensureUpdated()
+        val now = SystemClock.elapsedRealtime()
+        val rendered = counters?.renderedOutputBufferCount ?: 0
+        val (before, then) = lastFrames
+        lastFrames = rendered to now
+        // A new decoder starts counting again, so a fall is not a rate.
+        val measured = if (then > 0 && now > then && rendered >= before) (rendered - before) * 1000f / (now - then) else null
+        return listOfNotNull(
+            measured?.let { tr("Frame rate: %s", "%.1f fps".format(it)) },
+            counters?.let { tr("Dropped frames: %s", it.droppedBufferCount) },
+            tr("Audio interruptions: %s", audioUnderruns),
+            tr("Buffered: %s", "%.1f s".format(player.totalBufferedDuration / 1000f)),
+        )
     }
 
     fun setVolume(value: Float) {

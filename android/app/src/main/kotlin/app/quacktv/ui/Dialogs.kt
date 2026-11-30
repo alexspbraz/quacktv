@@ -404,6 +404,12 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                 }
             }
             Line(tr("Load a subtitle file")) { pick.launchOr(arrayOf("*/*")) { vm.status.value = noPicker } }
+            val showStats by vm.engine.showStats.collectAsStateWithLifecycle()
+            Line(tr("Playback statistics"), value = if (showStats) tr("On") else tr("Off")) { vm.engine.showStats(!showStats) }
+            var properties by remember { mutableStateOf(emptyList<String>()) }
+            Line(tr("Stream properties")) { properties = if (properties.isEmpty()) vm.engine.properties() else emptyList() }
+            // Each line is focusable so a remote can scroll down to it.
+            properties.forEach { Line(it) {} }
             if (state.width > 0) Text(tr("Video %s", "${state.width}×${state.height}"), Modifier.padding(top = 8.dp))
         }
     }
@@ -506,6 +512,13 @@ fun CategoriesDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 item {
                     Line(if (picked == null) tr("Select several") else tr("Done")) { picked = if (picked == null) emptySet() else null }
+                }
+                item {
+                    Column {
+                        // Shows or hides every category at once.
+                        Line(tr("Select all")) { vm.setGroups(groups.map { it.grp }.toSet(), false); picked = null }
+                        Line(tr("Unselect all")) { vm.setGroups(groups.map { it.grp }.toSet(), true); picked = null }
+                    }
                 }
                 picked?.takeIf { it.isNotEmpty() }?.let { names ->
                     item {

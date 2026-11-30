@@ -7,7 +7,8 @@ see [Protected channels](../README.md#protected-channels).
 see Settings → Diagnostics.
 
 **"Cannot reach the stream" / "The server refused the stream"** The address is down, blocked in your country, or needs
-headers the playlist does not provide. The app retries 5 times (1, 2, 4, 8, 8 s).
+headers the playlist does not provide. A stream that never opened is retried once. One that was playing and
+dropped is retried 5 times (1, 2, 4, 8, 8 s).
 
 **Picture but no sound with a receiver** Turn off Settings → Audio passthrough.
 

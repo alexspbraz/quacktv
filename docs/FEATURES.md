@@ -20,7 +20,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Continue watching list for unfinished films | yes | yes | yes |
 | Hide, rename, merge and move categories; move single channels; undo | yes | yes | yes |
 | Edit many categories in one go | yes | yes | yes |
-| Select or unselect all listed categories | yes | yes | not yet |
+| Select or unselect all listed categories | yes | yes | yes (all categories) |
 
 ## TV guide
 
@@ -42,9 +42,9 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Picture shape: original, 16:9, 4:3, 21:9, stretch, zoom | yes | yes | yes |
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
 | Automatic reconnect, with a switch to turn it off | yes | yes | yes |
-| A stream that never opens is reported as unreachable after one retry | yes | yes | not yet |
-| Stream properties (format, codecs, resolution, frame rate) | yes | yes | not yet |
-| Playback statistics over the picture (dropped frames, audio/video offset, buffer) | yes | yes | not yet |
+| A stream that never opens is reported as unreachable after one retry | yes | yes | yes |
+| Stream properties (format, codecs, resolution, frame rate) | yes | yes | yes |
+| Playback statistics over the picture (frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |
 | Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | yes, where the device has the system |
 | Small floating player | mini player | mini player | picture-in-picture |
