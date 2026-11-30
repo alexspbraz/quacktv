@@ -458,13 +458,15 @@ fun UpdateDialog(vm: AppViewModel) {
     val version by vm.newVersion.collectAsStateWithLifecycle()
     val newer = version ?: return
     val context = LocalContext.current
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Sheet(
         tr("New version"), { vm.newVersion.value = null },
         confirm = {
             TextButton({
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PAGE))) }
                 vm.newVersion.value = null
-            }, Modifier.focusRing(20.dp)) { Text(tr("Open")) }
+            }, Modifier.focusRequester(first).focusRing(20.dp)) { Text(tr("Open")) }
         },
     ) {
         Text(tr("QuackTV %s is available.", newer) + "\n" + UpdateCheck.PAGE)
