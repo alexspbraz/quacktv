@@ -380,7 +380,9 @@ fun PlaybackDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
     Sheet(tr("Playback"), onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Line(tr("Picture"), Modifier.focusRequester(first), value = aspectName(settings.aspect)) {
+            // First, so a stuck picture is two presses away.
+            Line(tr("Reload channel"), Modifier.focusRequester(first)) { vm.engine.reload(); onDismiss() }
+            Line(tr("Picture"), value = aspectName(settings.aspect)) {
                 vm.update { it.copy(aspect = (it.aspect + 1) % ASPECTS) }
             }
             Line(if (state.volume == 0f) tr("Unmute") else tr("Mute")) { vm.engine.setVolume(if (state.volume == 0f) 1f else 0f) }
@@ -690,6 +692,7 @@ fun settingItems(vm: AppViewModel): List<SettingItem> {
         SettingItem(tr("Network buffer"), "${s.bufferSeconds} s") { vm.update { it.copy(bufferSeconds = cycle(listOf(2, 5, 10, 20, 30, 60), it.bufferSeconds)) } },
         SettingItem(tr("Audio decoder"), if (s.preferFfmpeg) tr("FFmpeg first") else tr("Device first")) { vm.update { it.copy(preferFfmpeg = !it.preferFfmpeg) } },
         toggle(tr("Audio passthrough to TV/receiver"), s.passthrough) { v -> s.copy(passthrough = v) },
+        SettingItem(tr("Video surface"), if (s.textureView) "TextureView" else tr("Standard")) { vm.update { it.copy(textureView = !it.textureView) } },
         toggle(tr("Reconnect automatically"), s.autoReconnect) { v -> s.copy(autoReconnect = v) },
         SettingItem(tr("Picture"), aspectName(s.aspect)) { vm.update { it.copy(aspect = (it.aspect + 1) % ASPECTS) } },
         SettingItem(tr("Audio language"), s.audioLanguage.ifEmpty { tr("Stream default") }) {

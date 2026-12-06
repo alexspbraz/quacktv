@@ -42,7 +42,6 @@ public sealed partial class SettingsWindow : Window
         Select(ThemeBox, settings.Theme);
         LogosBox.IsChecked = settings.ShowLogos;
         PlayLastBox.IsChecked = settings.PlayLastOnStart;
-        UpdatesBox.IsChecked = settings.CheckForUpdates;
         FullscreenBox.IsChecked = settings.StartFullscreen;
         TopmostBox.IsChecked = settings.AlwaysOnTop;
         ReconnectBox.IsChecked = settings.AutoReconnect;
@@ -147,7 +146,6 @@ public sealed partial class SettingsWindow : Window
         _settings.Theme = Chosen(ThemeBox, "Dark");
         _settings.ShowLogos = LogosBox.IsChecked == true;
         _settings.PlayLastOnStart = PlayLastBox.IsChecked == true;
-        _settings.CheckForUpdates = UpdatesBox.IsChecked == true;
         _settings.StartFullscreen = FullscreenBox.IsChecked == true;
         _settings.AlwaysOnTop = TopmostBox.IsChecked == true;
         _settings.AutoReconnect = ReconnectBox.IsChecked == true;

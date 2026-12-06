@@ -1,5 +1,7 @@
 # What each app has
 
+Linux support ends with desktop version 1.0.2.
+
 "not for this platform" means it would make no sense there.
 This table says what is built. What has been tested differs per app: see the [Windows](../windows/README.md),
 [Linux](../linux/README.md) and [Android](../android/docs/COMPATIBILITY.md) notes.
@@ -43,10 +45,12 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
 | Automatic reconnect, with a switch to turn it off; given up after five tries if the stream keeps dying within two minutes | yes | yes | yes |
 | A stream that never opens is reported as unreachable after one retry | yes | yes | yes |
+| A live channel whose picture freezes while the sound goes on is loaded again | yes, with automatic reconnect on | no | yes, with automatic reconnect on |
+| Reload channel button; choice of video surface | not for this platform | no | yes |
 | Streams with a bad security certificate are refused | yes, can be switched off | yes, can be switched off | yes, always |
 | Stream information over the picture (format, codecs, resolution, frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |
-| Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | yes, where the device has the system |
+| Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | no | yes, where the device has the system |
 | Last channel: back to the one watched before | yes (L) | yes (L) | yes (playback options; the remote's last-channel button) |
 | Sleep timer: 30, 60 or 90 minutes | yes | yes | yes |
 | Small floating player | mini player | mini player | picture-in-picture (on a TV, off until switched on) |
@@ -58,7 +62,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Dark and light themes, channel logos on or off | yes | yes | yes |
 | English and Portuguese (Portugal), more by adding one file | yes | yes | yes |
 | Start with the last channel | yes | yes | yes |
-| Notice of a newer version (off until switched on) | yes | yes | yes |
+| Notice of a newer version (off until switched on) | yes | no (final version) | yes |
 | Backup and restore, shared by all three apps | yes | yes | yes |
 | Diagnostics and a log with passwords removed | yes | yes | yes |
 | Keep on top, start in fullscreen | yes | yes | not for this platform |

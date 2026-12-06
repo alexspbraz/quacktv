@@ -137,6 +137,15 @@ Category search and ticking several were tried in portrait and, with the TV inte
 interface, Home gave no picture-in-picture window with the setting off and one with it on. Not tried on a real TV; the
 TV emulator used here has no picture-in-picture.
 
+## Version 1.0.2 (emulator, 2026-12-06)
+
+On the Android TV emulator, with a test stream whose picture stops while the sound goes on: the picture was loaded
+again after about eight seconds, again after each later freeze, and given up after five reloads. A healthy stream was
+not reloaded, and neither was one playing as background sound with the app on the home screen. The Reload channel
+button (Right, then OK on a live channel) started the channel again and a new media session carried on. The video
+surface choice drew the picture with both kinds, in a debug and a release build. Not tried: a freeze that happens after
+the decoder has drawn the picture, channels with licensed playback, and any real TV or TV box.
+
 ## Version 1.0.1 (emulators, 2026-11-30)
 
 On the Android 16 phone emulator: Last channel, the sleep timer (with its time shortened for the test), the update

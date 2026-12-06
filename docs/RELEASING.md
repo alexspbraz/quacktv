@@ -17,6 +17,9 @@ line's word in a release's title or notes, and check both links after publishing
 
 ## Desktop
 
+Desktop 1.0.2 is the last release with a Linux download. Its notes must say that Linux support ends with it, that there
+will be no further Linux versions or fixes, and that earlier downloads stay available.
+
 1. `windows\tools\fetch-libmpv.ps1`, then `windows\build\publish.ps1`.
 2. On Linux (or WSL): `bash linux/packaging/tarball/build.sh`.
 3. Make one `SHA256SUMS.txt` for the three downloads (each build script writes only its own).

@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.quacktv.core.DrmSettings
+import app.quacktv.core.FreezeWatch
 import app.quacktv.core.Kind
 import app.quacktv.core.ReconnectPolicy
 import app.quacktv.core.UrlPolicy
@@ -61,6 +62,8 @@ data class PlayerState(
     val volume: Float = 1f,
     val width: Int = 0,
     val height: Int = 0,
+    /** Licensed playback: such pictures can only be drawn on the standard video surface. */
+    val licensed: Boolean = false,
 )
 
 /** UDP unicast or multicast, with the RTP header removed when there is one. */
@@ -178,6 +181,11 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private var settings = Settings()
     private var exo: ExoPlayer? = null
     private var builtWith: List<Any>? = null
+    /** The next load gets a new player and a new video surface, as leaving the channel and coming back does. */
+    private var renew = false
+    private val renewals = MutableStateFlow(0)
+    /** Goes up whenever the video surface has to be made anew. */
+    val surfaces = renewals.asStateFlow()
     private var asHls = false
     /** The current channel's licensed playback settings; null for ordinary playback. */
     private var drm: DrmSettings? = null
@@ -193,6 +201,15 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         override fun run() {
             remember()
             ticker.postDelayed(this, 10_000)
+        }
+    }
+    private val freeze = FreezeWatch()
+    /** Whether the picture has somewhere to be drawn; without that (background sound) it rightly stands still. */
+    private var onSurface = false
+    private val watch = object : Runnable {
+        override fun run() {
+            lookForFreeze()
+            if (exo?.isPlaying == true) ticker.postDelayed(this, 1_000)
         }
     }
     private val multicast by lazy {
@@ -220,11 +237,41 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         onProgress(channel, position, duration)
     }
 
+    /** Some devices' decoders stop delivering pictures while the sound goes on; loading the channel again cures it. */
+    private fun lookForFreeze() {
+        val player = exo ?: return
+        val channel = state.value.channel ?: return
+        val video = player.videoDecoderCounters
+        val audio = player.audioDecoderCounters
+        if (!settings.autoReconnect || !onSurface || !player.isPlaying || channel.kind == Kind.VOD ||
+            !ReconnectPolicy.applies(channel.url, false) || video == null || audio == null
+        ) {
+            freeze.reset()
+            return
+        }
+        video.ensureUpdated()
+        audio.ensureUpdated()
+        if (!freeze.frozen(SystemClock.elapsedRealtime(), video.renderedOutputBufferCount, audio.renderedOutputBufferCount)) return
+        log("picture froze (${video.renderedOutputBufferCount} drawn, ${video.droppedBufferCount} dropped); loading the channel again")
+        renew = true
+        player.stop() // gives the decoders back, as leaving the channel does
+        recover(true, tr("The picture froze."))
+    }
+
     private fun build(): ExoPlayer {
         val key = listOf(settings.bufferSeconds, settings.preferFfmpeg || softwareDecoding, settings.passthrough, settings.subtitleLanguage, settings.audioLanguage)
-        exo?.let { if (builtWith == key) return it }
-        drop()
+        exo?.let { if (builtWith == key && !renew) return it }
+        // The old player goes only once the new one is published, so the media session moves over and stays.
+        val old = exo
+        ticker.removeCallbacks(tick)
+        ticker.removeCallbacks(watch)
+        handler.removeCallbacksAndMessages(null)
+        old?.removeListener(listener)
+        old?.removeAnalyticsListener(analytics)
+        if (renew) renewals.value++
+        renew = false
         builtWith = key
+        onSurface = false
 
         val renderers = object : NextRenderersFactory(context) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? =
@@ -259,12 +306,18 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         player.volume = state.value.volume
         player.addListener(listener)
         player.addAnalyticsListener(analytics)
+        player.setPlaybackSpeed(state.value.speed)
         exo = player
         playerState.value = player
+        old?.release()
         return player
     }
 
     private val analytics = object : AnalyticsListener {
+        override fun onSurfaceSizeChanged(eventTime: AnalyticsListener.EventTime, width: Int, height: Int) {
+            onSurface = width != 0 && height != 0
+        }
+
         override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
             videoDecoder = decoderName
         }
@@ -277,6 +330,9 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             ticker.removeCallbacks(tick)
+            ticker.removeCallbacks(watch)
+            freeze.reset()
+            if (isPlaying) ticker.postDelayed(watch, 1_000)
             if (isPlaying) ticker.postDelayed(tick, 10_000) else remember()
             if (isPlaying) {
                 policy.playing(SystemClock.elapsedRealtime())
@@ -384,7 +440,19 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         subtitle = null
         startAt = fromMs
         exo?.setPlaybackSpeed(1f)
-        state.update { PlayerState(channel = channel, buffering = true, volume = it.volume) }
+        state.update { PlayerState(channel = channel, buffering = true, volume = it.volume, licensed = licence != null) }
+        load()
+    }
+
+    /** Starts the channel over with a new player and video surface; a film goes on from where it was. */
+    fun reload() {
+        if (state.value.channel == null) return
+        remember()
+        handler.removeCallbacksAndMessages(null)
+        policy.reset()
+        renew = true
+        exo?.stop()
+        state.update { it.copy(message = null, buffering = true) }
         load()
     }
 
@@ -482,6 +550,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     fun stop() {
         remember()
         ticker.removeCallbacks(tick)
+        ticker.removeCallbacks(watch)
         handler.removeCallbacksAndMessages(null)
         exo?.stop()
         if (multicast.isHeld) multicast.release()
@@ -581,6 +650,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
 
     private fun drop() {
         ticker.removeCallbacks(tick)
+        ticker.removeCallbacks(watch)
         handler.removeCallbacksAndMessages(null)
         exo?.release()
         exo = null
