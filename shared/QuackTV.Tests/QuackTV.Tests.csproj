@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Linux uses the system's libmpv; on Windows the pinned build is copied beside the tests. -->
+    <!-- The pinned Windows libmpv is copied beside the tests. -->
     <Content Include="..\..\windows\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\windows\native\libmpv-2.dll')" />
   </ItemGroup>
 

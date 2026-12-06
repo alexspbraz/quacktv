@@ -1,7 +1,4 @@
 <Solution>
-  <Folder Name="/linux/">
-    <Project Path="linux/QuackTV.Linux/QuackTV.Linux.csproj" />
-  </Folder>
   <Folder Name="/shared/">
     <Project Path="shared/QuackTV.Core/QuackTV.Core.csproj" />
     <Project Path="shared/QuackTV.Tests/QuackTV.Tests.csproj" />

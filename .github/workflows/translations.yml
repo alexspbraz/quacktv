@@ -2,7 +2,7 @@ name: Translations
 
 on:
   pull_request:
-    paths: ['shared/**', 'windows/**/*.xaml', 'windows/**/*.cs', 'linux/**']
+    paths: ['shared/**', 'windows/**/*.xaml', 'windows/**/*.cs']
 
 permissions:
   contents: read

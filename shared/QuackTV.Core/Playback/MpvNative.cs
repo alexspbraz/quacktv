@@ -7,7 +7,7 @@ internal static class MpvNative
 {
     private const string Lib = "libmpv-2";
 
-    // The Windows build ships libmpv-2.dll; Linux distributions install the same API as libmpv.so.2.
+    // The Windows build ships libmpv-2.dll.
     static MpvNative()
     {
         if (!OperatingSystem.IsWindows())

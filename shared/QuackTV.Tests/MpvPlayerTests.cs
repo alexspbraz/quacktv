@@ -46,7 +46,7 @@ public class MpvPlayerTests
         Assert.False(string.IsNullOrEmpty(await ended.Task.WaitAsync(TimeSpan.FromSeconds(10))));
     }
 
-    // Most Linux builds leave this off by default. A misspelled option would be ignored without a word.
+    // Some builds leave this off by default. A misspelled option would be ignored without a word.
     [Fact]
     public void Certificates_are_checked_by_the_engine()
     {

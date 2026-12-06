@@ -27,7 +27,7 @@ QuackTV is free, needs no account and sends no telemetry. It is a native app tha
 | Playback | HLS, MPEG-TS, UDP and video files, H.264, HEVC, AV1 and more on your graphics card, audio tracks, subtitles, automatic reconnect, seek and resume for films, stream information over the picture |
 | Reminders | for a programme that has not started: a message one minute before, while QuackTV is running |
 | Window | fullscreen, mini player, keep on top, channel up/down and number keys, dark and light themes |
-| Backup | save your setup to a file and restore it here, on Linux or on Android |
+| Backup | save your setup to a file and restore it here or on Android |
 | Languages | English and Portuguese (Portugal) |
 
 Playback uses [mpv](https://mpv.io) and FFmpeg. RTP, RTSP and RTMP addresses are accepted, but I haven't tested them.
