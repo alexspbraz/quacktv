@@ -22,7 +22,7 @@ QuackTV is free, needs no account and sends no telemetry. It can tell you about 
 |---|---|---|
 | Windows 10 and 11 | [`windows/`](windows/README.md) | ready, download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true) |
 | Android, Android TV and Google TV | [`android/`](android/README.md) | new, download from the [Android releases](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true) |
-| Linux (Ubuntu, Debian, Fedora, Arch) | [`linux/`](linux/README.md) | new, download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true), [install notes](linux/README.md#install) |
+| Linux (Ubuntu, Debian, Fedora, Arch) | [`linux/`](linux/README.md) | ends with version 1.0.2, which gets no further fixes. Download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true), [install notes](linux/README.md#install) |
 
 ## Where it waddles
 

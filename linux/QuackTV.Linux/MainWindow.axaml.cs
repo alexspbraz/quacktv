@@ -16,7 +16,6 @@ using QuackTV.Core.Settings;
 using QuackTV.Core.Storage;
 using QuackTV.Core.ViewModels;
 using QuackTV.Core.Net;
-using System.Diagnostics;
 
 namespace QuackTV.Linux;
 
@@ -84,23 +83,7 @@ public sealed partial class MainWindow : Window
             if (openOnStart is not null) _player.OpenAddress(openOnStart);
             else if (_settings.PlayLastOnStart) model.PlayLastWatched();
             if (_settings.StartFullscreen) ToggleFullscreen();
-            await OfferUpdateAsync();
         };
-    }
-
-    private async Task OfferUpdateAsync()
-    {
-        if (await UpdateCheck.RunAsync(_settings, "desktop-v", typeof(App).Assembly.GetName().Version!) is not { } newer) return;
-        var ask = new PromptDialog(L.T("New version"), L.F("QuackTV {0} is available. Open the download page?", newer));
-        if (await ask.ShowDialog<string?>(this) is null) return;
-        try
-        {
-            using var opened = Process.Start(new ProcessStartInfo(UpdateCheck.Page) { UseShellExecute = true }); // xdg-open
-        }
-        catch (System.ComponentModel.Win32Exception ex) // no browser to hand it to
-        {
-            Log.Warn($"could not open the download page: {ex.Message}");
-        }
     }
 
     // The player is shared with the Windows app; its state is copied to the controls here.

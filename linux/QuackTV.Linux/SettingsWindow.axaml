@@ -70,7 +70,6 @@
                 <CheckBox x:Name="SortBox" Content="{l:T 'Sort channels by name'}" />
                 <CheckBox x:Name="LogosBox" Content="{l:T 'Show channel _logos (downloaded from the addresses in your playlist)'}" />
                 <CheckBox x:Name="PlayLastBox" Content="{l:T '_Play the last watched channel on start'}" />
-                <CheckBox x:Name="UpdatesBox" Content="{l:T 'Check for new versions on start (asks GitHub)'}" />
                 <CheckBox x:Name="FullscreenBox" Content="{l:T 'Start in _fullscreen'}" />
                 <CheckBox x:Name="TopmostBox" Content="{l:T '_Keep the window on top'}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{l:T 'Each playlist has its own addresses and update times. Change them with the edit button in the sidebar.'}" />

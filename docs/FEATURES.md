@@ -1,5 +1,7 @@
 # What each app has
 
+Linux support ends with desktop version 1.0.2.
+
 "not for this platform" means it would make no sense there.
 This table says what is built. What has been tested differs per app: see the [Windows](../windows/README.md),
 [Linux](../linux/README.md) and [Android](../android/docs/COMPATIBILITY.md) notes.
@@ -60,7 +62,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Dark and light themes, channel logos on or off | yes | yes | yes |
 | English and Portuguese (Portugal), more by adding one file | yes | yes | yes |
 | Start with the last channel | yes | yes | yes |
-| Notice of a newer version (off until switched on) | yes | yes | yes |
+| Notice of a newer version (off until switched on) | yes | no (final version) | yes |
 | Backup and restore, shared by all three apps | yes | yes | yes |
 | Diagnostics and a log with passwords removed | yes | yes | yes |
 | Keep on top, start in fullscreen | yes | yes | not for this platform |
