@@ -46,6 +46,23 @@ public class MpvPlayerTests
         Assert.False(string.IsNullOrEmpty(await ended.Task.WaitAsync(TimeSpan.FromSeconds(10))));
     }
 
+    // Most Linux builds leave this off by default. A misspelled option would be ignored without a word.
+    [Fact]
+    public void Certificates_are_checked_by_the_engine()
+    {
+        using var player = new MpvPlayer(0, Headless);
+        Assert.Equal("yes", player.Get("tls-verify"));
+    }
+
+    [Theory]
+    [InlineData("curl: TLS certificate verification failed.", true)] // Windows, Arch
+    [InlineData("ffmpeg: tls: Peer certificate failed verification", true)] // Ubuntu, Debian
+    [InlineData("curl: error: SSL peer certificate or SSH remote key was not OK", true)] // arrives before "ended"
+    [InlineData("curl: error: SSL connect error", false)]
+    [InlineData("curl: This usually means an outdated CA bundle, a self-signed certificate,", false)]
+    public void Recognises_a_refused_certificate(string message, bool refused) =>
+        Assert.Equal(refused, MpvPlayer.IsCertificateError(message));
+
     [Fact]
     public void Calls_after_dispose_are_ignored()
     {

@@ -33,6 +33,8 @@ public sealed class AppSettings
     public bool PosterGrid { get; set; } = true;
     public int SubtitlePercent { get; set; } = 100;
     public bool AutoReconnect { get; set; } = true;
+    /// <summary>Refuse streams whose server certificate does not check out. Not part of a backup: a restore must not switch it off.</summary>
+    public bool VerifyCertificates { get; set; } = true;
     public bool SortByName { get; set; }
     public int GuideOffsetHours { get; set; }
     public bool PlayLastOnStart { get; set; }
@@ -52,6 +54,7 @@ public sealed class AppSettings
         // Elsewhere "automatic" is left to the player's own choice (NVDEC, then VA-API, never Vulkan), and a
         // Direct3D choice copied over from Windows means nothing.
         if (OperatingSystem.IsWindows() || Hwdec != "auto-safe" && !Hwdec.StartsWith("d3d11", StringComparison.Ordinal)) options["hwdec"] = Hwdec is "nvdec" || !OperatingSystem.IsWindows() && Hwdec is "vaapi" ? $"{Hwdec},{Hwdec}-copy" : Hwdec;
+        if (!VerifyCertificates) options["tls-verify"] = "no";
         if (Adapter.Length > 0) options["d3d11-adapter"] = Adapter;
         if (AudioDevice.Length > 0) options["audio-device"] = AudioDevice;
         if (AudioLanguage.Length > 0) options["alang"] = AudioLanguage;

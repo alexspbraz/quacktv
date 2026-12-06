@@ -40,6 +40,8 @@
                 </ComboBox>
 
                 <CheckBox x:Name="ReconnectBox" Content="{l:T 'Reconnect automatically'}" />
+                <CheckBox x:Name="CertificatesBox" Content="{l:T 'Check stream security certificates'}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{l:T 'Turn this off only if the provider has a broken certificate. Without the check, someone on your network could pose as the server and read your login.'}" />
                 <Label Content="{l:T 'Guide time correction'}" Target="OffsetBox" />
                 <ComboBox x:Name="OffsetBox" DisplayMemberBinding="{Binding Key}" AutomationProperties.Name="{l:T 'Guide time correction'}" />
 

@@ -29,7 +29,8 @@ try {
     # Checked whichever source it came from.
     $actual = (Get-FileHash $archive -Algorithm SHA256).Hash
     if ($actual -ne $sha) { throw "SHA256 mismatch: expected $sha, got $actual" }
-    tar -xf $archive -C "$work\out" libmpv-2.dll
+    # Windows' own tar: the GNU one that Git brings cannot open .7z.
+    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C "$work\out" libmpv-2.dll
     if ($LASTEXITCODE) { throw 'Extracting libmpv-2.dll failed' }
     Copy-Item "$work\out\libmpv-2.dll" $native -Force
     Write-Host "libmpv-2.dll ($tag) verified and placed in $native"
