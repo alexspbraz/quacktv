@@ -16,7 +16,7 @@ An IPTV player with a TV guide. You bring the playlist, the duck brings the guid
 
 </div>
 
-QuackTV is free, needs no account and sends no telemetry. It can tell you about a newer version if you switch that on, which asks GitHub once a day. It comes with no channels or content. It reads M3U playlists and Xtream Codes logins, shows a TV guide with programme reminders, and groups films and series with their posters. While something plays you can lay its stream information over the picture, go back to the last channel and set a sleep timer. A stream that cannot be reached says so, no ducking the question.
+QuackTV is free, needs no account and sends no telemetry. It can tell you about a newer version if you switch that on, which asks GitHub once a day. It comes with no channels or content. It reads M3U playlists and Xtream Codes logins, shows a TV guide with programme reminders, and groups films and series with their posters. While something plays you can lay its stream information over the picture, go back to the last channel and set a sleep timer. A live channel whose picture freezes while the sound goes on is loaded again. A stream that cannot be reached says so, no ducking the question.
 
 | Platform | Folder | State |
 |---|---|---|

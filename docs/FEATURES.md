@@ -45,12 +45,12 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
 | Automatic reconnect, with a switch to turn it off; given up after five tries if the stream keeps dying within two minutes | yes | yes | yes |
 | A stream that never opens is reported as unreachable after one retry | yes | yes | yes |
-| A live channel whose picture freezes while the sound goes on is loaded again | yes, with automatic reconnect on | not yet | yes, with automatic reconnect on |
-| Reload channel button; choice of video surface | not yet | not yet | yes |
+| A live channel whose picture freezes while the sound goes on is loaded again | yes, with automatic reconnect on | no | yes, with automatic reconnect on |
+| Reload channel button; choice of video surface | not for this platform | no | yes |
 | Streams with a bad security certificate are refused | yes, can be switched off | yes, can be switched off | yes, always |
 | Stream information over the picture (format, codecs, resolution, frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |
-| Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | not yet | yes, where the device has the system |
+| Licensed protected playback, with your provider's license server (Widevine, PlayReady) | yes | no | yes, where the device has the system |
 | Last channel: back to the one watched before | yes (L) | yes (L) | yes (playback options; the remote's last-channel button) |
 | Sleep timer: 30, 60 or 90 minutes | yes | yes | yes |
 | Small floating player | mini player | mini player | picture-in-picture (on a TV, off until switched on) |
