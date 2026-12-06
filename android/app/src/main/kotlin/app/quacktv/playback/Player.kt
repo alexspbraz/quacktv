@@ -62,6 +62,8 @@ data class PlayerState(
     val volume: Float = 1f,
     val width: Int = 0,
     val height: Int = 0,
+    /** Licensed playback: such pictures can only be drawn on the standard video surface. */
+    val licensed: Boolean = false,
 )
 
 /** UDP unicast or multicast, with the RTP header removed when there is one. */
@@ -179,6 +181,11 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private var settings = Settings()
     private var exo: ExoPlayer? = null
     private var builtWith: List<Any>? = null
+    /** The next load gets a new player and a new video surface, as leaving the channel and coming back does. */
+    private var renew = false
+    private val renewals = MutableStateFlow(0)
+    /** Goes up whenever the video surface has to be made anew. */
+    val surfaces = renewals.asStateFlow()
     private var asHls = false
     /** The current channel's licensed playback settings; null for ordinary playback. */
     private var drm: DrmSettings? = null
@@ -246,14 +253,23 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         audio.ensureUpdated()
         if (!freeze.frozen(SystemClock.elapsedRealtime(), video.renderedOutputBufferCount, audio.renderedOutputBufferCount)) return
         log("picture froze (${video.renderedOutputBufferCount} drawn, ${video.droppedBufferCount} dropped); loading the channel again")
+        renew = true
         player.stop() // gives the decoders back, as leaving the channel does
         recover(true, tr("The picture froze."))
     }
 
     private fun build(): ExoPlayer {
         val key = listOf(settings.bufferSeconds, settings.preferFfmpeg || softwareDecoding, settings.passthrough, settings.subtitleLanguage, settings.audioLanguage)
-        exo?.let { if (builtWith == key) return it }
-        drop()
+        exo?.let { if (builtWith == key && !renew) return it }
+        // The old player goes only once the new one is published, so the media session moves over and stays.
+        val old = exo
+        ticker.removeCallbacks(tick)
+        ticker.removeCallbacks(watch)
+        handler.removeCallbacksAndMessages(null)
+        old?.removeListener(listener)
+        old?.removeAnalyticsListener(analytics)
+        if (renew) renewals.value++
+        renew = false
         builtWith = key
         onSurface = false
 
@@ -290,8 +306,10 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         player.volume = state.value.volume
         player.addListener(listener)
         player.addAnalyticsListener(analytics)
+        player.setPlaybackSpeed(state.value.speed)
         exo = player
         playerState.value = player
+        old?.release()
         return player
     }
 
@@ -422,7 +440,19 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         subtitle = null
         startAt = fromMs
         exo?.setPlaybackSpeed(1f)
-        state.update { PlayerState(channel = channel, buffering = true, volume = it.volume) }
+        state.update { PlayerState(channel = channel, buffering = true, volume = it.volume, licensed = licence != null) }
+        load()
+    }
+
+    /** Starts the channel over with a new player and video surface; a film goes on from where it was. */
+    fun reload() {
+        if (state.value.channel == null) return
+        remember()
+        handler.removeCallbacksAndMessages(null)
+        policy.reset()
+        renew = true
+        exo?.stop()
+        state.update { it.copy(message = null, buffering = true) }
         load()
     }
 

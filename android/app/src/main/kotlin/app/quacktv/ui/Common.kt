@@ -2,6 +2,7 @@ package app.quacktv.ui
 
 import app.quacktv.tr
 import app.quacktv.Language
+import android.view.LayoutInflater
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -50,6 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.compose.runtime.key
+import app.quacktv.R
 import app.quacktv.core.Kind
 import app.quacktv.data.Airing
 import app.quacktv.playback.PlayerState
@@ -245,38 +248,43 @@ fun Video(vm: AppViewModel, modifier: Modifier = Modifier) {
     val player by vm.engine.player.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
-        AndroidView(
-            factory = { context ->
-                PlayerView(context).apply {
-                    useController = false
-                    // The surface must not take the remote's focus.
-                    isFocusable = false
-                    descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                }
-            },
-            update = { view ->
-                view.player = player
-                view.keepScreenOn = state.playing || state.buffering
-                view.resizeMode = when (settings.aspect) {
-                    1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
-                // A forced shape: the frame takes it and the picture fills the frame. Posted, so it follows
-                // the view's own update from the video size.
-                view.post {
-                    val frame = view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
-                    val forced = when (settings.aspect) { 3 -> 16f / 9f; 4 -> 4f / 3f; 5 -> 21f / 9f; else -> null }
-                    val natural = if (state.width > 0 && state.height > 0) state.width.toFloat() / state.height else 0f
-                    frame?.setAspectRatio(forced ?: natural)
-                }
-                view.subtitleView?.setFractionalTextSize(0.0533f * settings.subtitlePercent / 100f)
-            },
-            onRelease = { it.player = null },
-            modifier = Modifier.matchParentSize(),
-        )
+        // A new surface when the player asks for one, or the kind chosen in Settings changes.
+        val renewals by vm.engine.surfaces.collectAsStateWithLifecycle()
+        val texture = settings.textureView && !state.licensed
+        key(renewals, texture) {
+            AndroidView(
+                factory = { context ->
+                    (if (texture) LayoutInflater.from(context).inflate(R.layout.player_texture, null) as PlayerView else PlayerView(context)).apply {
+                        useController = false
+                        // The surface must not take the remote's focus.
+                        isFocusable = false
+                        descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                update = { view ->
+                    view.player = player
+                    view.keepScreenOn = state.playing || state.buffering
+                    view.resizeMode = when (settings.aspect) {
+                        1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                    // A forced shape: the frame takes it and the picture fills the frame. Posted, so it follows
+                    // the view's own update from the video size.
+                    view.post {
+                        val frame = view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
+                        val forced = when (settings.aspect) { 3 -> 16f / 9f; 4 -> 4f / 3f; 5 -> 21f / 9f; else -> null }
+                        val natural = if (state.width > 0 && state.height > 0) state.width.toFloat() / state.height else 0f
+                        frame?.setAspectRatio(forced ?: natural)
+                    }
+                    view.subtitleView?.setFractionalTextSize(0.0533f * settings.subtitlePercent / 100f)
+                },
+                onRelease = { it.player = null },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         if (state.buffering) CircularProgressIndicator(color = Accent)
         val showInfo by vm.engine.showInfo.collectAsStateWithLifecycle()
         if (showInfo && (state.playing || state.buffering)) {

@@ -22,7 +22,7 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 - XMLTV guides (plain, gzip or xz), up to five per playlist, the first one winning for a channel: automatic and manual channel matching, now/next, timeline guide, programme search
 - AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
 - Last channel and a sleep timer (30, 60 or 90 minutes) in the playback options
-- Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection (a stream that never opens is retried once; one that keeps dying is given up after five tries; a live channel whose picture freezes while the sound goes on is loaded again)
+- Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection (a stream that never opens is retried once; one that keeps dying is given up after five tries; a live channel whose picture freezes while the sound goes on is loaded again), a Reload channel button, and a choice of video surface for devices whose picture sticks
 - Stream information over the picture (format, codecs, resolution, frame rate, dropped frames, audio interruptions, buffer), switched on in the playback options
 - Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface. On a TV, picture-in-picture is off unless you switch it on in Settings
 - English and European Portuguese (Settings → Language); [add your language](TRANSLATING.md) with one file

@@ -21,6 +21,8 @@ data class Settings(
     val lastChannelId: Long = 0,
     val bufferSeconds: Int = 10,
     val preferFfmpeg: Boolean = false,
+    /** Draws the video through a TextureView, for devices whose picture freezes on the standard surface. */
+    val textureView: Boolean = false,
     val passthrough: Boolean = true,
     val autoReconnect: Boolean = true,
     val subtitleLanguage: String = "",
@@ -61,6 +63,7 @@ private val fields: List<Field<*>> = listOf(
     Field(longPreferencesKey("lastChannel"), { it.lastChannelId }, { s, v -> s.copy(lastChannelId = v) }),
     Field(intPreferencesKey("buffer"), { it.bufferSeconds }, { s, v -> s.copy(bufferSeconds = v) }),
     Field(booleanPreferencesKey("preferFfmpeg"), { it.preferFfmpeg }, { s, v -> s.copy(preferFfmpeg = v) }),
+    Field(booleanPreferencesKey("textureView"), { it.textureView }, { s, v -> s.copy(textureView = v) }),
     Field(booleanPreferencesKey("passthrough"), { it.passthrough }, { s, v -> s.copy(passthrough = v) }),
     Field(booleanPreferencesKey("reconnect"), { it.autoReconnect }, { s, v -> s.copy(autoReconnect = v) }),
     Field(stringPreferencesKey("subtitleLanguage"), { it.subtitleLanguage }, { s, v -> s.copy(subtitleLanguage = v) }),
@@ -115,7 +118,7 @@ object Backup {
             playlists.put(o)
         }
         val settings = JSONObject()
-            .put("buffer", prefs.bufferSeconds).put("preferFfmpeg", prefs.preferFfmpeg).put("passthrough", prefs.passthrough)
+            .put("buffer", prefs.bufferSeconds).put("preferFfmpeg", prefs.preferFfmpeg).put("textureView", prefs.textureView).put("passthrough", prefs.passthrough)
             .put("reconnect", prefs.autoReconnect).put("subtitleLanguage", prefs.subtitleLanguage).put("audioLanguage", prefs.audioLanguage)
             .put("subtitleSize", prefs.subtitlePercent).put("aspect", prefs.aspect).put("light", prefs.lightTheme)
             .put("logos", prefs.showLogos).put("sortByName", prefs.sortByName).put("startOnLast", prefs.startOnLastChannel)
@@ -179,6 +182,7 @@ object Backup {
             prefs.update { s ->
                 s.copy(
                     bufferSeconds = j.optInt("buffer", s.bufferSeconds), preferFfmpeg = j.optBoolean("preferFfmpeg", s.preferFfmpeg),
+                    textureView = j.optBoolean("textureView", s.textureView),
                     passthrough = j.optBoolean("passthrough", s.passthrough), autoReconnect = j.optBoolean("reconnect", s.autoReconnect),
                     subtitleLanguage = j.optString("subtitleLanguage", s.subtitleLanguage),
                     audioLanguage = j.optString("audioLanguage", s.audioLanguage),
