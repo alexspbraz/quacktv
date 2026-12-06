@@ -42,7 +42,19 @@ Adding a language takes one file and no programming. See [translating the Window
 
 ## Support
 
-QuackTV is free. If you like it, you can [leave a tip on Ko-fi](https://ko-fi.com/alexquack). Tips are optional and unlock nothing.
+<div align="center">
+
+### 🦆 Enjoying QuackTV? Toss the duck a tip
+
+QuackTV is free, with no account, no telemetry and nothing locked.<br>
+I build it in my own time. If it has earned a spot on your TV or desktop,<br>
+a small tip helps me keep fixing bugs and adding to it.
+
+<a href="https://ko-fi.com/alexquack"><img src="https://ko-fi.com/img/githubbutton_sm.svg" height="36" alt="Support me on Ko-fi"></a>
+
+Tips are optional and unlock nothing. A ⭐ on the repo or a bug report helps too.
+
+</div>
 
 ## License
 
