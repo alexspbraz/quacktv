@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.quacktv.core.DrmSettings
+import app.quacktv.core.FreezeWatch
 import app.quacktv.core.Kind
 import app.quacktv.core.ReconnectPolicy
 import app.quacktv.core.UrlPolicy
@@ -195,6 +196,15 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
             ticker.postDelayed(this, 10_000)
         }
     }
+    private val freeze = FreezeWatch()
+    /** Whether the picture has somewhere to be drawn; without that (background sound) it rightly stands still. */
+    private var onSurface = false
+    private val watch = object : Runnable {
+        override fun run() {
+            lookForFreeze()
+            ticker.postDelayed(this, 1_000)
+        }
+    }
     private val multicast by lazy {
         (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
             .createMulticastLock("quacktv").apply { setReferenceCounted(false) }
@@ -220,11 +230,32 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
         onProgress(channel, position, duration)
     }
 
+    /** Some devices' decoders stop delivering pictures while the sound goes on; loading the channel again cures it. */
+    private fun lookForFreeze() {
+        val player = exo ?: return
+        val channel = state.value.channel ?: return
+        val video = player.videoDecoderCounters
+        val audio = player.audioDecoderCounters
+        if (!settings.autoReconnect || !onSurface || !player.isPlaying || channel.kind == Kind.VOD ||
+            !ReconnectPolicy.applies(channel.url, false) || video == null || audio == null
+        ) {
+            freeze.reset()
+            return
+        }
+        video.ensureUpdated()
+        audio.ensureUpdated()
+        if (!freeze.frozen(SystemClock.elapsedRealtime(), video.renderedOutputBufferCount, audio.renderedOutputBufferCount)) return
+        log("picture froze (${video.renderedOutputBufferCount} drawn, ${video.droppedBufferCount} dropped); loading the channel again")
+        player.stop() // gives the decoders back, as leaving the channel does
+        recover(true, tr("The picture froze."))
+    }
+
     private fun build(): ExoPlayer {
         val key = listOf(settings.bufferSeconds, settings.preferFfmpeg || softwareDecoding, settings.passthrough, settings.subtitleLanguage, settings.audioLanguage)
         exo?.let { if (builtWith == key) return it }
         drop()
         builtWith = key
+        onSurface = false
 
         val renderers = object : NextRenderersFactory(context) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? =
@@ -265,6 +296,10 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     }
 
     private val analytics = object : AnalyticsListener {
+        override fun onSurfaceSizeChanged(eventTime: AnalyticsListener.EventTime, width: Int, height: Int) {
+            onSurface = width != 0 && height != 0
+        }
+
         override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
             videoDecoder = decoderName
         }
@@ -277,6 +312,9 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             ticker.removeCallbacks(tick)
+            ticker.removeCallbacks(watch)
+            freeze.reset()
+            if (isPlaying) ticker.postDelayed(watch, 1_000)
             if (isPlaying) ticker.postDelayed(tick, 10_000) else remember()
             if (isPlaying) {
                 policy.playing(SystemClock.elapsedRealtime())
@@ -482,6 +520,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     fun stop() {
         remember()
         ticker.removeCallbacks(tick)
+        ticker.removeCallbacks(watch)
         handler.removeCallbacksAndMessages(null)
         exo?.stop()
         if (multicast.isHeld) multicast.release()
@@ -581,6 +620,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
 
     private fun drop() {
         ticker.removeCallbacks(tick)
+        ticker.removeCallbacks(watch)
         handler.removeCallbacksAndMessages(null)
         exo?.release()
         exo = null
