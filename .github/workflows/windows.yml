@@ -1,0 +1,27 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['shared/**', 'windows/**', 'QuackTV.slnx', 'Directory.Build.props', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['shared/**', 'windows/**', 'QuackTV.slnx', 'Directory.Build.props', '.github/workflows/windows.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # The pinned video engine, checked against its SHA256. The tests play files with it.
+      - run: windows/tools/fetch-libmpv.ps1
+        shell: pwsh
+      - run: dotnet build windows/QuackTV.App -warnaserror
+      - run: dotnet test shared/QuackTV.Tests --blame-hang-timeout 180s --blame-hang-dump-type none --logger "console;verbosity=detailed"
+      - run: dotnet test windows/QuackTV.Windows.Tests --blame-hang-timeout 180s --blame-hang-dump-type none --logger "console;verbosity=detailed"
