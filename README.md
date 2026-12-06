@@ -10,6 +10,7 @@ An IPTV player with a TV guide. You bring the playlist.
 [![Android download](https://img.shields.io/github/v/release/alexspbraz/quacktv?filter=android-v*&label=android&color=2563C9)](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true)
 [![Desktop: MIT license](https://img.shields.io/badge/desktop-MIT-FFD23F)](LICENSE)
 [![Android: GPL-3.0 license](https://img.shields.io/badge/android-GPL--3.0-FFD23F)](android/LICENSE)
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20me-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/alexquack)
 
 <img src=".github/images/main.png" width="900" alt="QuackTV for Windows with channel groups, a channel list showing programme progress, video and programme details">
 
@@ -38,6 +39,10 @@ The Windows and Linux apps share their core code, which lives in [`shared/`](sha
 ## Translations
 
 Adding a language takes one file and no programming. See [translating the Windows and Linux apps](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
+
+## Support
+
+QuackTV is free. If you like it, you can [leave a tip on Ko-fi](https://ko-fi.com/alexquack). Tips are optional and unlock nothing.
 
 ## License
 
