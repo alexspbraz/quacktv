@@ -18,7 +18,7 @@ public partial class LocalizationTests
     }
 
     // The app's own source: the shared code and each desktop interface. Android has its own check.
-    private static IEnumerable<string> Files(string pattern) => new[] { "shared", "windows", "linux" }
+    private static IEnumerable<string> Files(string pattern) => new[] { "shared", "windows" }
         .Select(folder => Path.Combine(Source, folder)).Where(Directory.Exists)
         .SelectMany(folder => Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories))
         .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin" || part.EndsWith(".Tests")));

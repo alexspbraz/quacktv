@@ -4,7 +4,7 @@ An IPTV player for Android phones, tablets, Android TV and Google TV. It plays y
 contains no channels, has no accounts and sends no telemetry. A check for new versions can be switched on in Settings;
 it asks GitHub once a day and is off otherwise.
 
-The [Windows](../windows/README.md) and [Linux](../linux/README.md) apps are in the same repository.
+The [Windows](../windows/README.md) app is in the same repository.
 
 ## Download
 
@@ -26,7 +26,7 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 - Stream information over the picture (format, codecs, resolution, frame rate, dropped frames, audio interruptions, buffer), switched on in the playback options
 - Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface. On a TV, picture-in-picture is off unless you switch it on in Settings
 - English and European Portuguese (Settings → Language); [add your language](TRANSLATING.md) with one file
-- Encrypted playlist addresses, redacted local log, backup and restore (the same file works with the Windows and Linux apps)
+- Encrypted playlist addresses, redacted local log, backup and restore (the same file works with the Windows app)
 
 See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for what has actually been tested, [docs/BUILD.md](docs/BUILD.md)
 to build and install, and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).

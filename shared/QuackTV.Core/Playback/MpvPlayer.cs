@@ -18,7 +18,7 @@ public sealed class MpvPlayer : IDisposable
         ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-cursor", "no"),
         ("idle", "yes"), ("vo", "gpu-next"), ("hwdec", "auto-safe"),
         ("cache", "yes"), ("network-timeout", "15"),
-        ("tls-verify", "yes"), // most Linux builds default to no: anyone on the way could pose as the server
+        ("tls-verify", "yes"), // some builds default to no: anyone on the way could pose as the server
         // Live TV needs read-ahead but no rewind (no timeshift), so keep both buffers bounded.
         ("demuxer-max-bytes", "32MiB"), ("demuxer-max-back-bytes", "2MiB"),
         ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5"),

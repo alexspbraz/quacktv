@@ -22,23 +22,23 @@ QuackTV is free, needs no account and sends no telemetry. It can tell you about 
 |---|---|---|
 | Windows 10 and 11 | [`windows/`](windows/README.md) | ready, download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true) |
 | Android, Android TV and Google TV | [`android/`](android/README.md) | new, download from the [Android releases](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true) |
-| Linux (Ubuntu, Debian, Fedora, Arch) | [`linux/`](linux/README.md) | ends with version 1.0.2, which gets no further fixes. Download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true), [install notes](linux/README.md#install) |
 
 ## Where it waddles
 
 | | Needs | Tried on | Doesn't run on |
 |---|---|---|---|
 | Windows | Windows 10 or 11, 64-bit (Intel or AMD) | Windows 11 | Windows 7 and 8.1, 32-bit Windows |
-| Linux | 64-bit Intel or AMD, glibc 2.34 or newer, `libmpv.so.2` (mpv 0.35 or newer), X11 or XWayland | Ubuntu 26.04 and 24.04, Debian 13 and 12, Fedora 44, Arch, all under WSL | Ubuntu 22.04 and older, Debian 11 and older, 32-bit and ARM Linux |
 | Android | Android 7.0 or newer; ARM or x86, 32-bit or 64-bit. Picture-in-picture needs 8.0 | emulators with 7.0, 8.0, 9 (TV) and 16; a tablet with 14 and a phone with 15, on earlier builds | Android 6 and older |
 
 There is no version for macOS or iOS: this duck hasn't swum in that pond. "Tried on" lists where it has been run; other versions that meet the needs should work.
 
-The Windows and Linux apps share their core code, which lives in [`shared/`](shared). The [feature table](docs/FEATURES.md) shows what each app has.
+The Windows app keeps its core code in [`shared/`](shared). The [feature table](docs/FEATURES.md) shows what each app has.
+
+There is no Linux app any more. Version 1.0.2 was the last, and it gets no further fixes. It stays on the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true), and its source is in the repository history, at the tag `desktop-v1.0.2`.
 
 ## Translations
 
-Help the duck quack your language: adding one takes one file and no programming. See [translating the Windows and Linux apps](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
+Help the duck quack your language: adding one takes one file and no programming. See [translating the Windows app](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
 
 ## Support
 
@@ -58,4 +58,4 @@ Tips are optional and unlock nothing. A ⭐ on the repo or a bug report is quack
 
 ## License
 
-The desktop code is under the [MIT License](LICENSE). The Android app in `android/` is under [GPL-3.0](android/LICENSE), because the FFmpeg decoders it uses are GPL. See the third-party notices for [Windows](windows/THIRD-PARTY-NOTICES.md), [Linux](linux/THIRD-PARTY-NOTICES.md) and [Android](android/THIRD-PARTY-NOTICES.md).
+The desktop code is under the [MIT License](LICENSE). The Android app in `android/` is under [GPL-3.0](android/LICENSE), because the FFmpeg decoders it uses are GPL. See the third-party notices for [Windows](windows/THIRD-PARTY-NOTICES.md) and [Android](android/THIRD-PARTY-NOTICES.md).

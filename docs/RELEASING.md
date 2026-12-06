@@ -4,7 +4,7 @@ There are two release lines, so one platform can be updated without touching the
 
 | Line | Tag | Title | Files |
 |---|---|---|---|
-| Desktop (Windows and Linux) | `desktop-vX.Y.Z` | QuackTV Desktop X.Y.Z | setup.exe, win-x64.zip, linux-x64.tar.gz, SHA256SUMS.txt, and the video engine files |
+| Desktop (Windows) | `desktop-vX.Y.Z` | QuackTV Desktop X.Y.Z | setup.exe, win-x64.zip, SHA256SUMS.txt, and the video engine files |
 | Android | `android-vX.Y.Z` | QuackTV Android X.Y.Z | five APKs, SHA256SUMS.txt, QuackTV-android-library-sources.tar |
 
 The README links to each line by searching the release page for "desktop" or "android". So do not write the other
@@ -12,22 +12,18 @@ line's word in a release's title or notes, and check both links after publishing
 
 ## Version numbers
 
-- Desktop: `<Version>` in `windows/QuackTV.App/QuackTV.App.csproj` and `linux/QuackTV.Linux/QuackTV.Linux.csproj`.
+- Desktop: `<Version>` in `windows/QuackTV.App/QuackTV.App.csproj`.
 - Android: `versionName` in `android/app/build.gradle.kts`. `versionCode` is the commit count.
 
 ## Desktop
 
-Desktop 1.0.2 is the last release with a Linux download. Its notes must say that Linux support ends with it, that there
-will be no further Linux versions or fixes, and that earlier downloads stay available.
-
 1. `windows\tools\fetch-libmpv.ps1`, then `windows\build\publish.ps1`.
-2. On Linux (or WSL): `bash linux/packaging/tarball/build.sh`.
-3. Make one `SHA256SUMS.txt` for the three downloads (each build script writes only its own).
-4. Attach the engine files **to every release that first ships an engine**: the `mpv-dev-lgpl-…7z` that
+2. Make `SHA256SUMS.txt` for the two downloads (`sha256sum`; the build script's own step needs PowerShell's `Get-FileHash`).
+3. Attach the engine files **to every release that first ships an engine**: the `mpv-dev-lgpl-…7z` that
    `fetch-libmpv.ps1` names, and the matching mpv and FFmpeg source archives. In the notes, say they are the video
    engine's source and nobody needs to download them. A later release with the same engine may link to them instead,
    so do not delete the release that holds them.
-5. `gh release create desktop-vX.Y.Z --draft --title "QuackTV Desktop X.Y.Z" --notes-file notes.md <files>`
+4. `gh release create desktop-vX.Y.Z --draft --title "QuackTV Desktop X.Y.Z" --notes-file notes.md <files>`
 
 ## Android
 
