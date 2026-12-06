@@ -43,7 +43,7 @@ This table says what is built. What has been tested differs per app: see the [Wi
 | Speed, seek and resume for films, network buffer | yes | yes | yes |
 | Automatic reconnect, with a switch to turn it off; given up after five tries if the stream keeps dying within two minutes | yes | yes | yes |
 | A stream that never opens is reported as unreachable after one retry | yes | yes | yes |
-| A live channel whose picture freezes while the sound goes on is loaded again | not yet | not yet | yes, with automatic reconnect on |
+| A live channel whose picture freezes while the sound goes on is loaded again | yes, with automatic reconnect on | not yet | yes, with automatic reconnect on |
 | Streams with a bad security certificate are refused | yes, can be switched off | yes, can be switched off | yes, always |
 | Stream information over the picture (format, codecs, resolution, frame rate, dropped frames, buffer) | yes, with audio/video offset | yes, with audio/video offset | yes, with audio interruptions |
 | Protected (DRM) channels are marked and explained | yes | yes | yes |

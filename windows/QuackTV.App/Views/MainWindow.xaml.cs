@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         RestoreWindow();
         Licensed.DataFolder = Path.Combine(paths.Data, "webview2");
         _player.Protected = Licensed;
+        _player.PictureHidden = () => WindowState == WindowState.Minimized;
         Closed += (_, _) => Licensed.Close();
         DataContext = _player;
         var model = _library = new LibraryViewModel(library, playlists, epg, _player.Play);

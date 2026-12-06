@@ -24,6 +24,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private readonly ReconnectPolicy _reconnect = new();
     private readonly IUiTimer _retry = UiPlatform.Current.Timer(TimeSpan.Zero);
     private readonly IUiTimer _stall = UiPlatform.Current.Timer(StallLimit);
+    private readonly FreezeWatch _freeze = new();
+    private readonly IUiTimer _watch = UiPlatform.Current.Timer(TimeSpan.FromSeconds(1));
     private MpvPlayer? _player;
     private bool _paused, _muted, _active;
     private double _volume, _speed = 1;
@@ -71,6 +73,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             if (_last is { } last) Load(last.Url, last.Channel, _brokeAt);
         };
         _progress.Tick += () => ReadProgress();
+        _watch.Tick += LookForFreeze;
         _info.Tick += () => DrawInfo();
         _sleep.Tick += FallAsleep;
         _stall.Tick += () =>
@@ -422,6 +425,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         ForgetProgress();
         NoticeTitle = "";
         _badCertificate = false;
+        StopWatching();
         _retry.Stop();
         _stall.Stop();
         try
@@ -448,6 +452,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         RememberPosition();
         ForgetProgress();
         NoticeTitle = "";
+        StopWatching();
         _retry.Stop();
         _stall.Stop();
         _player?.Command("stop");
@@ -468,10 +473,36 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Status = L.T("The server's security certificate was refused. Checking can be turned off in Settings.");
     }
 
+    /// <summary>Set by the window: true while the picture cannot be seen, as when minimized.</summary>
+    public Func<bool>? PictureHidden { get; set; }
+
+    private void StopWatching()
+    {
+        _watch.Stop();
+        _freeze.Reset();
+    }
+
+    // A decoder can stop delivering pictures while the sound goes on; loading the channel again cures it.
+    private void LookForFreeze()
+    {
+        if (_player is null || !_loaded || !Active || Paused || _retry.IsEnabled || _protectedActive || !_settings.AutoReconnect
+            || PictureHidden?.Invoke() == true || _player.Get("paused-for-cache") == "yes" || _player.Get("current-tracks/video/image") != "no")
+        {
+            _freeze.Reset();
+            return;
+        }
+        // Both change with every picture the renderer draws. A renderer that has neither is never judged.
+        var delay = _player.Get("vo-presentation-delay");
+        var picture = delay is null ? null : delay + _player.Get("vo-passes");
+        if (!_freeze.Frozen(Environment.TickCount64, picture, Number(_player.Get("audio-pts")))) return;
+        Dropped(L.T("the picture froze"), failed: true);
+    }
+
     // The stream ended or broke: try again, or say why not.
     private void Dropped(string? error, bool failed)
     {
         _stall.Stop();
+        StopWatching();
         if (!Active) return;
         // The computer has no way to play sound: the stream is fine, so reconnecting would only hide the reason.
         if (error == "audio output initialization failed")
@@ -635,6 +666,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             _reconnect.Playing(DateTimeOffset.UtcNow);
             _loaded = true;
             if (CanChangeSpeed) _progress.Start();
+            else if (OperatingSystem.IsWindows()) _watch.Start(); // live channels; not tried on other systems
             ReadProgress();
         });
         player.Ended += error => OnUi(() => Dropped(error, failed: error is not null));
@@ -721,6 +753,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         _progress.Stop();
         _info.Stop();
         _sleep.Stop();
+        _watch.Stop();
         _retry.Stop();
         _stall.Stop();
         _player?.Dispose();
