@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Content Include="..\native\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\native\libmpv-2.dll')" />
+    <Content Include="fixtures\*.ts" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

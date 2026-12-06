@@ -209,7 +209,7 @@ class PlayerEngine(private val context: Context, private val http: OkHttpClient,
     private val watch = object : Runnable {
         override fun run() {
             lookForFreeze()
-            ticker.postDelayed(this, 1_000)
+            if (exo?.isPlaying == true) ticker.postDelayed(this, 1_000)
         }
     }
     private val multicast by lazy {

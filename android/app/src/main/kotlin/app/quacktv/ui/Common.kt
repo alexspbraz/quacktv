@@ -254,6 +254,8 @@ fun Video(vm: AppViewModel, modifier: Modifier = Modifier) {
         key(renewals, texture) {
             AndroidView(
                 factory = { context ->
+                    // The view has no parent yet, so there are no layout params to inherit.
+                    @Suppress("InflateParams")
                     (if (texture) LayoutInflater.from(context).inflate(R.layout.player_texture, null) as PlayerView else PlayerView(context)).apply {
                         useController = false
                         // The surface must not take the remote's focus.
