@@ -421,6 +421,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         EndProtected();
         ForgetProgress();
         NoticeTitle = "";
+        _badCertificate = false;
         _retry.Stop();
         _stall.Stop();
         try
@@ -455,6 +456,18 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Decoder = "";
     }
 
+    private bool _badCertificate;
+
+    private void RefuseCertificate()
+    {
+        _retry.Stop();
+        _stall.Stop();
+        _player?.Command("stop");
+        Active = false;
+        Decoder = "";
+        Status = L.T("The server's security certificate was refused. Checking can be turned off in Settings.");
+    }
+
     // The stream ended or broke: try again, or say why not.
     private void Dropped(string? error, bool failed)
     {
@@ -467,6 +480,12 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             Active = false;
             Decoder = "";
             Status = L.T("No audio device found. Connect speakers or headphones.");
+            return;
+        }
+        // Trying again cannot mend a certificate, and "can't reach" would hide the way out.
+        if (_badCertificate && !_reconnect.Played)
+        {
+            RefuseCertificate();
             return;
         }
         Log.Warn($"stream dropped: {error ?? "ended"}");
@@ -599,6 +618,16 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         {
             if (player == _player && !_protectedActive) action(); // it may still be winding down
         });
+        player.Message += (_, text) =>
+        {
+            if (!MpvPlayer.IsCertificateError(text)) return;
+            OnUi(() =>
+            {
+                _badCertificate = true;
+                // The engine may report the end before the reason: by then a retry is waiting or it was given up.
+                if (!_reconnect.Played && (_retry.IsEnabled || !Active)) RefuseCertificate();
+            });
+        };
         player.PropertyChanged += (name, value) => OnUi(() => OnPlayerProperty(name, value));
         player.FileLoaded += () => OnUi(() =>
         {

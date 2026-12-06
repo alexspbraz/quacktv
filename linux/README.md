@@ -57,6 +57,7 @@ Not tried: a real Linux desktop (GNOME, KDE and so on), sound, real IPTV streams
 
 ## Notes
 
+- Streams with a bad security certificate are refused. Settings has a switch for providers whose certificate is broken.
 - The video needs X11. On a Wayland desktop this means XWayland, which the common desktops include.
 - Data is kept in `~/.local/share/QuackTV`.
 - Saved playlist and guide addresses are encrypted with a key file that only your user can read. This protects less than the Windows version does: a program running as you could read the key.

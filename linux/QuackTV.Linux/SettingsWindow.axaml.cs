@@ -46,6 +46,7 @@ public sealed partial class SettingsWindow : Window
         FullscreenBox.IsChecked = settings.StartFullscreen;
         TopmostBox.IsChecked = settings.AlwaysOnTop;
         ReconnectBox.IsChecked = settings.AutoReconnect;
+        CertificatesBox.IsChecked = settings.VerifyCertificates;
         SortBox.IsChecked = settings.SortByName;
         Choose(SizeBox, new[] { 75, 100, 125, 150, 200 }, settings.SubtitlePercent, v => $"{v} %");
         Choose(OffsetBox, Enumerable.Range(-12, 25), settings.GuideOffsetHours, v => L.F("{0} h", v > 0 ? $"+{v}" : $"{v}"));
@@ -150,6 +151,7 @@ public sealed partial class SettingsWindow : Window
         _settings.StartFullscreen = FullscreenBox.IsChecked == true;
         _settings.AlwaysOnTop = TopmostBox.IsChecked == true;
         _settings.AutoReconnect = ReconnectBox.IsChecked == true;
+        _settings.VerifyCertificates = CertificatesBox.IsChecked == true;
         _settings.SortByName = SortBox.IsChecked == true;
         _settings.SubtitlePercent = Number(SizeBox, 100);
         _settings.GuideOffsetHours = Number(OffsetBox, 0);

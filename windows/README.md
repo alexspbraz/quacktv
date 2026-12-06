@@ -160,6 +160,8 @@ QuackTV connects to the addresses in your playlists and guides, including the lo
 
 Data is stored in `%LOCALAPPDATA%\QuackTV`, or in `data\` beside the program for the portable zip. Playlist and guide addresses are encrypted for your Windows account. Individual stream addresses are not encrypted, and with many providers they contain your password, so treat the database file as private. Resume positions are saved against a fingerprint of the address.
 
+A stream from an `https` address whose security certificate does not check out is refused. If your provider's certificate is broken, you can switch **Check stream security certificates** off in Settings; someone on your network could then pose as the server and read your login.
+
 Logs are kept for a week. They shorten every address to the server name and file type.
 
 Playlists are treated as untrusted. A playlist from the web can only point at network streams, no playlist can point at a network share, and the only request headers taken from a playlist are User-Agent, Referer, Origin and Cookie.

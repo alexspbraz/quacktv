@@ -45,6 +45,7 @@ public partial class SettingsWindow : Window
         TopmostBox.IsChecked = settings.AlwaysOnTop;
         UpdatesBox.IsChecked = settings.CheckForUpdates;
         ReconnectBox.IsChecked = settings.AutoReconnect;
+        CertificatesBox.IsChecked = settings.VerifyCertificates;
         SortBox.IsChecked = settings.SortByName;
         Choose(SizeBox, new[] { 75, 100, 125, 150, 200 }, settings.SubtitlePercent, v => $"{v} %");
         Choose(OffsetBox, Enumerable.Range(-12, 25), settings.GuideOffsetHours, v => L.F("{0} h", v > 0 ? $"+{v}" : $"{v}"));
@@ -82,6 +83,7 @@ public partial class SettingsWindow : Window
         _settings.AlwaysOnTop = TopmostBox.IsChecked == true;
         _settings.CheckForUpdates = UpdatesBox.IsChecked == true;
         _settings.AutoReconnect = ReconnectBox.IsChecked == true;
+        _settings.VerifyCertificates = CertificatesBox.IsChecked == true;
         _settings.SortByName = SortBox.IsChecked == true;
         _settings.SubtitlePercent = SizeBox.SelectedValue is int size ? size : 100;
         _settings.GuideOffsetHours = OffsetBox.SelectedValue is int offset ? offset : 0;

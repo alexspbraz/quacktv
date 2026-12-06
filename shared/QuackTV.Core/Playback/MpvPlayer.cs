@@ -18,6 +18,7 @@ public sealed class MpvPlayer : IDisposable
         ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-cursor", "no"),
         ("idle", "yes"), ("vo", "gpu-next"), ("hwdec", "auto-safe"),
         ("cache", "yes"), ("network-timeout", "15"),
+        ("tls-verify", "yes"), // most Linux builds default to no: anyone on the way could pose as the server
         // Live TV needs read-ahead but no rewind (no timeshift), so keep both buffers bounded.
         ("demuxer-max-bytes", "32MiB"), ("demuxer-max-back-bytes", "2MiB"),
         ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5"),
@@ -70,6 +71,12 @@ public sealed class MpvPlayer : IDisposable
         _events = new Thread(EventLoop) { IsBackground = true, Name = "mpv events" };
         _events.Start();
     }
+
+    /// <summary>Whether a line from <see cref="Message"/> says the server's certificate was refused. The wording is the TLS library's.</summary>
+    public static bool IsCertificateError(string message) =>
+        message.Contains("SSL peer certificate", StringComparison.OrdinalIgnoreCase) // curl: this line is out before playback is reported ended
+        || message.Contains("certificate verification failed", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("certificate failed verification", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The caller validates the address with UrlPolicy first. Options apply to this file only.</summary>
     /// <param name="headers">"Name: value" lines; values contain no commas.</param>
