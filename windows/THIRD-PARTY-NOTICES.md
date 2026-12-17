@@ -8,7 +8,7 @@ The Android app has [its own list](../android/THIRD-PARTY-NOTICES.md).
 | FFmpeg (statically linked into libmpv) | LGPL-3.0 | https://ffmpeg.org |
 | .NET 10 runtime and WPF | MIT | https://github.com/dotnet |
 | Microsoft.Data.Sqlite, System.Security.Cryptography.ProtectedData | MIT | https://github.com/dotnet |
-| Shaka Player 5.3.6 (`Drm/shaka-player.compiled.js`, licence beside it), for licensed protected streams | Apache-2.0 | https://github.com/shaka-project/shaka-player |
+| Shaka Player 5.3.8 (`Drm/shaka-player.compiled.js`, licence beside it), for licensed protected streams | Apache-2.0 | https://github.com/shaka-project/shaka-player |
 | Microsoft.Web.WebView2 SDK; the WebView2 Runtime itself comes with Windows or from Microsoft | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
 | SharpCompress (XZ compressed guides) | MIT | https://github.com/adamhathcock/sharpcompress |
 | SQLitePCLRaw (SQLite itself is public domain) | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
@@ -16,9 +16,9 @@ The Android app has [its own list](../android/THIRD-PARTY-NOTICES.md).
 
 QuackTV loads `libmpv-2.dll` at run time, so you can replace it with any compatible build.
 
-The license texts for libmpv and FFmpeg are in `shared/licenses/` (`licenses/` in the downloads). This project's `desktop-v1.0.0` release has, beside the downloads, a copy of the
-exact binary, with the mpv (`1eab28e7b5`) and FFmpeg (`67240ca40`) source it was built from. The build scripts, and the
-sources of the other libraries linked into it, are at https://github.com/zhongfly/mpv-winbuild (release `2026-11-28-1eab28e7b5`).
+The license texts for libmpv and FFmpeg are in `shared/licenses/` (`licenses/` in the downloads). This project's `desktop-v1.0.3` release has, beside the downloads, a copy of the
+exact binary, with the mpv (`af46702b05`) and FFmpeg (`56e11dfd4`) source it was built from. The build scripts, and the
+sources of the other libraries linked into it, are at https://github.com/zhongfly/mpv-winbuild (release `2026-12-17-af46702b05`).
 
 The person who maintains that build does not guarantee that every part incompatible with the LGPL is switched off. Check this
 before you redistribute it in anything other than a personal or open-source project.

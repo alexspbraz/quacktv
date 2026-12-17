@@ -3,11 +3,11 @@
 # To update: bump $tag/$name/$sha from https://github.com/zhongfly/mpv-winbuild and follow docs/RELEASING.md,
 # which attaches the new archive and its source to the next desktop release; then point the first address there.
 $ErrorActionPreference = 'Stop'
-$tag  = '2026-11-28-1eab28e7b5'
-$name = 'mpv-dev-lgpl-x86_64-20261128-git-1eab28e7b5.7z'
-$sha  = 'dea8e927e319983f6fb1d509e58816db64857addc3d4cfe8014e11d06ff3960b'
+$tag  = '2026-12-17-af46702b05'
+$name = 'mpv-dev-lgpl-x86_64-20261217-git-af46702b05.7z'
+$sha  = '8731bbbfa08b2359b45eb53579ac22e37c1637cbf1bcdafd10f423db8ff1f61c'
 $sources = @(
-    "https://github.com/alexspbraz/quacktv/releases/download/desktop-v1.0.0/$name"
+    "https://github.com/alexspbraz/quacktv/releases/download/desktop-v1.0.3/$name"
     "https://github.com/zhongfly/mpv-winbuild/releases/download/$tag/$name"
 )
 
