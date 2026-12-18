@@ -68,7 +68,7 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     coreLibraryDesugaring(libs.desugar)
     // The migration test helper needs a newer one than the app resolves, and the test APK must match the debug app.
-    constraints { implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1") }
+    constraints { implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0") }
     implementation(project(":core"))
     implementation(libs.coroutines.android)
     implementation(libs.core.ktx)
