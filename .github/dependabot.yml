@@ -5,3 +5,13 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # NuGet: the Windows app, the shared library and their tests.
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+  # The Android app's version catalogue and Gradle wrapper.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: monthly

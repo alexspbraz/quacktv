@@ -166,6 +166,7 @@ public sealed class SeriesTests : IDisposable
         await _model.StartAsync();
         Assert.False(_model.ShowGrid); // not in the VOD section
         _model.Section = Section.Vod;
+        await _model.Loading; // two loads at once: the one awaited below could give up early
         _model.SeriesView = true;
         await _model.Loading;
 
@@ -358,6 +359,7 @@ public sealed class XtreamSeriesTests : IDisposable
         await Add();
         await _model.StartAsync();
         _model.Section = Section.Vod;
+        await _model.Loading; // two loads at once: the one awaited below could give up early
         _model.SeriesView = true;
         await _model.Loading;
 
