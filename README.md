@@ -10,7 +10,6 @@ An IPTV player with a TV guide. You bring the playlist, the duck brings the guid
 [![Android download](https://img.shields.io/github/v/release/alexspbraz/quacktv?filter=android-v*&label=android&color=2563C9)](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true)
 [![Desktop: MIT license](https://img.shields.io/badge/desktop-MIT-FFD23F)](LICENSE)
 [![Android: GPL-3.0 license](https://img.shields.io/badge/android-GPL--3.0-FFD23F)](android/LICENSE)
-[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20me-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/alexquack)
 
 <img src=".github/images/main.png" width="900" alt="QuackTV for Windows with channel groups, a channel list showing programme progress, video and programme details">
 
@@ -39,22 +38,6 @@ There is no Linux app any more. Version 1.0.2 was the last, and it gets no furth
 ## Translations
 
 Help the duck quack your language: adding one takes one file and no programming. See [translating the Windows app](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
-
-## Support
-
-<div align="center">
-
-### 🦆 Enjoying QuackTV? Toss the duck a tip
-
-QuackTV is free, with no account, no telemetry and nothing locked.<br>
-I build it in my own time. If it has earned a spot on your TV or desktop,<br>
-a few breadcrumbs help me keep gobbling bugs and hatching features.
-
-<a href="https://ko-fi.com/alexquack"><img src="https://ko-fi.com/img/githubbutton_sm.svg" height="36" alt="Support me on Ko-fi"></a>
-
-Tips are optional and unlock nothing. A ⭐ on the repo or a bug report is quacktastic too.
-
-</div>
 
 ## License
 
