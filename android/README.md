@@ -14,17 +14,30 @@ Get the APK from the [Android releases](https://github.com/alexspbraz/quacktv/re
 
 ## Features
 
-- M3U and extended M3U playlists from a web address or a file, several at once, refreshed automatically
-- Categories you can hide, rename and move (single channels too), with a search box, tick boxes for choosing several, select all and unselect all, favourites (reorderable), recents, search, hidden channels, separate Live TV, Movies & Series and Radio & Music sections, films resume where you stopped, channel numbers
-- Xtream Codes login (server, username, password) as well as M3U addresses and files
-- Reminders from the guide: a notification shortly before the programme (a minute or two) and, with the app open, a prompt to watch it (televisions show only the prompt). Without the exact-alarm permission, a notification on a sleeping device can be late
-- Series grouped into shows, seasons and episodes (from Xtream, or from names like `Show S01E02` in a playlist); films and series as a poster grid or a list
-- XMLTV guides (plain, gzip or xz), up to five per playlist, the first one winning for a channel: automatic and manual channel matching, now/next, timeline guide, programme search
-- AndroidX Media3 player with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP, and common files
-- Last channel and a sleep timer (30, 60 or 90 minutes) in the playback options
-- Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size, automatic reconnection (a stream that never opens is retried once; one that keeps dying is given up after five tries; a live channel whose picture freezes while the sound goes on is loaded again), a Reload channel button, and a choice of video surface for devices whose picture sticks
-- Stream information over the picture (format, codecs, resolution, frame rate, dropped frames, audio interruptions, buffer), switched on in the playback options
-- Phone/tablet interface with picture-in-picture and gestures; separate remote-only TV interface. On a TV, picture-in-picture is off unless you switch it on in Settings
+**Playlists and channels**
+
+- M3U and extended M3U from a web address or a file, or an Xtream Codes login; several at once, refreshed automatically
+- Categories you can hide, rename and move, single channels too, with a search box and tick boxes
+- Favourites you can reorder, recently watched, search, hidden channels, channel numbers
+- Separate Live TV, Movies & Series and Radio & Music sections
+- Films and series as a poster grid or a list, series grouped into shows, seasons and episodes (from Xtream, or from names like `Show S01E02`); films resume where you stopped
+
+**TV guide**
+
+- XMLTV guides (plain, gzip or xz), up to five per playlist, the first one winning for a channel
+- Automatic and manual channel matching, now and next, timeline, programme search
+- Reminders: a notification a minute or two before the programme and, with the app open, a prompt to watch it. Televisions show only the prompt. Without the exact-alarm permission, a notification on a sleeping device can be late
+
+**Playback**
+
+- AndroidX Media3 with FFmpeg decoders: HLS, DASH, MPEG-TS, RTSP, RTMP, UDP/RTP and common files
+- Audio and subtitle tracks, preferred languages, external subtitles, picture shapes, speed, buffer size
+- Automatic reconnection: a stream that never opens is retried once, one that keeps dying is given up after five tries, and a live channel whose picture freezes while the sound goes on is loaded again
+- Reload channel, last channel, a sleep timer (30, 60 or 90 minutes), stream information over the picture, and a choice of video surface for devices whose picture sticks
+
+**App**
+
+- Phone and tablet interface with picture-in-picture and gestures; a separate remote-only TV interface, where picture-in-picture is off unless you switch it on in Settings
 - English and European Portuguese (Settings → Language); [add your language](TRANSLATING.md) with one file
 - Encrypted playlist addresses, redacted local log, backup and restore (the same file works with the Windows app)
 

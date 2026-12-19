@@ -4,7 +4,7 @@
 
 # QuackTV
 
-An IPTV player with a TV guide. You bring the playlist, the duck brings the guide.
+An IPTV player with a TV guide. You bring the playlist.
 
 [![Desktop download](https://img.shields.io/github/v/release/alexspbraz/quacktv?filter=desktop-v*&label=desktop&color=2563C9)](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true)
 [![Android download](https://img.shields.io/github/v/release/alexspbraz/quacktv?filter=android-v*&label=android&color=2563C9)](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true)
@@ -15,21 +15,21 @@ An IPTV player with a TV guide. You bring the playlist, the duck brings the guid
 
 </div>
 
-QuackTV is free, needs no account and sends no telemetry. It can tell you about a newer version if you switch that on, which asks GitHub once a day. It comes with no channels or content. It reads M3U playlists and Xtream Codes logins, shows a TV guide with programme reminders, and groups films and series with their posters. While something plays you can lay its stream information over the picture, go back to the last channel and set a sleep timer. A live channel whose picture freezes while the sound goes on is loaded again. A stream that cannot be reached says so, no ducking the question.
+QuackTV is free, needs no account and sends no telemetry. It can tell you about a newer version if you switch that on, which asks GitHub once a day. It comes with no channels or content. It reads M3U playlists and Xtream Codes logins, shows a TV guide with programme reminders, and groups films and series with their posters. While something plays you can lay its stream information over the picture, go back to the last channel and set a sleep timer. A live channel whose picture freezes while the sound goes on is loaded again. A stream that cannot be reached says so.
 
 | Platform | Folder | State |
 |---|---|---|
 | Windows 10 and 11 | [`windows/`](windows/README.md) | ready, download from the [desktop releases](https://github.com/alexspbraz/quacktv/releases?q=desktop&expanded=true) |
 | Android, Android TV and Google TV | [`android/`](android/README.md) | new, download from the [Android releases](https://github.com/alexspbraz/quacktv/releases?q=android&expanded=true) |
 
-## Where it waddles
+## Where it runs
 
 | | Needs | Tried on | Doesn't run on |
 |---|---|---|---|
 | Windows | Windows 10 or 11, 64-bit (Intel or AMD) | Windows 11 | Windows 7 and 8.1, 32-bit Windows |
 | Android | Android 7.0 or newer; ARM or x86, 32-bit or 64-bit. Picture-in-picture needs 8.0 | emulators with 7.0, 8.0, 9 (TV) and 16; a tablet with 14 and a phone with 15, on earlier builds | Android 6 and older |
 
-There is no version for macOS or iOS: this duck hasn't swum in that pond. "Tried on" lists where it has been run; other versions that meet the needs should work.
+There is no version for macOS or iOS. "Tried on" lists where it has been run; other versions that meet the needs should work.
 
 The Windows app keeps its core code in [`shared/`](shared). The [feature table](docs/FEATURES.md) shows what each app has.
 
@@ -37,7 +37,7 @@ There is no Linux app any more. Version 1.0.2 was the last, and it gets no furth
 
 ## Translations
 
-Help the duck quack your language: adding one takes one file and no programming. See [translating the Windows app](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
+Adding a language takes one file and no programming. See [translating the Windows app](windows/docs/TRANSLATING.md) or [translating the Android app](android/TRANSLATING.md).
 
 ## License
 

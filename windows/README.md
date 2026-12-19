@@ -14,7 +14,7 @@ An IPTV player for Windows with a TV guide. You bring the playlist.
 
 </div>
 
-QuackTV is free, needs no account and sends no telemetry. It is a native app that uses about 85 MB of memory while idle, opens in about a second and copes with playlists of 50,000 channels.
+QuackTV for Windows is a native app that uses about 85 MB of memory while idle, opens in about a second and copes with playlists of 50,000 channels.
 
 ## What it does
 

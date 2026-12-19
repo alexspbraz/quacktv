@@ -724,7 +724,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
                 Status = L.F("Buffering… {0}%", value);
                 break;
             case "hwdec-current":
-                Decoder = value switch { null or "" => "", "no" => L.T("Software decoding"), _ => L.F("Hardware: {0}", value) };
+                Decoder = value switch { null or "" => "", "no" => L.T("Software decoding"), _ => L.T("Hardware decoding") };
                 break;
             case "track-list":
                 _trackJson = value;

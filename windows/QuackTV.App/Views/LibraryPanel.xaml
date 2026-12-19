@@ -23,9 +23,21 @@
                 <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Click="OnRefresh" ToolTip="{l:T 'Refresh playlist'}" AutomationProperties.Name="{l:T 'Refresh playlist'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemove" ToolTip="{l:T 'Remove playlist'}" AutomationProperties.Name="{l:T 'Remove playlist'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE787;" Click="OnUpdateGuide" ToolTip="{l:T 'Update programme guide'}" AutomationProperties.Name="{l:T 'Update guide'}" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE8A9;" Click="OnTimeline" ToolTip="{l:T 'TV guide (Ctrl+G)'}" AutomationProperties.Name="{l:T 'TV guide'}" />
                 <Button Style="{StaticResource IconButton}" Content="&#xEA8F;" Click="OnReminders" ToolTip="{l:T 'Reminders'}" AutomationProperties.Name="{l:T 'Reminders'}" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE115;" Click="OnSettings" ToolTip="{l:T 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:T 'Settings'}" />
+            </WrapPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <Button Click="OnTimeline" Padding="2,5" ToolTip="{l:T 'TV guide (Ctrl+G)'}" AutomationProperties.Name="{l:T 'TV guide'}" Margin="0,0,4,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8A9;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <TextBlock Text="{l:T 'TV guide'}" />
+                    </StackPanel>
+                </Button>
+                <Button Click="OnSettings" Padding="2,5" ToolTip="{l:T 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:T 'Settings'}" Margin="0,0,4,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE115;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <TextBlock Text="{l:T 'Settings'}" />
+                    </StackPanel>
+                </Button>
             </WrapPanel>
             <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,6">
                 <RadioButton x:Name="LiveTab" Content="{l:T 'Live TV'}" Style="{StaticResource SectionTab}" Checked="OnSection" AutomationProperties.Name="{l:T 'Live TV'}" />
